@@ -276,6 +276,15 @@ try{
  await evaluate("document.querySelector('#settingsClose').click()");
  console.log('PASS: one settings dialog, live explorer controls and retained choices on reopen');
  assert(await evaluate("document.querySelector('#gamePage').hidden && !document.querySelector('#explorerPage').hidden"));
+ assert(await evaluate(`(()=>{
+   const root=document.querySelector('#explorer').shadowRoot;
+   root.getElementById('packingPicker').open=true;
+   const input=root.getElementById('countMinInventory1core3centersBranchT');
+   input.closest('details').open=true;
+   input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+   return input.checkVisibility();
+ })()`));
+ await waitFor(()=>evaluate("document.querySelector('#explorer').shadowRoot.getElementById('status').textContent.startsWith('0 matching packings')"),'transition branch range filters the packing picker');
  await evaluate("document.querySelector('#gameTab').click()");
  assert(await evaluate("!document.querySelector('#gamePage').hidden && document.querySelector('#control')===window.__canvas"));
  assert.deepEqual(errors,[]);

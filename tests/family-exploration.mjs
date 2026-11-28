@@ -14,6 +14,10 @@ const familyId=families.get(source.lineNumber).family.id;
 const members=packings.filter(p=>families.get(p.lineNumber).family.id===familyId);
 const lookup=createFamilyLookup(members);
 assert.equal(detectPieces(cells).filter(p=>p.letter).length,6);
+for(const type of ['Inventory1center2edges1corner','Inventory1center2edges1cornerBranchDFJLOSZ']){
+  assert.equal(detectPieces(cells,{counts:[{type,min:0,max:0}]}).filter(p=>p.letter).length,2);
+  assert.equal(detectPieces(cells,{counts:[{type,min:4,max:6}]}).filter(p=>p.letter).length,6);
+}
 assert(lookup(cells).matches.some(p=>p.lineNumber===official.lineNumber));
 assert.equal(families.get(chooseFamilyPacking(packings,families,familyId,()=>.4).lineNumber).family.id,familyId);
 assert.equal(chooseFamilyPacking(packings,families,-1),null);

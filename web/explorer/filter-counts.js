@@ -1,3 +1,29 @@
+import {transitionBranches} from './transition-branches.js';
+
+export const compositionSpecs=[],branchSpecs=[];
+const descriptors=new Map();
+for(const [inventory,letters,keys] of transitionBranches){
+  const composition='Inventory'+inventory.replace(/[^a-z0-9]/g,'');
+  const branch=composition+'Branch'+letters;
+  if(!compositionSpecs.some(([id])=>id===composition))compositionSpecs.push([composition,inventory,6]);
+  branchSpecs.push([branch,inventory+' · '+[...letters].join(' / '),6]);
+  for(const key of keys){
+    if(descriptors.has(key))throw Error('Ambiguous transition descriptor '+key);
+    descriptors.set(key,[composition,branch]);
+  }
+}
+export const transitionTypes=new Set([...compositionSpecs,...branchSpecs].map(([id])=>id));
+export const transitionIdsForDescriptor=key=>descriptors.get(key);
+export function familyTransitionCounts(invariant){
+  const counts={};
+  for(const field of invariant.split('-').slice(0,6)){
+    const ids=descriptors.get(parseInt(field,16));
+    if(!ids)throw Error('Unknown tetracube descriptor '+field);
+    for(const id of ids)counts[id]=(counts[id]||0)+1;
+  }
+  return counts;
+}
+
 // Counts use catalog identities; lowercase j/s are the free non-facebound forms.
 export const countSpecs = [
   ['O', 'O', 6],
@@ -22,6 +48,7 @@ export const countSpecs = [
   ['Facebound', 'Facebound pieces', 6],
   ['SurfaceNonface', 'Non-facebound surface pieces', 6],
   ['CorePieces', 'Core-occupying pieces', 1],
+  ...compositionSpecs,...branchSpecs,
 ];
 export const countLimits = Object.fromEntries(
   countSpecs.map(([id, , max]) => [id, max]),
@@ -146,6 +173,7 @@ export function presetCounts(name, current = {}, currentFamily = 0) {
 
   switch (name) {
     case 'all':
+      for(const id of transitionTypes)ranges[id]={min:0,max:6};
       // Reset every filter count and family restriction.
       ranges.O = { min: 0, max: 6 };
       ranges.T = { min: 0, max: 6 };

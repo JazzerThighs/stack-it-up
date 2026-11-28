@@ -1,3 +1,5 @@
+import {cubieDescriptor} from './cubie-descriptor.js';
+import {transitionIdsForDescriptor} from './filter-counts.js';
 import {pieces as pieceCatalog} from '../engine/pieces.js';
 import {cellsOf, displayIndex, ROTATIONS} from './model.js';
 import {CubeStack} from '../engine/coordinates.js';
@@ -47,6 +49,7 @@ export function allowedDetectedPiece(mask,letter,filters={}) {
   const facebound=faces.some(face=>cellsOf(mask).every(i=>face.includes(i)));
   const spatial='BDF'.includes(letter),placement=core?'CorePieces':facebound?'Facebound':'SurfaceNonface';
   if(!permits(type)||!permits(placement))return false;
+  if(transitionIdsForDescriptor(cubieDescriptor(mask))?.some(id=>!permits(id)))return false;
   if('JL'.includes(letter)&&!permits('JL')||'SZ'.includes(letter)&&!permits('SZ'))return false;
   if(filters.spatial==='none'&&spatial||filters.spatial==='only'&&!spatial)return false;
   if(filters.allSurfaceIdentities&&!facebound||filters.surfaceOnly&&core||filters.nonFaceboundSurface&&(core||facebound))return false;

@@ -55,3 +55,35 @@ assert.equal(faceResult.record.bag.toUpperCase().split('').sort().join(''),'JLOS
 const allPieces=presetCounts('pieces',presetCounts('face').ranges);
 assert.deepEqual(allPieces.ranges.Facebound,{min:6,max:6});assert.deepEqual(allPieces.ranges.D,{min:0,max:6});
 console.log('PASS: aggregate six versus exact faceSix, composable ranges and preserved family selection.');
+import {compositionSpecs,branchSpecs,familyTransitionCounts} from '../web/explorer/filter-counts.js';
+import {transitionBranches} from '../web/explorer/transition-branches.js';
+assert.equal(compositionSpecs.length,11);
+assert.equal(branchSpecs.length,13);
+// Cross-check the experiment's reachable letters against independently classified
+// catalog masks, including free j/s masks that admit both handed identities.
+const branchByDescriptor=new Map(transitionBranches.flatMap(([,letters,keys])=>keys.map(k=>[k,letters])));
+for(const p of manifest.catalog){
+  const centers=[4,10,12,14,16,22];
+  let descriptor=0;
+  for(let i=0;i<27;i++)if(p.mask & 1<<i){
+    const kind=point(i).filter(v=>v!==1).length;
+    descriptor+=kind===0?32768:kind===1?1<<centers.indexOf(i):kind===2?64:512;
+  }
+  for(const letter of p.identity==='j'?'JL':p.identity==='s'?'SZ':p.identity.toUpperCase())
+    assert(branchByDescriptor.get(descriptor)?.includes(letter),p.mask.toString(16)+' '+letter);
+}
+for(const f of manifest.families){
+  const counts=familyTransitionCounts(f.invariant);
+  for(const specs of [compositionSpecs,branchSpecs])assert.equal(specs.reduce((sum,[id])=>sum+(counts[id]??0),0),6);
+}
+const core='Inventory1core3centers';
+const coreTotal=query([range(core,1)]);
+assert(coreTotal>0);
+assert.equal(query([range(core+'BranchB',1)])+query([range(core+'BranchT',1)]),coreTotal);
+assert.equal(query([range(core+'BranchB',1),range(core+'BranchT',1)]),0);
+const common='Inventory1center2edges1corner';
+const result=await store.query({filters:{family:store.officialFamily,counts:[range(common,4),range(common+'BranchDFJLOSZ',4)]}});
+assert.equal(result.count,manifest.families.find(f=>f.id===store.officialFamily).count);
+assert(result.count>0);
+assert.deepEqual(presetCounts('all',{[common]:{min:1,max:1}}).ranges[common],{min:0,max:6});
+console.log('PASS: 11 compositions and 13 transition branches partition all families and filter the shipping catalog.');

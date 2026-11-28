@@ -1,17 +1,11 @@
-import {pieceCountTypes,identityCount,countLimits,familyExtraCounts,indexedCounts} from './filter-counts.js';
+import {cubieDescriptor} from './cubie-descriptor.js';
+import {pieceCountTypes,identityCount,countLimits,transitionTypes,familyTransitionCounts,familyExtraCounts,indexedCounts} from './filter-counts.js';
 import {isSomaBag} from './puzzle-shapes.js';
 import {ROTATIONS,cellsOf} from './model.js';
 const FULL=(1<<27)-1;
 export const OFFICIAL_MASKS=[0xf,0xf0,0x40e00,0x780000,0x3018000,0x4024100];
-const kind=i=>[Math.floor(i/9),Math.floor(i/3)%3,i%3].filter(v=>v!==1).length;
-const centers=[4,10,12,14,16,22];
 export function invariant(masks,extras) {
-  const descriptor=(mask,r)=>{
-    let c=0,e=0,s=0,core=0;for(const i of cellsOf(mask)) {
-      const k=kind(i);if(k===3)c++;else if(k===2)e++;else if(k===1)s|=1<<centers.indexOf(r[i]);else core=1;
-    }return (core<<15)|(c<<9)|(e<<6)|s;
-  };
-  return ROTATIONS.map(r=>[...masks.map(m=>descriptor(m,r)).sort((a,b)=>a-b),descriptor(extras,r)]
+  return ROTATIONS.map(r=>[...masks.map(m=>cubieDescriptor(m,r)).sort((a,b)=>a-b),cubieDescriptor(extras,r)]
     .map(n=>n.toString(16).padStart(4,'0')).join('-')).sort()[0];
 }
 const maskKey=masks=>masks.slice().sort((a,b)=>a-b).join(',');
@@ -22,6 +16,7 @@ export class PackingStore {
     this.manifest=manifest;this.index=new DataView(index.buffer,index.byteOffset,index.byteLength);
     this.loadAsset=loadAsset;this.cache=new Map();this.cacheBytes=0;this.selectionBuffer=new Uint32Array(manifest.count);this.selected=this.selectionBuffer.subarray(0,0);
     this.familyMap=new Map(manifest.families.map(f=>[f.id,f]));
+    this.transitionCounts=new Map(manifest.families.map(f=>[f.id,familyTransitionCounts(f.invariant)]));
     this.extraCounts=new Map(manifest.families.map(f=>[f.id,familyExtraCounts(f.invariant)]));this.queryKey=null;
     const officialKey=invariant(OFFICIAL_MASKS,FULL^OFFICIAL_MASKS.reduce((a,b)=>a|b,0));
     this.officialFamily=manifest.families.find(f=>f.invariant===officialKey)?.id;
@@ -65,7 +60,14 @@ export class PackingStore {
     // Compile composition predicates once per identity bag, never per packing.
     const constrained=(filters.counts||[]).filter(c=>c.min>0||c.max<(countLimits[c.type]??6));
     const pieceConstraints=constrained.filter(c=>pieceCountTypes.has(c.type));
-    const otherConstraints=constrained.filter(c=>!pieceCountTypes.has(c.type));
+    const transitionConstraints=constrained.filter(c=>transitionTypes.has(c.type));
+    const otherConstraints=constrained.filter(c=>!pieceCountTypes.has(c.type)&&!transitionTypes.has(c.type));
+    const allowedFamilies=transitionConstraints.length?new Uint8Array(counts.length):null;
+    if(allowedFamilies)for(const [family,values] of this.transitionCounts){
+      allowedFamilies[family]=transitionConstraints.every(({type,min,max})=>{
+        const value=values[type]??0;return value>=min&&value<=max;
+      });
+    }
     const allowedBags=pieceConstraints.length?this.manifest.bags.map(b=>pieceConstraints.every(({type,min,max})=>{
       const count=identityCount(b,type);return count>=min&&count<=max;
     })):null;
@@ -79,6 +81,7 @@ export class PackingStore {
     for(let i=0;i<this.manifest.count;i++) {
       if(i%32768===0)this.report({phase:"filter",loaded:i,total:this.manifest.count});
       const a=i*20,f=v.getUint16(a,true),flags=v.getUint8(a+4),sp=v.getUint8(a+5),core=v.getUint8(a+6),span=v.getUint8(a+7);
+      if(allowedFamilies&&!allowedFamilies[f])continue;
       if(filters.surfaceOnly&&!(flags&1)||filters.nonSurfaceOnly&&(flags&1)||filters.allSurfaceIdentities&&!(flags&2)||filters.oneOfEach&&!(flags&4))continue;
       if(filters.officialOnly&&f!==this.officialFamily)continue;
       const gaps=v.getUint8(a+9);

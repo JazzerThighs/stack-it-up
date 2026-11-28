@@ -45,6 +45,7 @@ Paths below are relative to the repository root.
 - Game session setup/sharing: `web/game/session.js`; setup control reader: `web/ui/game-setup.js`; dialog bindings: `web/ui/session.js`. Test with `node tests/game-session.mjs`.
 - Game UI: `web/app.js`, `web/ui/`, `web/input/`.
 - Explorer: `web/explorer/`. Family ledger/caches: `family-session.js`; path-worker lifecycle: `web/workers/task.js`. Test with `tests/family-session.mjs` and `tests/worker-task.mjs`.
+- Explorer transition filters use `web/explorer/transition-branches.js`. Refresh it with `node tools/import-transition-branches.mjs ../tetracube-transitions/tetracube-transitions.html`, then run `node tools/generate-settings.mjs` to update the picker. The importer follows the walkthrough's turn permutations from its whole-piece placements. The worker counts the six piece descriptors in each family invariant and skips the extras descriptor. Verify with `node tests/filter-counts.mjs`.
 - Explorer catalog selection/navigation policy: `web/explorer/packing-selection.js`; DOM adapter: `spatial-explorer.js`. Test with `node tests/packing-selection.mjs`. Reject stale query results before applying them to the model.
 - Practice playback sequencing/cancellation: `web/explorer/playback-controller.js`; UI callbacks: `web/explorer/views.js`. Test with `node tests/playback-controller.mjs`; worker lifecycle remains in `web/workers/task.js`.
 - Explorer turn history and generated undo floors: `web/explorer/cube-session.js`. Do not mutate history in views. Test with `tests/cube-session.mjs`.

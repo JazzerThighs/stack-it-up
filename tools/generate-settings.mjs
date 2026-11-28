@@ -1,3 +1,4 @@
+import {compositionSpecs,branchSpecs} from '../web/explorer/filter-counts.js';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
@@ -61,5 +62,23 @@ for(const [name,file]of [['game','web/style.css'],['explorer','web/explorer/work
  if(a<0||b<0||original.indexOf(start,a+1)>=0)throw Error('Missing/duplicate CSS slot '+file);
  outputs.set(file,original.slice(0,a)+start+'\n'+css+'\n'+original.slice(b));
 }
+// Generate both transition groups from the same IDs consumed by the worker.
+const rangeGroup=(title,help,specs)=>{
+ const rows=specs.map(([id,label,max])=>{
+   const limit=(name,value)=>`<label><span class="count-label">${name}</span><input aria-label="${label} ${name}" id="count${name==='Minimum'?'Min':'Max'}${id}" type="number" min="0" max="${max}" value="${value}"></label>`;
+   const ticks=Array.from({length:max+1},(_,i)=>`<span id="rangeTick${id}${i}">${i}</span>`).join('');
+   return `<div class="count-row" id="rangeCard${id}"><div class="range-card-heading"><span>${label}</span><output id="rangeState${id}">Any</output></div>${limit('Minimum',0)}${limit('Maximum',max)}<div class="range-strip" aria-hidden="true">${ticks}</div></div>`;
+ }).join('\n');
+ return `<details class="picker-count-group"><summary>${title}</summary><p class="settings-help">${help}</p><div class="packing-counts">${rows}</div></details>`;
+};
+const explorer='web/explorer/index.html';
+const transitionSlot=/<!-- transition-counts:start -->[\s\S]*?<!-- transition-counts:end -->/;
+if(!transitionSlot.test(outputs.get(explorer)))throw Error('Missing transition counts slot');
+outputs.set(explorer,outputs.get(explorer).replace(transitionSlot,[
+ '<!-- transition-counts:start -->',
+ rangeGroup('Cubie compositions','Count tetracubes with each inventory of four cubies. The three extras are excluded.',compositionSpecs),
+ rangeGroup('Piece-transition branches','Count sets that can form the listed letters through legal cube turns. Each set counts once, regardless of its current shape.',branchSpecs),
+ '<!-- transition-counts:end -->'
+].join('\n')));
 let stale=false;for(const [file,content]of outputs){let previous;try{previous=readFileSync(new URL(file,root),'utf8');}catch{}if(previous?.replaceAll('\r\n','\n')===content.replaceAll('\r\n','\n'))continue;if(check){console.error('Stale generated settings: '+file);stale=true;}else writeFileSync(new URL(file,root),content);}
 if(stale)process.exitCode=1;else console.log('Verified shared settings schemas and generated controls');
