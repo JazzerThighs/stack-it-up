@@ -217,6 +217,17 @@ class Renderer {
     const parts=this.state ? compositeParts(this.state.slice(0,27),this.state.slice(27,54),colors,(mask,cornerO)=>context.engine.bandMesh(mask,cornerO),this.modelShape,true,0,displaySettings.stackPieces) : [data];
     this.upload(this.stackMesh,joinMeshes(parts));
   }
+  setPlacementGhost(mask,occupied) {
+    if ((this.placementGhostMask || 0)===mask && (!mask || this.placementGhostOverlap===(mask & occupied))) return;
+    this.placementGhostMask=mask;
+    this.placementGhostOverlap=mask & occupied;
+    if (!mask) return;
+    this.placementGhost ??= this.buffer();
+    const lines=[];
+    for(let i=0;i<27;i++) if(mask & (1<<i))
+      wire(lines,xyz(i),0.49,occupied & (1<<i)?[1,.32,.45]:[.65,1,.83]);
+    this.upload(this.placementGhost,new Float32Array(lines));
+  }
   updateOverlapMarks() {
     if (this.isStack || !this.state) return;
     const vertices = [], state = this.state, thickness = displaySettings.overlapThickness;
@@ -447,7 +458,8 @@ class Renderer {
     const packets = [],
       add = (id, target, type, opacity = 1, unlit = false, breathe = 1, pulse = 0) => {
         if (target.count && opacity > 0)
-          packets.push({ id, target, type, opacity, unlit, breathe, pulse });
+          packets.push({ id, target, type, opacity, unlit, breathe, pulse,
+            ...(this.piecePose && ['active','centers','outlines'].includes(id) ? this.piecePose : {}) });
       };
     if (this.isStack || this.combined) {
       if(this.stackPackets) for(const p of this.stackPackets) packets.push({...p,opacity:this.stackOpacity});
@@ -485,7 +497,8 @@ class Renderer {
       add("recent", this.ghostLines, gl.LINES, 0.45, true);
       if (this.activeOutlines)
         add("outlines", this.activeLines, gl.LINES, 1, true, breath);
-      add("overlaps", this.overlaps, displaySettings.overlapThickness > 1 ? gl.TRIANGLES : gl.LINES, 0.95, true);
+      if (this.placementGhostMask) add("choice",this.placementGhost,gl.LINES,1,true);
+      else add("overlaps", this.overlaps, displaySettings.overlapThickness > 1 ? gl.TRIANGLES : gl.LINES, 0.95, true);
       add("choice", this.previewLines, gl.LINES, 1, true);
     }
     const gridKey = this.rearGridOnly ? this.perspective + ":" + this.orientation.join(",") : "all";

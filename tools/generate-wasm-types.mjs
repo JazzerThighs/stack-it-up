@@ -15,6 +15,6 @@ const members=signatures.filter(([,name])=>!name.startsWith('test_')).map(([,nam
 });
 const output='// Generated from src/abi.rs by tools/generate-wasm-types.mjs. Do not edit.\nexport interface WasmExports {\n  memory: WebAssembly.Memory;\n'+members.join('\n')+'\n}\n';
 const file=new URL('web/engine/wasm-exports.d.ts',root);
-if(process.argv.includes('--check')) {if(await readFile(file,'utf8')!==output)throw Error('Stale Wasm types. Run node tools/generate-wasm-types.mjs');}
+if(process.argv.includes('--check')) {if((await readFile(file,'utf8')).replace(/\r\n/g,'\n')!==output)throw Error('Stale Wasm types. Run node tools/generate-wasm-types.mjs');}
 else await writeFile(file,output);
 console.log(`Verified ${members.length} Wasm export signatures`);
