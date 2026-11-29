@@ -10,6 +10,7 @@ import {createPieceHud} from '../ui/piece-hud.js';
 import {createGameFacemaps} from '../ui/face-map.js';
 import {subscribeViewAppearance} from '../ui/view-appearance.js';
 import {bindOrbitToggle} from '../input/orbit-settings.js';
+import {bindPieceGestures} from './gestures.js';
 import {resolveSpawn} from './spawn.js';
 import {transform} from './pose.js';
 
@@ -19,6 +20,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   let board, piece, mask, occupied, queue, placed, clears, held, holdUsed, autoHeld, over;
   let state, hud, maps, settings, drawPiece, resolving=false;
   const controls = [];
+  let cancelGesture;
   const scene = Object.create(context, {
     state: {get:()=>state},
     busy: {value:true}, // Skip Rubik's turn hints and arrows.
@@ -54,6 +56,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     $('freeHoldPiece').setAttribute('aria-label','Hold / swap: '+(pieces[held-1]?.name || 'empty'));
   }
   function render(boardChanged=false) {
+    cancelGesture?.();
     state[S.PIECE]=piece.id;
     state[S.ACTIVE]=mask;
     state[S.OVER]=Number(over);
@@ -98,6 +101,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   }
   async function place() {
     if (resolving || over || mask & occupied) return;
+    cancelGesture();
     const result=context.engine.placeFreePiece(piece.id,mask,settings.rules(),$('freeSliceGravity').checked);
     if (!result) return;
     // Preserve each cubie's original mesh segment through clears and gravity.
@@ -148,6 +152,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     }
   }
   function layout() {
+    cancelGesture?.();
     const combined=$('combined').checked, map=$('stageFaceMap').checked;
     $('freeViews').classList.toggle('combined',combined && !map);
     $('freeViews').classList.toggle('show-face-map',map);
@@ -166,7 +171,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     for (const [canvas,labels,stack] of [['freeBoard','freeLabels',false],['freeStack','freeStackLabels',true]]) {
       const r=new Renderer($(canvas),$(labels),{stack,onOrbit,inputContext:scene});
       r.sceneContext=scene;
-      r.pickHit=()=>null; // Drags on the piece orbit just like drags on the background.
+      r.pickHit=()=>null; // Camera drags never initiate Rubik's turns in this mode.
       views.push(r);
     }
     views[0].xray=$('xray').checked;
@@ -185,6 +190,12 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
         controls.push({button,axis,sign,rotate});
       }
     }
+    cancelGesture=bindPieceGestures(views[0],{
+      getMask:()=>mask,getOccupied:()=>occupied,canDrag:()=>!over && !resolving && Boolean(mask),
+      invalidate:context.invalidate,animations:context.animations,toggle:$('freeDragMode'),
+      commit:next=>{mask=next;render();}
+    });
+    new MutationObserver(()=>{if($('freePage').hidden) cancelGesture();}).observe($('freePage'),{attributes:true,attributeFilter:['hidden']});
     $('freeHoldPiece').onclick=hold;
     $('freePlace').onclick=place;
     $('freeNew').onclick=()=>{if(over || !placed || confirm('Start a new Free Placement Game?')) start();};

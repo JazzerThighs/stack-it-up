@@ -1,3 +1,6 @@
+import {cubeRotations,quaternion} from '../web/input/orbit-math.js';
+import {transformPoint} from '../web/render/transforms.js';
+import {pieceCells,centroid,modelPose,releasePose} from '../web/free-placement/gesture-pose.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {adaptTransport} from '../web/engine/transport.js';
@@ -112,3 +115,18 @@ for(const replacement of [1,2]) {
   assert.equal(draws,1);
 }
 console.log('PASS: blocked spawn swaps once, draws only for empty hold, and checks the replacement for top out.');
+
+// Every quarter-turn snaps about the four cubies' centroid to a real catalog pose.
+for (const piece of pieces) {
+  for (const mask of piece.placements) {
+    const cells=pieceCells(mask),center=centroid(cells);
+    for(const rotation of cubeRotations) {
+      const q=quaternion(rotation),pose=modelPose(q,center,center);
+      const pivot=transformPoint(center,pose);
+      assert(pivot.every((v,a)=>Math.abs(v-center[a])<1e-6));
+      assert(piece.placements.includes(releasePose(cells,center,q).mask));
+    }
+    assert.equal(releasePose(cells,center).mask,mask);
+  }
+}
+console.log('PASS: centroid rotation, wall snapping and all 24 attitudes for every free placement.');

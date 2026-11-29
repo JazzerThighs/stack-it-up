@@ -47,6 +47,22 @@ function sliceCandidates(r, hit, wide = false) {
   }
   return result;
 }
+export function pickCubeFace(r,e) {
+  const {origin,dir}=pointerRay(r,e);
+  let best = null,
+    near = Infinity;
+  for (let axis = 0; axis < 3; axis++)
+    for (const side of [-1, 1]) {
+      if (Math.abs(dir[axis]) < 1e-8) continue;
+      const t = (side * 1.5 - origin[axis]) / dir[axis],
+        p = origin.map((v, i) => v + t * dir[i]);
+      if (t >= 0 && t < near && p.every((v) => Math.abs(v) <= 1.50001)) {
+        near = t;
+        best = { p, axis };
+      }
+    }
+  return best;
+}
 // Projected drag selection: after 12px, choose the closest slice direction.
 // A gesture starting on the cube never falls back to whole-cube rotation.
 function installCubeDrag(r, onOrbit, context) {
@@ -82,23 +98,7 @@ function installCubeDrag(r, onOrbit, context) {
       hover({clientX: lastHover.clientX, clientY: lastHover.clientY, shiftKey: e.shiftKey});
     }
   });
-  const hitAt = (e) => {
-    if (r.pickHit) return r.pickHit(e);
-    const {origin,dir}=pointerRay(r,e);
-    let best = null,
-      near = Infinity;
-    for (let axis = 0; axis < 3; axis++)
-      for (const side of [-1, 1]) {
-        if (Math.abs(dir[axis]) < 1e-8) continue;
-        const t = (side * 1.5 - origin[axis]) / dir[axis],
-          p = origin.map((v, i) => v + t * dir[i]);
-        if (t >= 0 && t < near && p.every((v) => Math.abs(v) <= 1.50001)) {
-          near = t;
-          best = { p, axis };
-        }
-      }
-    return best;
-  };
+  const hitAt = e => r.pickHit ? r.pickHit(e) : pickCubeFace(r,e);
   const finish = async (cancel) => {
     if (!drag) return;
     const d = drag;
