@@ -25,6 +25,7 @@
     "node tests/text-style.mjs",
     "node tools/generate-game-contract.mjs --check",
     "node tests/view-switching.mjs",
+    "node tests/free-placement.mjs",
     "node tests/cube-session.mjs",
     "node tests/view-controller.mjs",
     "node tests/playback-controller.mjs",
@@ -112,6 +113,7 @@
   ],
   "game": [
     "node tests/view-switching.mjs",
+    "node tests/free-placement.mjs",
     "node tests/game-session.mjs",
     "node tests/game-controller.mjs",
     "node tests/browser-fixture.mjs",

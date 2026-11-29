@@ -259,7 +259,7 @@ class Renderer {
         groups.set(id,(groups.get(id)||0)|(1<<i));
       }
       for(const [id,mask] of groups) {
-        const kind=typeof displaySettings.activePieces==='string'&&id==='current'&&(s[S.ACTIVE]&(1<<13))?'solids':assemblyKind(displaySettings.activePieces,!!identifyMask(mask),id.startsWith('extra:'));
+        const kind=typeof displaySettings.activePieces==='string'&&!s.freePlacement&&id==='current'&&(s[S.ACTIVE]&(1<<13))?'solids':assemblyKind(displaySettings.activePieces,!!identifyMask(mask),id.startsWith('extra:'));
         for(let i=0;i<27;i++)if(mask&(1<<i))this.activeKinds[i]=kind;
         if(kind!=='whole')continue;
         assembledMask|=mask;
@@ -514,7 +514,7 @@ class Renderer {
   }
 
   sceneDecorations(add, unit) {
-    return sceneDecorations.call(this, add, unit, context);
+    return sceneDecorations.call(this, add, unit, this.sceneContext || context);
   }
 
   resetView(frontOnPositiveZ = false) {

@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#111519" />
     <title>Stack It Up</title>
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./free-placement/game.css" />
   <link rel="stylesheet" href="./ui/settings-components.css" />
     <link rel="stylesheet" href="./ui/topbar.css" />
   <link rel="stylesheet" href="./ui/sticker-grid.css" />
@@ -49,6 +50,7 @@
             <button id="gameTab" type="button" aria-controls="gamePage">Stack It Up Game</button>
             <button id="explorerTab" type="button" aria-controls="explorerPage" aria-current="page">Tetracube Packing Family Explorer</button>
             <button id="solverTab" type="button" aria-controls="explorerPage">A to B Solver</button>
+            <button id="freeTab" type="button" aria-controls="freePage">Free Placement Game</button>
           </nav>
         </div>
         <button id="settingsOpen" class="topbar-icon" type="button" aria-label="Open settings" aria-haspopup="dialog" title="Settings"><span aria-hidden="true">&#x2699;&#xFE0F;</span></button>
@@ -114,7 +116,7 @@
                 ><strong id="score">0</strong
                 >
               </div>
-              <div class="viewport" id="controlViewport">
+              <div class="viewport control-viewport" id="controlViewport">
                 <div
                   id="cubeMoves"
                   class="cube-moves"
@@ -247,6 +249,47 @@
       </div>
 
       <span id="engineStatus" class="sr-only">Starting</span>
+      <section id="freePage" hidden role="tabpanel" aria-labelledby="freeTab">
+        <div class="workspace"><section class="game-panel" aria-label="Free placement board">
+          <div id="freeViews" class="views combined">
+              <div class="piece-hud" aria-label="Current piece and queue">
+                <div class="current-piece">
+                  <span class="hud-caption">PLACE</span>
+                  <div
+                    id="freeTarget"
+                    class="shape large"
+                    aria-label="Target tetromino"
+                  ></div>
+                  <span id="freePieceName" class="sr-only">—</span>
+                </div>
+                <button
+                  id="freeHoldPiece"
+                  class="hold-pocket"
+                  title="Hold / swap (C)"
+                  aria-label="Hold current piece"
+                >
+                  <span class="hud-caption">HOLD · C</span
+                  ><span id="freeHeldShape" class="shape"></span
+                  ><span id="freeHoldStatus">Empty</span>
+                </button>
+                <div class="upcoming">
+                  <span class="hud-caption">NEXT</span>
+                  <div id="freeQueue" class="queue"></div>
+                </div>
+              </div>
+            <div class="score-hud"><span class="hud-caption">PLACED</span><strong id="freeCount">0</strong><span id="freeScore"></span></div>
+            <div class="viewport control-viewport"><canvas id="freeBoard" aria-label="Free placement cube"></canvas><canvas class="labels" id="freeLabels" aria-hidden="true"></canvas></div>
+            <div class="viewport stack-viewport"><canvas id="freeStack" aria-label="Placed stack"></canvas><canvas class="labels" id="freeStackLabels" aria-hidden="true"></canvas><div id="freeMaps"><div id="freeLayers" class="net"></div></div></div>
+            <div id="freeTools" class="stage-tools">
+              <fieldset><legend>Move</legend><span id="freeMoves"></span></fieldset>
+              <fieldset><legend>Rotate</legend><span id="freeTurns"></span></fieldset>
+              <button id="freePlace" class="primary">Place piece</button>
+              <button id="freeSplit">Split Stack</button><button id="freeMapToggle">Facemaps</button><button id="freeOrbitToggle" class="touch-orbit-toggle" type="button">XYZ Orbit</button><button id="freeResetView">Reset view</button><button id="freeNew">New game</button>
+              <span id="freeStatus" role="status"></span>
+            </div>
+          </div>
+        </section></div>
+      </section>
       <section
         id="explorerPage"
         role="tabpanel"
@@ -280,6 +323,7 @@
 <input id="combined" type="checkbox" checked hidden />
 <p class="muted">Changes apply immediately unless you are setting up a new game. Unavailable options keep their values. Appearance preferences marked shared also affect the explorer.</p>
 <nav class="settings-nav" aria-label="Settings categories">
+<button type="button" id="navfreeSettings" hidden>Free Placement rules</button>
 <button type="button" id="navgameplaySettings" data-settings-target="gameplaySettings">Rules</button>
 <button type="button" id="navcontrolSettings" data-settings-target="controlSettings">Controls</button>
 <button type="button" id="navhintSettings" data-settings-target="hintSettings">Hints</button>
@@ -287,6 +331,35 @@
 <button type="button" id="navvisibilitySettings" data-settings-target="visibilitySettings">Visibility</button>
 <button type="button" id="navinfoSettings" data-settings-target="infoSettings">Game info</button>
 </nav>
+<fieldset id="freeSettings" class="settings-section" hidden><legend>Free Placement rules</legend>
+<fieldset><legend>Plane clears</legend>
+<label><input id="freeFullFace" type="checkbox" checked> Full face clears</label>
+<label><input id="freeRingFace" type="checkbox"> Ring face clears</label>
+<label><input id="freeFullSlice" type="checkbox" checked> Full interior slice clears</label>
+<label><input id="freeRingSlice" type="checkbox"> Ring interior slice clears</label>
+<p>Full planes require nine cells. Rings require the eight perimeter cells. Either clears the entire plane.</p>
+</fieldset>
+<fieldset><legend>Gravity</legend>
+<label>Gravity Type <select id="freeGravity"><option value="off">Off</option><option value="toward">Toward last cleared plane</option><option value="away">Away from last cleared plane</option><option value="down">Downward</option><option value="random">Random face on placement</option></select></label>
+<label>Timing <select id="freeTiming"><option value="clear">After a clear</option><option value="always">After every placement</option></select></label>
+<label><input id="freeSliceGravity" type="checkbox" checked> Interior clears set the gravity plane</label>
+<label><input id="freePlaneGravity" type="checkbox"> Move whole layers</label>
+<label><input id="freeOneStep" type="checkbox"> Fall at most one cell per event</label>
+</fieldset>
+<fieldset><legend>Piece bag</legend>
+<label>Randomizer <select id="freeRandomizer"><option value="bag">Shuffled bag</option><option value="double">Double bag</option><option value="random">Pure random</option><option value="history">TGM3-style history pool</option></select></label>
+<p>Changing the pool or randomizer deals a new preview queue. Your current and held pieces stay in play.</p>
+<label><input id="freePool1" type="checkbox" checked> O</label>
+<label><input id="freePool2" type="checkbox" checked> T</label>
+<label><input id="freePool3" type="checkbox" checked> L</label>
+<label><input id="freePool4" type="checkbox" checked> J</label>
+<label><input id="freePool5" type="checkbox" checked> S</label>
+<label><input id="freePool6" type="checkbox" checked> Z</label>
+<label><input id="freePool7" type="checkbox" checked> Branch</label>
+<label><input id="freePool8" type="checkbox" checked> Right screw</label>
+<label><input id="freePool9" type="checkbox" checked> Left screw</label>
+</fieldset>
+</fieldset>
 <div id="gameplayHome">
 <details id="gameplaySettings" class="settings-section" open>
 <summary>Gameplay<small>Debug, clears, gravity and piece freedom</small>
