@@ -1,3 +1,4 @@
+import {installExplode} from './explode/controller.js';
 import {captureFamilyModel,downloadModel} from './model-export.js';
 import {createFamilySession} from './family-session.js';
 import {createWorkerTask} from '../workers/task.js';
@@ -81,7 +82,8 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     if(locked&&p.familyId!==family)throw Error(`Unlock ${[locked.shapes?'shapes':null,locked.colors?'colors':null].filter(Boolean).join(' and ')} to leave family ${family}.`);
     cancel();++lookupGeneration;source=p;family=p.familyId;remember([p]);
     $('familyExploreTitle').textContent=`Family ${family} · Line ${p.lineNumber}`;
-    view=get('familyExploreCube',{onChange:changed,onAvailabilityChange:syncButton,leadingControls:[button,colorButton,$('familyFacemaps')]});view.familyExploration=true;
+    view=get('familyExploreCube',{onChange:changed,onAvailabilityChange:syncButton,leadingControls:[button,colorButton,$('familyFacemaps'),$('familyExplode')]});view.familyExploration=true;
+    view.explode ??= installExplode(view,$('familyExplode'));
     const shown=data.presentation(p);
     if(!locked){view.fixedPieceColors=shown.fixed;view.setCells(shown.cells);return;}
     const token=run;
@@ -99,7 +101,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
       for(let i=0;i<moves.length;i++){
         if(token!==run)return;
         $('familyExploreProgress').textContent=`Family path: ${i+1} / ${moves.length} turns`;
-        view.orbitOnly=false;const step=view.play(moves[i]);view.orbitOnly=true;await step;
+        view.orbitOnly=false;const step=view.performTurn(moves[i]);view.orbitOnly=true;await step;
       }
     }catch(e){if(token===run)$('familyExploreProgress').textContent=e.message;throw e;}
     finally{if(token===run){busy=false;view.orbitOnly=false;view.playbackMs=null;syncButton();}}

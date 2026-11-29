@@ -217,7 +217,7 @@ function installCubeDrag(r, onOrbit, context) {
       }
     }
     if (d.turn) {
-      d.t = Math.max(0, Math.min(1, (dx * d.vx + dy * d.vy) / (r.unit * 1.7)));
+      d.t = Math.max(0, Math.min(1, (dx * d.vx + dy * d.vy) / (r.unit * (r.dragScale || 1) * 1.7)));
       r.setState(context.state, { kind: "turn", move: d.move, t: d.t });
       context.invalidate();
     } else {

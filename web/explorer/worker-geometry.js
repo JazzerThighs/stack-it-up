@@ -30,7 +30,7 @@ export class WorkerGeometry {
     if(this.failedToken===token)return Promise.resolve(false);
     const revision=++this.revision,started=performance.now();
     this.token=token;this.pending=true;this.error=null;this.refreshStatus();
-    const request=structuredClone({...this.base,cells:packCells(this.base.cells),initial:packCells(this.base.initial),...(move===undefined?{}:{move})});
+    const request=structuredClone({...this.base,isolated:view.explode?.enabled && this.readyKey!==key,cells:packCells(this.base.cells),initial:packCells(this.base.initial),...(move===undefined?{}:{move})});
     this.task=Promise.resolve().then(()=>{
       if(this.disposed||this.revision!==revision)return null;
       this.client??=createGeometryClient(this.createWorker());
@@ -43,6 +43,7 @@ export class WorkerGeometry {
         view.fixedSolidBuffers??=Array.from({length:27},()=>view.buffer());
         view.explorationLayers??=Array.from({length:45},()=>view.buffer());
         upload(view.solid,result.solid);
+        if(result.isolated)view.explode.upload(result.isolated.map(unpack));
         result.fixed.forEach((mesh,i)=>upload(view.fixedSolidBuffers[i],mesh));
         view.motionPartitions=new Set();this.readyKey=key;
       }

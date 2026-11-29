@@ -158,12 +158,14 @@ export class PackingCube extends Renderer {
   }
   resetView() {
     super.resetView(true);
+    if(this.explode?.enabled)this.explode.resetCamera();
   }
   setCells(cells, {resetView = true} = {}) {
     if (resetView) this.resetView();
     this.generation++;
     this.busy = false;
     this.session.load(cells);
+    this.explode?.loaded();
     this.retainedSource=null;
     this.explorationSignature=null;
     this.setState(this.cells);
@@ -186,7 +188,7 @@ export class PackingCube extends Renderer {
     this.currentAnimation = animation;
     const out = [];
     if ((this.familyExploration||this.connected) && this.meshGenerator) {
-      const signature=JSON.stringify([this.familyExploration,cells,cells.map(c=>c?.solidRotation),cells.map(c=>c?.assemblyOrigin),this.modelShape,this.explorationSolids,this.explorationGray,this.fixedPieceColors,this.individualPieces,this.assembly,this.detectionFilters,solidStyleKey(),jellyStyleKey(),extraColorFields.map(k=>visualSettings[k]),PALETTE]);
+      const signature=JSON.stringify([this.explode?.enabled,this.familyExploration,cells,cells.map(c=>c?.solidRotation),cells.map(c=>c?.assemblyOrigin),this.modelShape,this.explorationSolids,this.explorationGray,this.fixedPieceColors,this.individualPieces,this.assembly,this.detectionFilters,solidStyleKey(),jellyStyleKey(),extraColorFields.map(k=>visualSettings[k]),PALETTE]);
       if(typeof Worker!=='undefined') {
         if(!this.geometry)this.geometry=new WorkerGeometry(this,()=>new Worker(new URL('../workers/geometry-worker.js',import.meta.url),{type:'module'}));
         const workerKey=signature+':'+(this.assembly==='retained'||this.assembly?.fragments==='whole'?JSON.stringify(this.initial):'');
@@ -213,6 +215,7 @@ export class PackingCube extends Renderer {
         this.explorationLayers ??= Array.from({length:45},()=>this.buffer());
         // Defer cutting/uploading motion layers until that turn is actually used.
         this.motionFragments=fragments;
+        if(this.explode?.enabled)this.explode.upload(fragments.map((mesh,i)=>exposedFragment(mesh,i,()=>true)));
         this.motionRetained=retained;
         this.motionPartitions=new Set();
         this.upload(this.solid,joinMeshes(turningGeometry));
@@ -262,6 +265,7 @@ export class PackingCube extends Renderer {
   changed() {
     if (this.undoButton) this.undoButton.disabled = !this.history.length;
     this.status.textContent = `${this.history.length} turns`;
+    this.explode?.refresh();
     this.onChange(this);
     this.geometry?.refreshStatus();
   }
@@ -289,9 +293,9 @@ export class PackingCube extends Renderer {
   }
   play(move, start = 0) {
     if (this.orbitOnly) return;
-    return this.performTurn(move, start);
+    return this.explode?.enabled ? this.explode.turn(move,start) : this.performTurn(move, start);
   }
-  async performTurn(move, start = 0) {
+  async performTurn(move, start = 0, duration = this.playbackMs || 180) {
     if (this.busy || !this.cells.length) return;
     this.busy = true;
     this.onAvailabilityChange(this);
@@ -301,7 +305,7 @@ export class PackingCube extends Renderer {
         if(!await this.geometry.ready()||generation!==this.generation)return;
         if(!await this.prepareMotion(move)||generation!==this.generation)return;
       }
-      await this.animate((this.playbackMs||180)*(1-start),t=>this.setState(from,{kind:'turn',move,t:start+(1-start)*t}));
+      await this.animate(duration*(1-start),t=>this.setState(from,{kind:'turn',move,t:start+(1-start)*t}));
       if(generation!==this.generation)return;
       this.session.commit(move);
       this.setState(this.cells);
@@ -314,13 +318,14 @@ export class PackingCube extends Renderer {
   }
   undo() {
     if (this.orbitOnly || this.busy || this.geometry?.pending || !this.history.length) return;
+    if(this.explode?.undo())return;
     this.session.undo();
     this.setState(this.cells);
     this.changed();
   }
   reset() {
     if (!this.orbitOnly && !this.busy && !this.geometry?.pending && this.checkpointCells) {
-      this.session.reset();this.setState(this.cells);this.changed();
+      this.explode?.loaded();this.session.reset();this.setState(this.cells);this.changed();
     }
   }
   isVisible() {
@@ -350,6 +355,7 @@ export class PackingCube extends Renderer {
       this.canvas.height = h;
     }
     this.unit = (this.zoomScale||1)*Math.max(8, Math.min(rect.width - 32, rect.height - 120) / (this.fitScale || 6.0));
+    if(this.explode?.enabled)this.unit=this.explode.unit(rect);
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -374,6 +380,11 @@ export class PackingCube extends Renderer {
       const animation=this.geometry&&(this.geometry.pending||this.geometry.error||this.geometry.readyKey!==this.geometry.base.key)?null:this.currentAnimation;
       packets.push({id:'packing',target,type:gl.TRIANGLES,opacity:this.opacity,unlit:false,breathe:1,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed,
         rotation:animation?.kind==='turn' && movedCell(cell,animation.move)?turnTransform(animation.move,animation.t):undefined});
+    }
+    if(this.explode?.enabled){
+      this.explode.draw(packets,rect);
+      renderPackets.call(this,packets,{customLayers:false,layerOrder:[]});
+      return;
     }
     if(controlSettings.showArrows && !this.orbitOnly)this.layoutArrows?.(rect.width,rect.height,this.unit,p=>this.project(p));
     const feedback=new Uint32Array(300);

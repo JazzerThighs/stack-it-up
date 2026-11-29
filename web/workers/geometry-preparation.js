@@ -59,7 +59,8 @@ export function createGeometryPreparation(generate) {
       }
       motion={key,meshes:state.partitions.get(key)};
     }
-    return {exportParts:request.exportModel?state.exportParts:undefined,key:state.key,solid:state.solid,fixed:state.fixed,motion,timings:{...state.timings,jobMs:performance.now()-started}};
+    const isolated=request.isolated?state.fragments.map((mesh,i)=>exposedFragment(mesh,i,()=>true)):undefined;
+    return {isolated,exportParts:request.exportModel?state.exportParts:undefined,key:state.key,solid:state.solid,fixed:state.fixed,motion,timings:{...state.timings,jobMs:performance.now()-started}};
   };
 }
 
@@ -72,7 +73,7 @@ export function packGeometry(result) {
     transfer.push(data.buffer);if(coverage)transfer.push(coverage.buffer);
     return {data,coverage};
   };
-  const value={...result,exportParts:result.exportParts?.map(part=>({...part,data:pack(part.data).data})),solid:pack(result.solid),fixed:result.fixed.map(pack),motion:result.motion&&{key:result.motion.key,meshes:result.motion.meshes.map(pack)}};
+  const value={...result,isolated:result.isolated?.map(pack),exportParts:result.exportParts?.map(part=>({...part,data:pack(part.data).data})),solid:pack(result.solid),fixed:result.fixed.map(pack),motion:result.motion&&{key:result.motion.key,meshes:result.motion.meshes.map(pack)}};
   value.timings={...value.timings,transferBytes:transfer.reduce((sum,b)=>sum+b.byteLength,0)};
   return {value,transfer};
 }

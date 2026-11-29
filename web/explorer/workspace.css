@@ -454,3 +454,15 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
   .show-family-maps #familyExploreCube > canvas {width:100%;height:48%}
   #familyMapPanel {inset:48% 4px calc(var(--family-tools-height,74px) + 24px)}
 }
+.explode-layer { position:absolute; pointer-events:none; overflow:hidden; z-index:3; }
+.explode-layer[hidden],.explode-menu select[hidden] { display:none; }
+.explode-menu { position:absolute; display:grid; border:2px solid; border-radius:6px; background:#18242f; pointer-events:auto; }
+.explode-menu:focus-within,.explode-menu:hover { z-index:2; }
+.explode-menu button,.explode-menu select { font-size:12px; padding:3px 5px; min-height:24px; max-width:145px; }
+.explode-notice { position:absolute; top:4px; left:50%; transform:translateX(-50%); background:#17282de8; padding:3px 7px; font-size:12px; text-align:center; }
+.exploded .packing-arrow-controls { display:none; }
+
+#familyExploreCube.exploded > canvas { top:40px; height:calc(100% - 64px - var(--explode-tools-height,50px)); }
+@media (max-width:650px) {
+  .show-family-maps #familyExploreCube.exploded > canvas { height:calc(48% - 40px); }
+}

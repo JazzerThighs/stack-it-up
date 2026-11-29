@@ -212,3 +212,9 @@ the current cumulative correction and invokes the native two-layer command.
 `controls.bluetoothWideWindow` owns its independently saved completion window.
 Real Wasm tests assert center movement relative to the fixed stack, beyond the
 full-cube permutation equivalences used to validate coordinate compensation.
+
+### Explorer Explode view
+
+The family cube owns the session, camera, turn history and geometry for all seven projections. `web/explorer/explode/controller.js` attaches the six outer menus, sends legal routes through the family cube and groups each packer action for Undo. The geometry worker supplies isolated fragments on demand so each set uses the family's current appearance. `constraints.js` searches the transition experiment's whole placements for compatible locked shapes and constructs routes through the existing practice solver. Its completion result describes the physical family. The picker and ledger apply the Explorer's catalog filters separately.
+
+Run `node tests/explorer-explode.mjs` for the four-O packing, semi-packing, pivot and picking regressions. The real-browser suite also exercises Explode alongside Facemaps.

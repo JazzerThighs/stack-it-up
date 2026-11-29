@@ -210,6 +210,42 @@ try{
  await waitFor(()=>evaluate("document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas')?.dataset.geometrySource==='worker' && document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas').getAttribute('aria-busy')==='false'"),'worker geometry ready');
  const familyRoot = "document.querySelector('#explorer').shadowRoot";
  await evaluate(`document.querySelector('#explorer').shadowRoot.getElementById('familyFacemaps').click()`);
+ assert(await evaluate(`(async()=>{
+   const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
+   const toggle=root.getElementById('familyExplode'), before=cube.cells;
+   toggle.click();
+   await new Promise(requestAnimationFrame);
+   await cube.geometry.ready();
+   cube.draw();
+   if(!cube.grid.count)return false;
+   const menus=root.querySelectorAll('.explode-menu'), commands=menus[0].querySelector('select');
+   if(menus.length!==6||!commands.querySelector('option[value="finish"]')||cube.cells!==before)return false;
+   commands.value='lock';commands.dispatchEvent(new Event('change'));
+   if(!commands.textContent.includes('Unlock shape'))return false;
+   commands.value='undo';commands.dispatchEvent(new Event('change'));
+   const hit=cube.pickHit({clientX:cube.canvas.getBoundingClientRect().left+cube.canvas.clientWidth/2,
+     clientY:cube.canvas.getBoundingClientRect().top+cube.canvas.clientHeight/2});
+   if(!hit||!await cube.play(6)||cube.cells===before)return false;
+   cube.undo();
+   toggle.click();
+   return cube.cells===before&&toggle.getAttribute('aria-pressed')==='false'&&root.getElementById('familyMapPanel').checkVisibility();
+ })()`),'Explode shares turns and undo with the family cube and Facemaps');
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ assert(await evaluate(`(async()=>{
+   const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
+   await cube.geometry.ready();
+   root.getElementById('familyExplode').click();
+   await cube.geometry.ready();
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const canvas=cube.canvas.getBoundingClientRect(), maps=root.getElementById('familyMapPanel').getBoundingClientRect();
+   const tab=root.querySelector('.explode-menu button');
+   tab.click();
+   const bounds=tab.getBoundingClientRect(), select=tab.nextElementSibling;
+   const ok=(select.hidden===(tab.getAttribute('aria-expanded')==='false')) &&
+     bounds.left>=canvas.left-1 && bounds.right<=canvas.right+1 && canvas.bottom<=maps.top+1;
+   root.getElementById('familyExplode').click();
+   return ok;
+ })()`),'Explode menus stay inside the mobile cube viewport alongside Facemaps');
  for (const width of [320, 390, 1280]) {
    await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
    assert(await evaluate(`(async()=>{
