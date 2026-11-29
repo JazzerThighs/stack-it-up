@@ -6,6 +6,7 @@ use std::cell::RefCell;
 
 struct App {
     game: Game,
+    free_board: crate::engine::State,
     snapshot: [u32; SNAPSHOT_WORDS],
     mesh: Vec<f32>,
     mesh_revision: u32,
@@ -17,6 +18,7 @@ impl App {
     fn new() -> Self {
         Self {
             game: Game::new(1),
+            free_board: crate::engine::State::empty(1),
             snapshot: [0; SNAPSHOT_WORDS],
             mesh: vec![],
             mesh_revision: u32::MAX,
@@ -114,6 +116,44 @@ impl App {
     }
 }
 thread_local! {static APP:RefCell<App>=RefCell::new(App::new());}
+#[unsafe(no_mangle)]
+pub extern "C" fn free_game_reset() {
+    APP.with_borrow_mut(|a| a.free_board = crate::engine::State::empty(1));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn free_game_place(piece: u32, mask: u32, config: u32, slice_gravity: u32, random_face: u32) -> u32 {
+    use stack_it_up_core::game_contract as rules;
+    APP.with_borrow_mut(|a| {
+        let board = &mut a.free_board;
+        let Some(shape) = crate::pieces::PIECES.iter().find(|p| u32::from(p.id) == piece) else { return 0 };
+        if !shape.placements.contains(&mask) || board.occupied() & mask != 0 { return 0; }
+        board.events.clear();
+        board.slice_gravity = slice_gravity != 0;
+        board.gravity_one_step = config & rules::FALL_ONE_CELL != 0;
+        board.gravity = Some((random_face % 6) as usize);
+        board.rules = Some(config);
+        board.pieces += 1;
+        for i in crate::engine::bits(mask) {
+            board.board[i] = shape.id;
+            board.ids[i] = board.pieces;
+        }
+        board.recording = true;
+        board.clear_configured(&a.game.tables);
+        let mut origins: [usize; 27] = std::array::from_fn(|i| i);
+        for event in board.events.iter().filter(|e| e.kind == 3) {
+            origins = event.origins.map(|i| origins[i]);
+        }
+        // Board colors and clear count retain their original slots. Append piece IDs
+        // and pre-resolution cell indices for the shared game renderer.
+        a.transfer[28..55].copy_from_slice(&board.ids);
+        a.transfer[55..82].copy_from_slice(&origins.map(|i| i as u32));
+        for (dst, value) in a.transfer.iter_mut().zip(board.board) { *dst = u32::from(value); }
+        a.transfer[27] = board.clears;
+        1
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn game_init(seed: u32) {
     APP.with_borrow_mut(|a| a.game.reset(seed));
@@ -218,9 +258,17 @@ pub extern "C" fn previews_len() -> u32 {
 /// Event stride: kind, mask, face+1, board[27], ids[27], origins[27].
 #[unsafe(no_mangle)]
 pub extern "C" fn events_ptr() -> *const u32 {
+    event_buffer(false)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn free_events_ptr() -> *const u32 {
+    event_buffer(true)
+}
+fn event_buffer(free: bool) -> *const u32 {
     APP.with_borrow_mut(|a| {
         a.events.clear();
-        for e in &a.game.state.events {
+        let trace = if free { &a.free_board.events } else { &a.game.state.events };
+        for e in trace {
             let mut record = [0; EVENT_WORDS];
             record[e::KIND] = e.kind;
             record[e::MASK] = e.mask;

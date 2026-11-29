@@ -1,6 +1,8 @@
 // Generated from src/abi.rs by tools/generate-wasm-types.mjs. Do not edit.
 export interface WasmExports {
   memory: WebAssembly.Memory;
+  free_game_reset(): void;
+  free_game_place(piece: number, mask: number, config: number, slice_gravity: number, random_face: number): number;
   game_init(seed: number): void;
   game_turn(m: number): number;
   game_undo(): number;
@@ -22,6 +24,7 @@ export interface WasmExports {
   previews_ptr(m: number): number;
   previews_len(): number;
   events_ptr(): number;
+  free_events_ptr(): number;
   events_len(): number;
   state_ptr(): number;
   state_len(): number;

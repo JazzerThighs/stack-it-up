@@ -15,7 +15,30 @@ export function adaptTransport(w) {
   /** @param {number} ptr @param {number} len */
   const words = (ptr, len) =>
     new Uint32Array(w.memory.buffer, ptr, len).slice();
+  /** @param {number} ptr */
+  function readEvents(ptr) {
+    const v = words(ptr, w.events_len()), out = [];
+    if (v.length % EVENT_WORDS) throw Error("Invalid engine event buffer length");
+    for (let i = 0; i < v.length; i += EVENT_WORDS)
+      out.push({
+        kind: v[i + E.KIND],
+        mask: v[i + E.MASK],
+        face: v[i + E.FACE],
+        board: v.slice(i + E.BOARD, i + E.BOARD + E_LENGTH.BOARD),
+        ids: v.slice(i + E.IDS, i + E.IDS + E_LENGTH.IDS),
+        origins: v.slice(i + E.ORIGINS, i + E.ORIGINS + E_LENGTH.ORIGINS),
+        floatMask: v[i + E.FLOAT_MASK],
+        fragmentTurns: v[i + E.FRAGMENT_TURNS],
+      });
+    return out;
+  }
   const api = {
+    resetFreeGame: w.free_game_reset,
+    /** @param {number} piece @param {number} mask @param {number} rules @param {boolean} sliceGravity */
+    placeFreePiece(piece, mask, rules, sliceGravity = true) {
+      if (!w.free_game_place(piece, mask, rules, Number(sliceGravity), Math.floor(Math.random()*6))) return null;
+      return words(w.game_transfer_ptr(), 82);
+    },
     game_init: w.game_init,
     game_piece_pool: w.game_piece_pool,
     game_set_piece_pool: w.game_set_piece_pool,
@@ -76,24 +99,8 @@ export function adaptTransport(w) {
       return new Float32Array(w.memory.buffer, ptr, w.mesh_len()).slice();
     },
     /** @returns {import('./types.js').EngineEvent[]} */
-    events() {
-      const ptr = w.events_ptr(),
-        v = words(ptr, w.events_len()),
-        out = [];
-      if (v.length % EVENT_WORDS) throw Error("Invalid engine event buffer length");
-      for (let i = 0; i < v.length; i += EVENT_WORDS)
-        out.push({
-          kind: v[i + E.KIND],
-          mask: v[i + E.MASK],
-          face: v[i + E.FACE],
-          board: v.slice(i + E.BOARD, i + E.BOARD + E_LENGTH.BOARD),
-          ids: v.slice(i + E.IDS, i + E.IDS + E_LENGTH.IDS),
-          origins: v.slice(i + E.ORIGINS, i + E.ORIGINS + E_LENGTH.ORIGINS),
-          floatMask: v[i + E.FLOAT_MASK],
-          fragmentTurns: v[i + E.FRAGMENT_TURNS],
-        });
-      return out;
-    },
+    events: () => readEvents(w.events_ptr()),
+    freeEvents: () => readEvents(w.free_events_ptr()),
     /** @param {Iterable<number>} moves @returns {import('./types.js').PlacementPreview[]} */
     placement_previews(moves) {
       /** @type {Map<number, import('./types.js').PlacementPreview>} */

@@ -1,10 +1,12 @@
-import {getViewAppearance,subscribeViewAppearance} from './ui/view-appearance.js';
+import {subscribeViewAppearance} from './ui/view-appearance.js';
 import {initializeTopbar} from './ui/topbar.js';
 import {initializeSharedSettings,openSharedSettings} from './ui/shared-settings.js';
 import {bindBluetoothControls} from './ui/bluetooth-controls.js';
 import {catchUpRate} from './input/animation-timing.js';
 import {stopOrbitMotion} from './input/settling-orbit.js';
 import {applyStartupDefaults} from './ui/startup-defaults.js';
+import {createPieceHud} from './ui/piece-hud.js';
+import {bindFreeGame} from './free-placement/controller.js';
 import {bindGameViewSwitching,bindApplicationTabs} from './ui/view-switching.js';
 import {createGameSession} from './game/session.js';
 import {readGameSetup} from './ui/game-setup.js';
@@ -18,7 +20,7 @@ import {openSettingsPage} from './ui/settings-pages.js';
 import {startupCheck,startupError,packingProgress} from './ui/startup.js';
 import {installRecovery} from './render/recovery.js';
 import {createLocalGame} from './ui/local-game.js';
-import {pieces,isSpatial,choices,freePreview} from './engine/queue-pieces.js';
+import {pieces,isSpatial} from './engine/queue-pieces.js';
 import {spatialPreview} from './ui/spatial-preview.js';
 import {initializeGameplay,writeGameplay,refreshGameplay} from './ui/gameplay-settings.js';
 import { createReplay } from './ui/forecast-replay.js';
@@ -58,6 +60,7 @@ let engine,
   pending = false,
   meshRevision = -1,
   busy = false;
+const freeRenderers=[];
 let lockMode = false;
 let session;
 let commands;
@@ -73,49 +76,11 @@ globalThis.addEventListener?.('pagehide', saveLocalGame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveLocalGame(); });
 const animations = $("animations");
 animations.checked &&= !matchMedia("(prefers-reduced-motion: reduce)").matches;
-const moveButtons = [],
-  queueShapes = [];
-function shape(el) {
-  const cells = Array.from({ length: 9 }, () => {
-    const i = document.createElement("i");
-    el.append(i);
-    return i;
-  });
-  return (piece, palette) => {
-    el.style.color = palette[choices(piece)[0]];
-    const spatial=isSpatial(piece) || piece>=10;
-    el.classList.toggle('spatial-shape',spatial);
-    el.style.backgroundImage=piece>=10?freePreview(piece,palette):spatial?spatialPreview(pieces[piece===8?8:piece-1].cells,palette[piece],piece===8):'';
-    el.title=pieces[piece-1]?.name || 'Empty';
-    cells.forEach((c, i) =>
-      c.classList.toggle("filled", piece>0 && piece<=6 && !!(state[134 + piece - 1] & (1 << i))),
-    );
-  };
-}
-const target = shape($("target")),
-  heldShape = shape($("heldShape"));
-$("holdPiece").onclick = holdPiece;
-for (let j = 0; j < 5; j++) {
-  const item = document.createElement("div");
-  item.className = "queue-item";
-  const s = document.createElement("div");
-  s.className = "shape";
-  const label = document.createElement("small");
-  item.append(s, label);
-  $("queue").append(item);
-  queueShapes.push({ update: shape(s), label, item });
-}
+const moveButtons = [];
+const {queueShapes,refresh:refreshHud}=createPieceHud($);
+$('holdPiece').onclick=holdPiece;
 function refreshPiecePreviews() {
-  if (!state) return;
-  const palette = getViewAppearance('active').palette;
-  const piece = state[S.PIECE];
-  target(piece, palette);
-  heldShape(state[S.HELD], palette);
-  $("pieceName").style.color = palette[choices(piece)[0]];
-  queueShapes.forEach((q, i) => {
-    q.update(state[56 + i], palette);
-    q.label.textContent = names[state[56 + i]];
-  });
+  if (state) refreshHud(state[S.PIECE],state[S.HELD],state.subarray(S.QUEUE,S.QUEUE+5));
 }
 subscribeViewAppearance((id, field) => {
   if (id === 'active' && (!field || field === 'palette')) refreshPiecePreviews();
@@ -175,6 +140,11 @@ function invalidate() {
   pending = true;
   requestAnimationFrame(() => {
     pending = false;
+    if (!$('freePage').hidden) {
+      freeGame.draw();
+      if (animations.checked && !document.hidden && freeGame.animating()) invalidate();
+      return;
+    }
     if ($("gamePage").hidden) return;
     renderers.forEach((r) => r.draw());
     if (
@@ -447,7 +417,7 @@ $("resetView").onclick = () => {
   invalidate();
 };
 $("xray").onchange = () => {
-  renderers[0].xray = $("xray").checked;
+  for(const r of [renderers[0],freeRenderers[0]]) if(r) r.xray=$("xray").checked;
   invalidate();
 };
 document.addEventListener("keydown", (e) => {
@@ -634,7 +604,7 @@ $("gravityMode").onchange = () => {
   update();
 };
 $("openHowToPlay").onclick = () => openSharedSettings("game", "howToPlay");
-$("settingsOpen").onclick = () => openSharedSettings($("gamePage").hidden?'explorer':'game');
+$("settingsOpen").onclick = () => openSharedSettings($("gamePage").hidden && $("freePage").hidden?'explorer':'game');
 $("settingsClose").onclick = () => $("settingsDialog").close();
 const requestNew = $("new").onclick;
 $("new").onclick = () => {
@@ -651,9 +621,9 @@ document.addEventListener("visibilitychange", invalidate);
 function wrapOrbitAngle(angle) {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
-function orbitCamera(dx, dy, orientation) {
+function orbitCamera(dx, dy, orientation, targets=renderers) {
   const free = $("freeOrbit").checked;
-  for (const r of renderers) {
+  for (const r of targets) {
     if (orientation) { r.orientation=orientation.slice(); continue; }
     if (free) {
       r.orbit(dx, dy);
@@ -698,14 +668,14 @@ bluetoothCube = bindBluetoothControls({
 });
 $("freeOrbit").addEventListener("change", () => {
   if (!$("freeOrbit").checked)
-    for (const r of renderers) {
+    for (const r of [...renderers,...freeRenderers]) {
       r.pitch = Math.max(-1.4, Math.min(1.4, wrapOrbitAngle(r.pitch)));
       r.resetOrientation();
     }
   invalidate();
 });
 configureRenderer(context);
-initializeSettings(context);
+initializeSettings(Object.create(context,{renderers:{get:()=>[...renderers,...freeRenderers]}}));
 initializeSharedSettings({loadExplorer:()=>mountExplorer($('explorer'),packingProgress)});
 initializeTopbar();
 $('bluetoothOpen').onclick = () => {
@@ -764,6 +734,7 @@ async function start() {
     // Publish readiness only after the initial animation and setup navigation
     // settle; consumers must not race the setup dialog opening afterward.
     $("engineStatus").textContent = "Ready";
+    if (!$('freePage').hidden) freeGame.show();
   } catch (error) {
     startupError(error);
     $("message").textContent = error.message;
@@ -779,13 +750,15 @@ start();
 export { context };
 
 // Keep game state and explorer settings alive while switching applications.
-const selectApplication=bindApplicationTabs({$,mountExplorer,packingProgress,startupCheck,startupError,invalidate,
+const freeGame=bindFreeGame($,context,freeRenderers,syncDisplaySettings,(dx,dy,pose)=>orbitCamera(dx,dy,pose,freeRenderers));
+const setupFreeGame=freeGame.show;
+const selectApplication=bindApplicationTabs({$,mountExplorer,packingProgress,startupCheck,startupError,invalidate,setupFreeGame,
   setupGame:()=>{if(engine&&!busy&&!session.started&&!session.starting)session.setup();},
 });
 
-if (globalThis.location?.hash === '#game') startupCheck('explorer','Packing explorer loads when opened',true);
+if (['#game','#free-placement'].includes(globalThis.location?.hash)) startupCheck('explorer','Packing explorer loads when opened',true);
 else startupCheck('explorer','Loading packing data, controls and cube views');
-selectApplication(globalThis.location?.hash==='#game'?'game':globalThis.location?.hash==='#solver'?'solver':'explorer');
+selectApplication(globalThis.location?.hash==='#free-placement'?'free':globalThis.location?.hash==='#game'?'game':globalThis.location?.hash==='#solver'?'solver':'explorer');
 
 function syncFaceMapLayout() {
   const enabled=$("stageFaceMap").checked,combined=$("combined").checked;
@@ -794,6 +767,7 @@ function syncFaceMapLayout() {
   views.classList.toggle('combined',!enabled && combined);
   const control=renderers[0];
   if(control){control.combined=enabled || combined;if(control.state)control.setState(control.state,control.animation);}
+  if (freeRenderers.length) freeGame.layout();
   $("toggleFacemaps").setAttribute('aria-pressed',String(enabled));
   $("viewMode").textContent=enabled?'Hide face map':combined?'Split Stack':'Combine cubes';
   $("viewMode").setAttribute('aria-label',enabled?'Hide face map':combined?'Separate active cube and stack':'Combine active cube and stack');
@@ -816,7 +790,7 @@ new ResizeObserver(() => {
 }).observe(stageTools);
 
 bindControlSettings(document,()=>{
-  for(const r of renderers){
+  for(const r of [...renderers,...freeRenderers]){
     r.wideTurns=controlSettings.wideTurns;r.refreshTurnHover?.();
     if(!controlSettings.freeOrbit&&!orbitSettings.orbitSettling){r.pitch=Math.max(-1.4,Math.min(1.4,wrapOrbitAngle(r.pitch)));r.resetOrientation();}
   }

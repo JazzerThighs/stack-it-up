@@ -1,0 +1,25 @@
+#freePage .workspace { display:block; }
+#freePage .game-panel { height:100%; }
+#freeTools { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 8px; }
+#freeTools fieldset { margin:0; padding:0; border:0; min-width:0; }
+#freeTools legend { padding:0; font-size:.8rem; color:var(--muted); }
+#freeTools fieldset button { padding:4px 8px; }
+#freeStatus { flex-basis:100%; text-align:center; }
+#freeScore { font-size:.85rem; }
+body:has(#freePage:not([hidden])) #settingsDialog .settings-actions { display:none; }
+@media(max-width:700px) {
+  #freeTools { gap:2px 4px; }
+  #freeTools fieldset button { padding:3px 5px; }
+  #freeTools > button { padding:4px 6px; }
+}
+
+
+#freeTools > button { flex:0 0 auto; }
+#freeTools fieldset { flex:0 0 auto; }
+#freePage .score-hud { display:grid; justify-items:end; }
+@media(max-width:700px) {
+  #freeTools fieldset { flex:1 1 44%; }
+  #freeMoves,#freeTurns { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+  #freeTools fieldset button { padding:2px; }
+  #freeTools > button { flex:0 1 auto; }
+}

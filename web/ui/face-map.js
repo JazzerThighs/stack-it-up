@@ -33,7 +33,7 @@ function gameStickers(state, active, stack, slots, legacyActive, spatialStack) {
       const color=current ? active.palette[activePieceColor(state[S.PIECE],state[S.ACTIVE],i)]
         : state[S.REBUILD_COLORS+i] ? active.palette[state[S.REBUILD_COLORS+i]]
         : extra ? extraCubieColor(i,active) : '#ffffff';
-      const legacyBall=current && legacyActive && (state[S.ACTIVE] & (1<<13));
+      const legacyBall=current && !state.freePlacement && legacyActive && (state[S.ACTIVE] & (1<<13));
       const kind=assemblyKind(active,!!identifyMask(activeMasks.get(key)),extra);
       let sticker;
       if (legacyBall) sticker={kind:'ball',color:'rgb('+rgb(color).map(v=>Math.round(255*(v*.6+.4))).join(',')+')'};

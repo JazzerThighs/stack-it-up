@@ -32,8 +32,8 @@
     padding:0 4px;
   }
   .topbar .brand {font-size:clamp(15px,4vw,22px);gap:4px}
-  #screenSelect {min-width:0;padding:0 6px;font-size:14px;white-space:nowrap}
-  .screen-picker {position:static}
+  #screenSelect {display:block;min-width:0;padding:0 6px;font-size:14px;max-width:100%;white-space:normal;line-height:1.1}
+  .screen-picker {position:static;min-width:0}
   #screenMenu {top:100%;right:4px}
   #explorerPage {height:calc(100dvh - 54px)}
   #gamePage .workspace {height:calc(100dvh - 62px - env(safe-area-inset-bottom))}

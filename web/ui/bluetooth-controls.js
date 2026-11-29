@@ -204,7 +204,7 @@ export function bindBluetoothControls({root = document, ...options}) {
   $('bluetoothGyroReset').addEventListener('click', () => controller.resetGyro());
   globalThis.addEventListener?.('pagehide', () => void controller.disconnect());
   for (const id of ['settingsDialog','newDialog','qrDialog']) $(id).addEventListener('toggle', resume);
-  for (const id of ['gameTab','explorerTab','solverTab']) $(id).addEventListener('click', () => controller.suspend());
+  for (const id of ['gameTab','explorerTab','solverTab','freeTab']) $(id).addEventListener('click', () => controller.suspend());
   root.addEventListener('visibilitychange', resume);
   controller.setMode('manual');
   return controller;

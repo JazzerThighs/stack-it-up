@@ -89,7 +89,52 @@ try{
  // before opening Settings; both dialogs share the navigation owner.
  await waitFor(()=>evaluate("document.querySelector('#startupScreen').hidden && document.querySelector('#setupDialog').open"),'initial game setup ready');
  await evaluate("document.querySelector('#setupStart').click()");
+ await evaluate("document.querySelector('#freeTab').click()");
+ assert(await evaluate(`(()=>{
+   const $=id=>document.getElementById(id);
+   const queue=()=>[...$('freeQueue').querySelectorAll('small')].map(e=>e.previousElementSibling.title);
+   const before=queue(),first=$('freeTarget').title;
+   $('freeHoldPiece').click();
+   if(before.length!==5 || $('freeHeldShape').title!==first || !$('freeHoldPiece').disabled || $('freeTarget').title!==before[0])return false;
+   $('freeTurns').firstElementChild.click();
+   $('freePlace').click();
+   if ($('freeCount').textContent!=='1' || $('freeHoldPiece').disabled)return false;
+   const after=queue(),previous=$('freeTarget').title;
+   $('freeHoldPiece').click();
+   if($('freeTarget').title!==first || $('freeHeldShape').title!==previous || String(queue())!==String(after))return false;
+   $('settingsOpen').click();
+   $('navfreeSettings').click();
+   const ownSettings=$('settingsDialog').open && $('freeGravity').value==='off' && $('freeFullFace').checked && !$('freeRingSlice').checked && $('freePool9').checked && !$('gravityMode').checkVisibility();
+   $('settingsClose').click();
+   $('freeSplit').click();
+   $('freeMapToggle').click();
+   const maps=$('freeLayers').children.length===9;
+   $('freeMapToggle').click();
+   $('freeSplit').click();
+   $('gameTab').click();
+   $('freeTab').click();
+   const retained=$('freeCount').textContent==='1' && $('freeBoard').getContext('webgl2') && $('freeStack').getContext('webgl2');
+   $('gameTab').click();
+   return Boolean(ownSettings && maps && retained);
+ })()`));
+ console.log('PASS: Free Placement manual lock, layer views, settings and mode switching.');
  await waitFor(()=>evaluate("!document.querySelector('#setupDialog').open && !document.querySelector('#new').disabled"),'initial game setup complete');
+ await evaluate("document.getElementById('freeTab').click(); document.getElementById('freeMapToggle').click()");
+ for (const width of [390,1280]) {
+   await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
+   const measure=async id=>evaluate(`(async()=>{
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+     const net=document.getElementById('${id}');
+     const cells=[...net.children].map(el=>Math.round(el.getBoundingClientRect().left));
+     return [new Set(cells).size,getComputedStyle(net).getPropertyValue('--face-map-size')];
+   })()`);
+   const free=await measure('freeLayers');
+   await evaluate("document.getElementById('gameTab').click()");
+   assert.deepEqual(free,await measure('stageNet'));
+   assert(free[0]>1,'Free Placement facemaps must wrap into multiple columns at '+width);
+   await evaluate("document.getElementById('freeTab').click()");
+ }
+ await evaluate("document.getElementById('freeMapToggle').click(); document.getElementById('gameTab').click()");
  for (const width of [320, 390, 621, 1280]) {
    await call('Emulation.setDeviceMetricsOverride', {width, height:844, deviceScaleFactor:1, mobile:width < 621});
    assert(await evaluate(`(() => {
@@ -209,6 +254,34 @@ try{
 
  await waitFor(()=>evaluate("document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas')?.dataset.geometrySource==='worker' && document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas').getAttribute('aria-busy')==='false'"),'worker geometry ready');
  const familyRoot = "document.querySelector('#explorer').shadowRoot";
+ await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+ const ceilingPoint=await evaluate(`(async()=>{
+   const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
+   root.getElementById('familyExplode').click();
+   await cube.geometry.ready();
+   cube.draw();
+   const layer=root.querySelector('.explode-layer'),menu=layer.querySelector('.explode-menu'),tab=menu.querySelector('button');
+   const area=layer.getBoundingClientRect(),badge=root.getElementById('familyExploreProgress').getBoundingClientRect();
+   // Place the panel in the ceiling strip just beyond the visible status badge.
+   const style=document.createElement('style');
+   style.id='ceiling-test-position';
+   style.textContent='.explode-menu:first-of-type {left:'+(badge.right-area.left+16)+'px!important;top:'+(badge.top-area.top)+'px!important}';
+   root.append(style);
+   const rect=tab.getBoundingClientRect();
+   const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+   const hit=root.elementFromPoint(x,y);
+   if(hit!==tab)throw Error('Ceiling menu blocked by '+hit?.outerHTML.slice(0,90));
+   return {x,y,expanded:tab.getAttribute('aria-expanded')};
+ })()`);
+ for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:ceilingPoint.x,y:ceilingPoint.y,button:'left',clickCount:1});
+ assert.notEqual(await evaluate(`${familyRoot}.querySelector('.explode-menu button').getAttribute('aria-expanded')`),ceilingPoint.expanded);
+ await evaluate(`(async()=>{
+   const root=${familyRoot};
+   root.getElementById('ceiling-test-position').remove();
+   root.getElementById('familyExplode').click();
+   await document.querySelector('#explorer').physicalTurnTarget('explorer').geometry.ready();
+ })()`);
+ await call('Emulation.clearDeviceMetricsOverride');
  await evaluate(`document.querySelector('#explorer').shadowRoot.getElementById('familyFacemaps').click()`);
  assert(await evaluate(`(async()=>{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');

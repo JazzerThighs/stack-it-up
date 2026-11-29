@@ -49,18 +49,21 @@ $("viewMode").onclick = () => {
   viewTransition = requestAnimationFrame(frame);
 };
 }
-export function bindApplicationTabs({$,mountExplorer,packingProgress,startupCheck,startupError,invalidate,setupGame}) {
+export function bindApplicationTabs({$,mountExplorer,packingProgress,startupCheck,startupError,invalidate,setupGame,setupFreeGame}) {
   let revision=0;
-  const screens=[['gameTab','game','Game'],['explorerTab','explorer','Explorer'],['solverTab','solver','Solver']];
+  const screens=[['gameTab','game','Stack It Up Game'],['explorerTab','explorer','Explorer'],['solverTab','solver','Solver'],['freeTab','free','Free Placement Game']];
   async function selectApplication(value) {
     const screen=typeof value==='boolean'?(value?'explorer':'game'):value;
-    const token=++revision,explorer=screen!=='game';
+    const token=++revision,explorer=screen==='explorer'||screen==='solver';
     document.querySelector('main').classList.toggle('explorer-active',explorer);
-    $('gamePage').hidden=explorer;$('explorerPage').hidden=!explorer;
+    $('freePage').hidden=screen!=='free';$('gamePage').hidden=screen!=='game';$('explorerPage').hidden=!explorer;
+    for(const id of ['freeSettings','navfreeSettings']) $(id).hidden=screen!=='free';
+    for(const id of ['gameplayHome','navgameplaySettings','navinfoSettings','infoSettings']) $(id).hidden=screen==='free';
     $('explorerPage').setAttribute('aria-labelledby',screen==='solver'?'solverTab':'explorerTab');
     for(const [id,name]of screens){const button=$(id);button.setAttribute('aria-current',name===screen?'page':'false');button.setAttribute('aria-selected',String(name===screen));button.tabIndex=0;}
     $('screenSelect').textContent=screens.find(s=>s[1]===screen)[2]+' ▾';
     $('screenMenu').hidden=true;$('screenSelect').setAttribute('aria-expanded','false');
+    if(screen==='free'){setupFreeGame();return;}
     if(!explorer){invalidate();setupGame();return;}
     try {
       await ($('explorer').explorerReady||mountExplorer($('explorer'),packingProgress));
@@ -74,7 +77,7 @@ export function bindApplicationTabs({$,mountExplorer,packingProgress,startupChec
     $(id).addEventListener('keydown',event=>{
       if(event.key==='Escape'){$('screenMenu').hidden=true;$('screenSelect').setAttribute('aria-expanded','false');$('screenSelect').focus();return;}
       if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
-      event.preventDefault();const i=screens.findIndex(s=>s[0]===id),next=event.key==='Home'?0:event.key==='End'?2:(i+(event.key==='ArrowDown'?1:2))%3;
+      event.preventDefault();const i=screens.findIndex(s=>s[0]===id),next=event.key==='Home'?0:event.key==='End'?screens.length-1:(i+screens.length+(event.key==='ArrowDown'?1:-1))%screens.length;
       $(screens[next][0]).focus();
     });
   }
