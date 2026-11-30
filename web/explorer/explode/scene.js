@@ -4,7 +4,7 @@ export const sceneScale=.32;
 // Equal projected lengths for the three axes keep all six satellites visible.
 const diagonal=1/Math.sqrt(2),slope=1/Math.sqrt(6),depth=1/Math.sqrt(3);
 export const sceneOrientation=[diagonal,-slope,depth, 0,2*slope,depth, -diagonal,-slope,depth];
-const spacing=5.3;
+const spacing=4.0;
 export const centers=[[0,0,0],...normals.map(n=>n.map(v=>v*spacing))];
 export const atCube=(center,local)=>center.map((v,i)=>(v+local[i])*sceneScale);
 
