@@ -2759,8 +2759,14 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
 .piece-hud .score-hud strong { font-size:clamp(20px,2vw,30px); }
 .piece-hud #freePlace { grid-column:1/-1; justify-self:start; pointer-events:auto; }
 @media(max-width:400px) {
-  .views > .piece-hud { column-gap:5px; max-width:calc(100% - 18px); }
+  .views > .piece-hud {
+    left:8px; right:8px; max-width:none; column-gap:4px;
+    grid-template-columns:48px 58px minmax(0,1fr) minmax(52px,auto);
+  }
+  .piece-hud .hold-pocket { min-width:0; padding-inline:2px; white-space:normal; }
+  .piece-hud .hud-caption { font-size:11px; letter-spacing:1px; }
+  .piece-hud .upcoming { min-width:0; }
   .piece-hud .score-hud .hud-caption { font-size:11px; }
-  .piece-hud .queue { gap:3px; }
-  .piece-hud .queue .shape { width:clamp(16px,6vw,24px); height:clamp(16px,6vw,24px); }
+  .piece-hud .queue { display:grid; grid-template-columns:repeat(5,minmax(0,24px)); gap:2px; }
+  .piece-hud .queue .shape { width:100%; height:auto; aspect-ratio:1; }
 }

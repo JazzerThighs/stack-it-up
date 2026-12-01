@@ -128,13 +128,17 @@ try{
      const cells=[...net.children].map(el=>Math.round(el.getBoundingClientRect().left));
      return [new Set(cells).size,getComputedStyle(net).getPropertyValue('--face-map-size')];
    })()`);
-   const checkHud=page=>evaluate(`(()=>{
+   const checkHud=page=>evaluate(`(async()=>{
+     await document.fonts.ready;
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
      const hud=document.querySelector('#${page} .piece-hud');
      const box=selector=>hud.querySelector(selector).getBoundingClientRect();
      const current=box('.current-piece'),hold=box('.hold-pocket'),queue=box('.upcoming'),score=box('.score-hud');
      const fits=Math.abs(current.top-queue.top)<2 && hold.right<=queue.left && queue.right<=score.left && score.right<=innerWidth
        && Math.abs(score.top-queue.top)<2;
-     return fits && (!hud.querySelector('#freePlace') || box('#freePlace').top>=Math.max(current.bottom,hold.bottom,queue.bottom,score.bottom));
+     if(!fits || (hud.querySelector('#freePlace') && box('#freePlace').top<Math.max(current.bottom,hold.bottom,queue.bottom,score.bottom)))
+       throw Error('HUD layout at ${width}px on ${page}: '+JSON.stringify({current,hold,queue,score,place:hud.querySelector('#freePlace') && box('#freePlace'),innerWidth}));
+     return true;
    })()`);
    assert(await checkHud('freePage'),'Free Placement HUD layout at '+width);
    const free=await measure('freeLayers');
