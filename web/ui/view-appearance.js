@@ -25,6 +25,7 @@ function valid(name,value){
   if(['whole','fragments','extras'].includes(name))return compositionOptions.some(([v])=>v===value);
   if(name==='modelShape')return ['angular','jelly','gameboy','text'].includes(value);
   if(name==='effect')return ['jelly','dither','matte','cel','ascii'].includes(value);
+  if(name==='explodeSpacing')return Number.isFinite(value)&&value>=3&&value<=8;
   if(name==='size')return Number.isFinite(value)&&value>=50&&value<=160;
   if(name==='opacity')return Number.isFinite(value)&&value>=0&&value<=100;
   if(name==='palette')return Array.isArray(value)&&value.length===10&&value.every(c=>/^#[\da-f]{6}$/i.test(c));
@@ -36,7 +37,7 @@ export function getViewAppearance(id,renderer){
   renderer=renderer||live[id]||{};
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return null;
   const domain=id==='active'||id==='stack'?'game':'explorer';
-  const inherited={...visualSettings,...splitComposition(displaySettings[entry[2]]),
+  const inherited={...(id==='family'?{explodeSpacing:4}:{}),...visualSettings,...splitComposition(displaySettings[entry[2]]),
     modelShape:renderer.modelShape||startupDefaults[domain].modelShape,effect:renderer.appearance||startupDefaults[domain].pieceAppearance,
     size:displaySettings[entry[3]],opacity:100*(renderer.opacity??(id==='stack'?renderer.stackOpacity:renderer.activeOpacity)??(1-Number(startupDefaults[domain][domain==='game'?(id==='stack'?'stackTransparency':'activeTransparency'):'targetTransparency'])/100)),palette:colors.slice()};
   const overrides=profiles[id]??={};
@@ -61,7 +62,7 @@ export function setViewAppearance(id,name,value){
 export function resetViewAppearance(id){
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return;
   const domain=['active','stack'].includes(id)?'game':'explorer';
-  profiles[id]={...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
+  profiles[id]={...(id==='family'?{explodeSpacing:4}:{}),...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
     ...splitComposition(startupDefaults.display[entry[2]]),size:startupDefaults.display[entry[3]],
     opacity:100-Number(startupDefaults[domain][domain==='game'?id+'Transparency':'targetTransparency']),
     modelShape:startupDefaults[domain].modelShape,effect:startupDefaults[domain].pieceAppearance,palette:defaultColors.slice(),...startupDefaults.viewAppearance?.[id]};
@@ -143,6 +144,7 @@ export function createViewAppearancePage(id){
   const note=document.createElement('p');note.textContent='Retained fragments keep their original cut surfaces. Unassigned extras remain individual cubies in retained mode.';section.append(note);
   add('modelShape','Model shape',[['angular','Angular (Tengen)'],['jelly','Jelly'],['gameboy','Gameboy'],['text','Extruded text []']]);
   add('effect','Rendering effect',[['jelly','None'],['dither','Dithered'],['matte','Matte'],['cel','Cel shaded'],['ascii','ASCII']]);
+  if(id==='family')add('explodeSpacing','Exploded cube spacing (cubies)',null,{min:3,max:8,step:0.1});
   add('size','Cube size (%)',null,{min:50,max:160});add('opacity','Opacity (%)',null,{min:0,max:100});
   const groups=new Map();
   for(const [name,spec]of Object.entries(visualSpecs)){

@@ -112,6 +112,24 @@ export class PackingCube extends Renderer {
     const orbitToggle=button('XYZ Orbit',()=>{});orbitToggle.className='touch-orbit-toggle';this.stopOrbitToggle=bindOrbitToggle(orbitToggle);
     toolbar.append(this.status);
     host.append(toolbar);
+    if(host.id==='familyExploreCube'){
+      const toggle=document.createElement('button');
+      toolbar.id='familyViewportControls';
+      toggle.type='button';
+      toggle.className='family-tools-toggle';
+      toggle.setAttribute('aria-controls',toolbar.id);
+      const show=expanded=>{
+        host.classList.toggle('tools-minimized',!expanded);
+        toolbar.hidden=!expanded;
+        toggle.textContent=expanded?'Hide controls':'Controls';
+        toggle.setAttribute('aria-expanded',String(expanded));
+        this.invalidate();
+      };
+      toggle.onclick=()=>show(toolbar.hidden);
+      toggle.textContent='Hide controls';
+      toggle.setAttribute('aria-expanded','true');
+      host.append(toggle);
+    }
     this.arrowHost=document.createElement('div');this.arrowHost.className='packing-arrow-controls';host.append(this.arrowHost);
     this.classicGrid=document.createElement('div');this.classicGrid.className='packing-classic-controls';host.append(this.classicGrid);
     this.attachedNodes=[];
@@ -128,6 +146,7 @@ export class PackingCube extends Renderer {
     this.stopControls=subscribeControls(()=>this.syncControls());this.syncControls();
     this.observer = new ResizeObserver(() => this.invalidate());
     this.observer.observe(host);
+    if(host.id==='familyExploreCube')this.observer.observe(canvas);
     canvas.addEventListener("keydown", (e) => {
       if (e.key === "Home") {
         this.resetView();

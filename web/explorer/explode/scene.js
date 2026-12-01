@@ -4,17 +4,17 @@ export const sceneScale=.32;
 // Equal projected lengths for the three axes keep all six satellites visible.
 const diagonal=1/Math.sqrt(2),slope=1/Math.sqrt(6),depth=1/Math.sqrt(3);
 export const sceneOrientation=[diagonal,-slope,depth, 0,2*slope,depth, -diagonal,-slope,depth];
-const spacing=4.0;
-export const centers=[[0,0,0],...normals.map(n=>n.map(v=>v*spacing))];
+export const sceneCenters=spacing=>[[0,0,0],...normals.map(n=>n.map(v=>v*spacing))];
+export const centers=sceneCenters(4);
 export const atCube=(center,local)=>center.map((v,i)=>(v+local[i])*sceneScale);
 
-export function menuAnchor(i,folded){
+export function menuAnchor(i,folded,layout=centers){
   const n=normals[i];
-  return atCube(centers[i+1],n.map((v,a)=>folded?(v?1.52*v:(a===1?1:-1)):v*3.85));
+  return atCube(layout[i+1],n.map((v,a)=>folded?(v?1.52*v:(a===1?1:-1)):v*3.85));
 }
-export function pickScene(ray){
+export function pickScene(ray,layout=centers){
   let nearest=Infinity,hit=null;
-  for(const center of centers){
+  for(const center of layout){
     const origin=ray.origin.map((v,i)=>v/sceneScale-center[i]);
     for(let axis=0;axis<3;axis++)for(const side of [-1.5,1.5]){
       if(Math.abs(ray.dir[axis])<1e-8)continue;

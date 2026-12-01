@@ -536,6 +536,25 @@
 <div class="count-row" id="rangeCardInventory1core3centersBranchB"><div class="range-card-heading"><span>1 core + 3 centers · B</span><output id="rangeStateInventory1core3centersBranchB">Any</output></div><label><span class="count-label">Minimum</span><input aria-label="1 core + 3 centers · B Minimum" id="countMinInventory1core3centersBranchB" type="number" min="0" max="6" value="0"></label><label><span class="count-label">Maximum</span><input aria-label="1 core + 3 centers · B Maximum" id="countMaxInventory1core3centersBranchB" type="number" min="0" max="6" value="6"></label><div class="range-strip" aria-hidden="true"><span id="rangeTickInventory1core3centersBranchB0">0</span><span id="rangeTickInventory1core3centersBranchB1">1</span><span id="rangeTickInventory1core3centersBranchB2">2</span><span id="rangeTickInventory1core3centersBranchB3">3</span><span id="rangeTickInventory1core3centersBranchB4">4</span><span id="rangeTickInventory1core3centersBranchB5">5</span><span id="rangeTickInventory1core3centersBranchB6">6</span></div></div></div></details>
 <!-- transition-counts:end --></div></section></div></div>
           </details>
+        <details class="family-explore-info">
+          <summary id="familyExploreProgress" role="status">
+            Choose a family
+          </summary>
+          <div class="packing-info">
+            <p>
+              Drag to turn. Joined pieces are sliced at the turning layer. Shape
+              detection follows each physical piece, regardless of its color or
+              original letter. Completed shapes use canonical colors; separated
+              cubies keep their assigned ID colors. Optional solid shapes
+              distinguish IDs in Settings.
+            </p>
+            <p id="familyExploreLetters"></p>
+            <div id="familyExploreMatches"></div>
+              <h3>Packings encountered</h3>
+              <p id="familyLedgerStatus" role="status"></p>
+              <ol id="familyPackingLedger"></ol>
+          </div>
+        </details>
         </div>
         <details class="settings" id="settingsPanel">
           <summary>
@@ -1230,25 +1249,7 @@
         <h2 id="familyExploreTitle">Family exploration</h2>
         <div id="familyExploreCube" class="cube"><button id="familyLockShapes" type="button" class="family-lock-shapes" aria-pressed="false" disabled>Lock Shapes</button><button id="familyLockColors" type="button" aria-pressed="false" disabled>Lock Colors</button><button id="familyFacemaps" type="button" aria-pressed="false" aria-controls="familyMapPanel">Facemaps</button><button id="familyExplode" type="button" aria-pressed="false">Explode</button></div>
         <section id="familyMapPanel" aria-label="Family Explorer facemaps" hidden><div id="familyNet"></div></section>
-        <details class="family-explore-info">
-          <summary id="familyExploreProgress" role="status">
-            Choose a family
-          </summary>
-          <div class="packing-info">
-            <p>
-              Drag to turn. Joined pieces are sliced at the turning layer. Shape
-              detection follows each physical piece, regardless of its color or
-              original letter. Completed shapes use canonical colors; separated
-              cubies keep their assigned ID colors. Optional solid shapes
-              distinguish IDs in Settings.
-            </p>
-            <p id="familyExploreLetters"></p>
-            <div id="familyExploreMatches"></div>
-              <h3>Packings encountered</h3>
-              <p id="familyLedgerStatus" role="status"></p>
-              <ol id="familyPackingLedger"></ol>
-          </div>
-        </details>
+
       </section>
       <section id="practicePanel" data-active="start" hidden>
         <nav class="practice-view-tabs" aria-label="Practice cube">

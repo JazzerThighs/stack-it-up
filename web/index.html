@@ -96,6 +96,9 @@
                   <span class="hud-caption">NEXT</span>
                   <div id="queue" class="queue"></div>
                 </div>
+                <div class="score-hud">
+                  <span class="hud-caption">SCORE</span><strong id="score">0</strong>
+                </div>
               </div>
               <div id="forecastReplayBar" class="forecast-replay" hidden><span id="forecastReplayStatus" role="status"></span><button id="forecastStep">Next action</button><button id="forecastRestore">Restore starting puzzle</button><button id="forecastExit">Exit replay</button></div>
 <div class="stage-tools">
@@ -111,11 +114,7 @@
                   Split Stack</button
                 ><button id="toggleFacemaps" type="button" aria-pressed="false" aria-controls="stageFaceMapPanel">Facemaps</button><button id="bluetoothUfrReset" type="button" disabled>UFR Reset</button><button id="bluetoothGyroReset" type="button" disabled>Gyro Reset</button><button id="stageUndo" disabled>↶ Undo</button>
               </div>
-              <div class="score-hud">
-                <span class="hud-caption">SCORE</span
-                ><strong id="score">0</strong
-                >
-              </div>
+
               <div class="viewport control-viewport" id="controlViewport">
                 <div
                   id="cubeMoves"
@@ -276,15 +275,17 @@
                   <span class="hud-caption">NEXT</span>
                   <div id="freeQueue" class="queue"></div>
                 </div>
+                <div class="score-hud"><span class="hud-caption">PLACED</span><strong id="freeCount">0</strong><span id="freeScore"></span></div>
+                <button id="freePlace" class="primary">Place piece</button>
               </div>
-            <div class="score-hud"><span class="hud-caption">PLACED</span><strong id="freeCount">0</strong><span id="freeScore"></span></div>
+
             <div class="viewport control-viewport"><canvas id="freeBoard" aria-label="Free placement cube"></canvas><canvas class="labels" id="freeLabels" aria-hidden="true"></canvas></div>
             <div class="viewport stack-viewport"><canvas id="freeStack" aria-label="Placed stack"></canvas><canvas class="labels" id="freeStackLabels" aria-hidden="true"></canvas><div id="freeMaps"><div id="freeLayers" class="net"></div></div></div>
             <div id="freeTools" class="stage-tools">
               <fieldset><legend>Move</legend><span id="freeMoves"></span></fieldset>
               <fieldset><legend>Rotate</legend><span id="freeTurns"></span></fieldset>
               <button id="freeDragMode" type="button" aria-label="Translation mode" aria-pressed="false" title="Drag to rotate the piece. Switch to translation.">Rotation</button>
-              <button id="freePlace" class="primary">Place piece</button>
+
               <button id="freeSplit">Split Stack</button><button id="freeMapToggle">Facemaps</button><button id="freeOrbitToggle" class="touch-orbit-toggle" type="button">XYZ Orbit</button><button id="freeResetView">Reset view</button><button id="freeNew">New game</button>
               <span id="freeStatus" role="status"></span>
             </div>

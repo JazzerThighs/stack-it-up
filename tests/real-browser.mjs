@@ -120,7 +120,7 @@ try{
  console.log('PASS: Free Placement manual lock, layer views, settings and mode switching.');
  await waitFor(()=>evaluate("!document.querySelector('#setupDialog').open && !document.querySelector('#new').disabled"),'initial game setup complete');
  await evaluate("document.getElementById('freeTab').click(); document.getElementById('freeMapToggle').click()");
- for (const width of [390,1280]) {
+ for (const width of [320,390,1280]) {
    await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
    const measure=async id=>evaluate(`(async()=>{
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -128,9 +128,19 @@ try{
      const cells=[...net.children].map(el=>Math.round(el.getBoundingClientRect().left));
      return [new Set(cells).size,getComputedStyle(net).getPropertyValue('--face-map-size')];
    })()`);
+   const checkHud=page=>evaluate(`(()=>{
+     const hud=document.querySelector('#${page} .piece-hud');
+     const box=selector=>hud.querySelector(selector).getBoundingClientRect();
+     const current=box('.current-piece'),hold=box('.hold-pocket'),queue=box('.upcoming'),score=box('.score-hud');
+     const fits=Math.abs(current.top-queue.top)<2 && hold.right<=queue.left && queue.right<=score.left && score.right<=innerWidth
+       && Math.abs(score.top-queue.top)<2;
+     return fits && (!hud.querySelector('#freePlace') || box('#freePlace').top>=Math.max(current.bottom,hold.bottom,queue.bottom,score.bottom));
+   })()`);
+   assert(await checkHud('freePage'),'Free Placement HUD layout at '+width);
    const free=await measure('freeLayers');
    await evaluate("document.getElementById('gameTab').click()");
    assert.deepEqual(free,await measure('stageNet'));
+   assert(await checkHud('gamePage'),'Stack It Up HUD layout at '+width);
    assert(free[0]>1,'Free Placement facemaps must wrap into multiple columns at '+width);
    await evaluate("document.getElementById('freeTab').click()");
  }
@@ -255,17 +265,49 @@ try{
  await waitFor(()=>evaluate("document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas')?.dataset.geometrySource==='worker' && document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas').getAttribute('aria-busy')==='false'"),'worker geometry ready');
  const familyRoot = "document.querySelector('#explorer').shadowRoot";
  await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+ for(const width of [390,1280]){
+   await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
+   assert(await evaluate(`(()=>{
+     const root=${familyRoot},rect=id=>root.getElementById(id).getBoundingClientRect();
+     const nav=rect('packingNavigation'),picker=rect('packingPicker'),info=rect('familyExploreProgress');
+     const toggle=root.querySelector('.family-tools-toggle'),tools=root.querySelector('#familyViewportControls');
+     toggle.click();const hidden=!tools.checkVisibility();toggle.click();
+     return hidden && tools.checkVisibility() && nav.right<=picker.left+1 && picker.right<=info.left+1 &&
+       Math.max(nav.top,picker.top,info.top)<Math.min(nav.bottom,picker.bottom,info.bottom) && info.right<=innerWidth;
+   })()`),'Family Explorer HUD layout at '+width);
+   await evaluate(`(async()=>{
+   const host=document.querySelector('#explorer'),root=host.shadowRoot,view=host.physicalTurnTarget('explorer');
+   document.getElementById('settingsOpen').click();
+   const slider=document.getElementById('explorerSettingsHost').shadowRoot.getElementById('viewAppearancefamily-explodeSpacing');
+   document.getElementById('settingsClose').click();
+   const initial=slider.value;
+   root.getElementById('familyExplode').click();await view.geometry.ready();
+   for(const spacing of [3,8,Number(initial)]){
+     slider.value=spacing;slider.dispatchEvent(new Event('input',{bubbles:true}));view.draw();
+     const rect=view.canvas.getBoundingClientRect(),extents=[0,0];
+     for(const normal of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+       for(const x of [-1.5,1.5])for(const y of [-1.5,1.5])for(const z of [-1.5,1.5]){
+         const point=[x,y,z].map((v,i)=>(v+normal[i]*spacing)*view.dragScale);
+         const projected=view.project(point);
+         for(let i=0;i<2;i++)extents[i]=Math.max(extents[i],Math.abs(projected[i])*view.unit);
+       }
+     }
+     const fill=Math.max(2*extents[0]/rect.width,2*extents[1]/rect.height)/view.zoomScale;
+     if(fill<0.90||fill>1.001)throw Error('Exploded scene fit at spacing '+spacing+': '+fill);
+   }
+   root.getElementById('familyExplode').click();
+ })()`);
+ }
  const ceilingPoint=await evaluate(`(async()=>{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
    root.getElementById('familyExplode').click();
    await cube.geometry.ready();
    cube.draw();
    const layer=root.querySelector('.explode-layer'),menu=layer.querySelector('.explode-menu'),tab=menu.querySelector('button');
-   const area=layer.getBoundingClientRect(),badge=root.getElementById('familyExploreProgress').getBoundingClientRect();
-   // Place the panel in the ceiling strip just beyond the visible status badge.
+   // Exercise the upper edge of the viewport, below the packing navigation.
    const style=document.createElement('style');
    style.id='ceiling-test-position';
-   style.textContent='.explode-menu:first-of-type {left:'+(badge.right-area.left+16)+'px!important;top:'+(badge.top-area.top)+'px!important}';
+   style.textContent='.explode-menu:first-of-type {left:10px!important;top:0!important}';
    root.append(style);
    const rect=tab.getBoundingClientRect();
    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;

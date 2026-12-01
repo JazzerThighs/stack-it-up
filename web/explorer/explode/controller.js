@@ -8,13 +8,33 @@ import {detectedColor} from '../family-colors.js';
 import {PALETTE, turn} from '../model.js';
 import {centerRotation, completions, faceCenter, outerOwners, repack, restoreShapes, routeTo, setFaces} from './constraints.js';
 import {inventory, notation, pieceMasks, shape, slots} from './model.js';
-import {atCube, centers, menuAnchor, pickScene, sceneOrientation, sceneScale} from './scene.js';
+import {atCube, sceneCenters, menuAnchor, pickScene, sceneOrientation, sceneScale} from './scene.js';
+
+import {getViewAppearance} from '../../ui/view-appearance.js';
 
 export function installExplode(view, toggle) {
   let enabled=false, active=null, owners=[], analysis, masks=[], savedPose;
   const locks=Array(6).fill(false), actions=[], menus=[], meshes=[];
   let layer, notice, hiddenAt;
 
+  let centers,spacing,corners;
+  function fitScene(rect) {
+    const value=getViewAppearance('family').explodeSpacing;
+    if(value!==spacing){
+      spacing=value;
+      centers=sceneCenters(spacing);
+      corners=[];
+      for(const center of centers)for(const x of [-1.5,1.5])for(const y of [-1.5,1.5])for(const z of [-1.5,1.5])
+        corners.push(atCube(center,[x,y,z]));
+    }
+    let width=0,height=0;
+    for(const corner of corners){
+      const [x,y]=view.project(corner);
+      width=Math.max(width,Math.abs(x));
+      height=Math.max(height,Math.abs(y));
+    }
+    return (view.zoomScale||1)*Math.max(1,Math.min((rect.width-16)/(2*width),(rect.height-16)/(2*height)));
+  }
   function loaded() {
     active=null;
     locks.fill(false);
@@ -153,7 +173,7 @@ export function installExplode(view, toggle) {
       savedPose=view.orientation.slice();
       view.orientation=sceneOrientation.slice();
       view.dragScale=sceneScale;
-      view.pickHit=e=>pickScene(pointerRay(view,e));
+      view.pickHit=e=>pickScene(pointerRay(view,e),centers);
       view.sliceCandidates=(hit,wide)=>sliceCandidates({project:p=>view.project(atCube(hit.center,p))},hit,wide);
       if(hiddenAt!==view.cells)loaded();
       refresh();
@@ -188,7 +208,7 @@ export function installExplode(view, toggle) {
         if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed});
       });
       packets.push({id:'grid',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale,offset:atCube(center,[0,0,0])});
-      const [x,y]=view.project(menuAnchor(slot,folded));
+      const [x,y]=view.project(menuAnchor(slot,folded,centers));
       const clamp=(n,max)=>Math.max(0,Math.min(n,max));
       panel.style.left=clamp(rect.width/2+x*view.unit-panel.offsetWidth/2,rect.width-panel.offsetWidth)+'px';
       panel.style.top=clamp(rect.height/2-y*view.unit-panel.offsetHeight/2,rect.height-panel.offsetHeight)+'px';
@@ -198,6 +218,6 @@ export function installExplode(view, toggle) {
   return {get enabled(){return enabled;}, loaded,refresh,undo,turn:turnPiece,draw,
     resetCamera(){view.orientation=sceneOrientation.slice();},
     upload(fragments){fragments.forEach((mesh,i)=>view.upload(meshes[i]??=view.buffer(),mesh));},
-    unit:rect=>Math.min(rect.width/18,rect.height/20)*Math.min(view.zoomScale||1,1.18)/sceneScale};
+    unit:fitScene};
 }
 

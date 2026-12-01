@@ -469,3 +469,28 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
 @media (max-width:650px) {
   .show-family-maps #familyExploreCube.exploded > canvas { height:calc(48% - 40px); }
 }
+
+.app:has(#familyExplorePanel:not([hidden])) > .toolbar { padding-right:0; }
+.app:has(#familyExplorePanel:not([hidden])) .navigation {
+  display:flex; flex-flow:row nowrap; align-items:center; width:100%; min-width:0;
+}
+.navigation .family-explore-info { position:static; min-width:0; }
+.app:has(#familyExplorePanel[hidden]) .family-explore-info { display:none; }
+.navigation .family-explore-info .packing-info {
+  position:absolute; left:0; top:100%; width:min(36rem,100%); box-sizing:border-box;
+}
+#familyExplorePanel h2#familyExploreTitle { right:12px; }
+.family-tools-toggle {
+  position:absolute; bottom:8px; right:8px; z-index:5;
+  font-size:12px; min-height:36px; padding:6px 10px;
+}
+#familyViewportControls { right:104px; bottom:8px; }
+#familyViewportControls[hidden],.tools-minimized .packing-classic-controls { display:none; }
+@media(max-width:700px) {
+  .app:has(#familyExplorePanel:not([hidden])) .navigation { gap:4px; }
+  .navigation #packingNavigation { flex:0 0 auto; gap:2px; }
+  .navigation #packingNavigation button,.navigation .packing-picker > summary,
+  .navigation .family-explore-info > summary { font-size:12px; padding:5px; min-height:32px; }
+  .navigation .packing-picker > summary { gap:0; }
+  .navigation .family-explore-info > summary { line-height:1.15; }
+}

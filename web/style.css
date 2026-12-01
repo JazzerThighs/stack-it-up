@@ -2742,3 +2742,25 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
 }
 #bluetoothMacHistory > div { display: flex; gap: .25rem; }
 #bluetoothMacHistory button:first-child { flex: 1; text-align: left; }
+
+/* Keep previews and score together above the manual placement action. */
+.views > .piece-hud {
+  display:grid; grid-template-columns:auto auto max-content auto;
+  align-items:start; gap:5px clamp(6px,2vw,16px);
+  max-width:calc(100% - 32px);
+}
+.views .piece-hud .upcoming { display:block; }
+.piece-hud .queue { display:flex; flex-wrap:nowrap; }
+.piece-hud .score-hud, #freePage .piece-hud .score-hud {
+  position:static; display:grid; justify-items:start; align-content:start;
+  gap:2px; padding:0; text-align:left;
+}
+.piece-hud .score-hud .hud-caption { margin:0; }
+.piece-hud .score-hud strong { font-size:clamp(20px,2vw,30px); }
+.piece-hud #freePlace { grid-column:1/-1; justify-self:start; pointer-events:auto; }
+@media(max-width:400px) {
+  .views > .piece-hud { column-gap:5px; max-width:calc(100% - 18px); }
+  .piece-hud .score-hud .hud-caption { font-size:11px; }
+  .piece-hud .queue { gap:3px; }
+  .piece-hud .queue .shape { width:clamp(16px,6vw,24px); height:clamp(16px,6vw,24px); }
+}
