@@ -75,6 +75,7 @@ export function installExplode(view, toggle) {
       commands.hidden=folded;
       commands.disabled=!!active||view.orbitOnly;
       commands.replaceChildren(new Option('Piece actions',''));
+      if(view.demoPlaying)continue;
       const add=(label,value,disabled=false)=>{const option=new Option(label,value);option.disabled=disabled;commands.add(option);};
       add(locks[i]?'Unlock shape':'Lock current shape','lock',!locks[i]&&!letter);
       add('Next placement','next',!letter);
@@ -90,6 +91,7 @@ export function installExplode(view, toggle) {
   function refresh() {
     if(!enabled||active)return;
     masks=pieceMasks(view.cells);
+    if(view.demoPlaying){refreshMenus();notice.textContent='';return;}
     analysis=completions(masks,locks);
     refreshMenus();
     notice.textContent=analysis.footprints?'Complete packing fits these placements.':analysis.witness?'Complete packing fits if locked shapes move.':'Semi-packing only.';
@@ -127,6 +129,7 @@ export function installExplode(view, toggle) {
     } finally {
       if(active===token){
         active=null;
+        view.onAvailabilityChange(view);
         refresh();
         view.invalidate();
       }
@@ -163,7 +166,7 @@ export function installExplode(view, toggle) {
   }
 
   toggle.onclick=()=>{
-    if(view.busy||active||view.orbitOnly)return;
+    if(active||((view.busy||view.orbitOnly)&&!view.demoPlaying))return;
     enabled=!enabled;
     toggle.setAttribute('aria-pressed',String(enabled));
     if(!layer)mount();
@@ -193,6 +196,7 @@ export function installExplode(view, toggle) {
     layer.style.left=view.canvas.offsetLeft+'px';
     layer.style.top=view.canvas.offsetTop+'px';
     layer.style.width=rect.width+'px';layer.style.height=rect.height+'px';
+    const {explodeOuterGrids,explodeMenus}=getViewAppearance('family');
     const positions=pieceMasks(view.cells);
     for(const [slot,i] of owners.entries()){
       const center=centers[slot+1],{panel,folded}=menus[slot];
@@ -207,7 +211,9 @@ export function installExplode(view, toggle) {
         if(meshes[index]?.count)packets.push({...packet,target:meshes[index]});
         if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed});
       });
-      packets.push({id:'grid',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale,offset:atCube(center,[0,0,0])});
+      if(explodeOuterGrids)packets.push({id:'grid',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale,offset:atCube(center,[0,0,0])});
+      panel.hidden=!explodeMenus;
+      if(panel.hidden)continue;
       const [x,y]=view.project(menuAnchor(slot,folded,centers));
       const clamp=(n,max)=>Math.max(0,Math.min(n,max));
       panel.style.left=clamp(rect.width/2+x*view.unit-panel.offsetWidth/2,rect.width-panel.offsetWidth)+'px';
@@ -215,7 +221,7 @@ export function installExplode(view, toggle) {
       panel.style.borderColor=color;
     }
   }
-  return {get enabled(){return enabled;}, loaded,refresh,undo,turn:turnPiece,draw,
+  return {get enabled(){return enabled;}, get working(){return !!active;}, loaded,refresh,undo,turn:turnPiece,draw,
     resetCamera(){view.orientation=sceneOrientation.slice();},
     upload(fragments){fragments.forEach((mesh,i)=>view.upload(meshes[i]??=view.buffer(),mesh));},
     unit:fitScene};

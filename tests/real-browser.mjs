@@ -283,9 +283,20 @@ try{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,view=host.physicalTurnTarget('explorer');
    document.getElementById('settingsOpen').click();
    const slider=document.getElementById('explorerSettingsHost').shadowRoot.getElementById('viewAppearancefamily-explodeSpacing');
+   const settings=slider.getRootNode();
+   const grids=settings.getElementById('viewAppearancefamily-explodeOuterGrids');
+   const menus=settings.getElementById('viewAppearancefamily-explodeMenus');
    document.getElementById('settingsClose').click();
    const initial=slider.value;
    root.getElementById('familyExplode').click();await view.geometry.ready();
+   for(const control of [grids,menus,grids,menus]){
+     control.click();view.draw();
+     const packets=[];
+     view.explode.draw(packets,view.canvas.getBoundingClientRect());
+     if(packets.filter(p=>p.id==='grid').length!==(grids.checked?6:0) ||
+        [...root.querySelectorAll('.explode-menu')].some(panel=>panel.checkVisibility()!==menus.checked))
+       throw Error('Exploded visibility controls must work independently');
+   }
    for(const spacing of [3,8,Number(initial)]){
      slider.value=spacing;slider.dispatchEvent(new Event('input',{bubbles:true}));view.draw();
      const rect=view.canvas.getBoundingClientRect(),extents=[0,0];
@@ -329,6 +340,25 @@ try{
  })()`);
  await call('Emulation.clearDeviceMetricsOverride');
  await evaluate(`document.querySelector('#explorer').shadowRoot.getElementById('familyFacemaps').click()`);
+ await evaluate(`(()=>{
+   const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
+   root.getElementById('familyExplode').click();
+   root.getElementById('familyDemo').click();
+   if(!cube.demoPlaying || !cube.explode.enabled || root.getElementById('familyMapPanel').hidden)
+     throw Error('Demo must run on the live cube with both overlays');
+ })()`);
+ await waitFor(()=>evaluate("document.querySelector('#explorer').physicalTurnTarget('explorer').history.length>0"),'demo commits a live turn');
+ await evaluate(`(async()=>{
+   const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
+   root.getElementById('familyDemo').click();
+   const stopped=cube.cells;
+   await new Promise(resolve=>setTimeout(resolve,650));
+   if(cube.demoPlaying || cube.orbitOnly || cube.cells!==stopped)throw Error('Demo continued after Stop');
+   await cube.geometry.ready();
+   cube.reset();
+   root.getElementById('familyExplode').click();
+   await cube.geometry.ready();
+ })()`);
  assert(await evaluate(`(async()=>{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
    const toggle=root.getElementById('familyExplode'), before=cube.cells;

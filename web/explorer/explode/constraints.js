@@ -80,6 +80,33 @@ export function completions(masks,locks){
   }
   return {witness,footprints,options,fits};
 }
+function shuffled(items) {
+  const order=items.slice();
+  for(let i=order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  return order;
+}
+
+// A neighbor shares a shape on the same physical set and changes at least
+// one occupied footprint. Prefer retaining the shared set's exact placement.
+export function demoNeighbor(masks) {
+  const choices=domains(masks,[]).map(shuffled), order=shuffled(masks.map((_,i)=>i));
+  const complete=masks.every(mask=>shape(mask));
+  if(!complete)return {target:fit(choices),order};
+  for(const keepFootprint of [true,false])for(const anchor of order){
+    const shared=choices[anchor].filter(mask=>keepFootprint?mask===masks[anchor]:matches(mask,shape(masks[anchor])));
+    for(const changed of order){
+      const candidates=choices.slice();
+      candidates[anchor]=shared;
+      candidates[changed]=candidates[changed].filter(mask=>!masks.includes(mask));
+      const target=fit(candidates);
+      if(target)return {target,order:[anchor,...order.filter(i=>i!==anchor)]};
+    }
+  }
+  return {target:null,order};
+}
 export function restoreShapes(masks,locks){
   return fit(domains(masks,locks).map((d,i)=>locks[i]?d:null));
 }

@@ -336,6 +336,7 @@ familyView.undo();flush();
 await settle(()=>$("familyExploreProgress").textContent.includes("Packing found"));
 assert.deepEqual(familyView.cells,familyStart);
 assert.equal($("familyExploreProgress").textContent,initialStatus);
+assert.match($("familyExploreTitle").textContent,/^Reset: (Family .*?Line \d+)\s*\|\s*Detected: \1$/);
 familyView.setState(familyView.cells,{kind:'turn',move:6,t:.5});
 assert(familyView.explorationLayers.some(buffer=>buffer.count>0));
 familyView.setState(familyView.cells);
@@ -351,7 +352,9 @@ console.log('PASS: single-cube family exploration, sliced drag mesh, turn/undo, 
 const {detectPieces}=await import(new URL("explorer/family-exploration.js",assetRoot));
 const splitMove=Array.from({length:30},(_,i)=>i).find(m=>detectPieces(turn(familyView.cells,m)).some(p=>!p.letter));
 assert.notEqual(splitMove,undefined);
+const resetLabel=$('familyExploreTitle').textContent.split('|')[0];
 await familyView.play(splitMove);flush();
+assert.equal($('familyExploreTitle').textContent,resetLabel+'|   Detected: None');
 $('familyPieces').value='whole';$('familyPieces').listeners.change();
 const beforeShapes=structuredClone(familyView.cells),roundMesh=familyView.solid.data.slice();
 $('familyPieces').value='solids';$('familyPieces').listeners.change();flush();

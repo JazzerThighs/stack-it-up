@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {packingCells} from '../web/explorer/model.js';
 import {pieceMasks,shape} from '../web/explorer/explode/model.js';
-import {centerRotation,completions,faceCenter,outerOwners,repack,routeTo,setFaces} from '../web/explorer/explode/constraints.js';
+import {centerRotation,completions,demoNeighbor,faceCenter,outerOwners,repack,routeTo,setFaces} from '../web/explorer/explode/constraints.js';
 import {slots,notation} from '../web/explorer/explode/model.js';
 import {turn} from '../web/explorer/model.js';
 const sample='000000f 00000f0 0040e00 0780000 3018000 4024100';
@@ -61,3 +61,19 @@ for(const perspective of [true,false]){
   }
 }
 console.log('PASS: all seven scene cubes pick in local sticker coordinates and menus anchor to outward faces.');
+
+// Follow successive demo edges on real cells and verify every intermediate checkpoint.
+let walking=start;
+for(let hop=0;hop<4;hop++){
+  const from=pieceMasks(walking),{target,order}=demoNeighbor(from);
+  assert(target.some(mask=>!from.includes(mask)));
+  assert(target.some((mask,i)=>shape(mask)===shape(from[i])));
+  const built=Array(6).fill(0);
+  for(const i of order){
+    built[i]=target[i];
+    walking=routeTo(pieceMasks(walking),built).reduce(turn,walking);
+    assert(built.every((mask,j)=>!mask || mask===pieceMasks(walking)[j]));
+  }
+  assert.deepEqual(pieceMasks(walking),target);
+}
+console.log('PASS: shared-shape demo neighbors and piece-by-piece legal turn playback.');

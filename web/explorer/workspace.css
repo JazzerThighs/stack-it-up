@@ -458,7 +458,7 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
   #familyMapPanel {inset:48% 4px calc(var(--family-tools-height,74px) + 24px)}
 }
 .explode-layer { position:absolute; pointer-events:none; overflow:hidden; z-index:3; }
-.explode-layer[hidden],.explode-menu select[hidden] { display:none; }
+.explode-menu[hidden],.explode-layer[hidden],.explode-menu select[hidden] { display:none; }
 .explode-menu { position:absolute; display:grid; border:2px solid; border-radius:6px; background:#18242f; pointer-events:auto; }
 .explode-menu:focus-within,.explode-menu:hover { z-index:2; }
 .explode-menu button,.explode-menu select { font-size:12px; padding:3px 5px; min-height:24px; max-width:145px; }
@@ -479,7 +479,7 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
 .navigation .family-explore-info .packing-info {
   position:absolute; left:0; top:100%; width:min(36rem,100%); box-sizing:border-box;
 }
-#familyExplorePanel h2#familyExploreTitle { right:12px; }
+#familyExplorePanel h2#familyExploreTitle { right:12px; white-space:normal; line-height:1.2; }
 .family-tools-toggle {
   position:absolute; bottom:8px; right:8px; z-index:5;
   font-size:12px; min-height:36px; padding:6px 10px;

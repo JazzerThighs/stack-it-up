@@ -111,7 +111,7 @@ class Renderer {
     this.stopViewAppearance=subscribeViewAppearance((id,field,activated)=>{
       const own=appearanceViewFor(this.displayId);
       if(own?own!==id:this.session||!['active','stack'].includes(id))return;
-      if(!activated&&field&&(/^(light|ascii|dither|transparency)/.test(field)||['effect','size','opacity','explodeSpacing'].includes(field))){this.requestDraw();return;}
+      if(!activated&&field&&(/^(light|ascii|dither|transparency)/.test(field)||['effect','size','opacity','explodeSpacing','explodeOuterGrids','explodeMenus'].includes(field))){this.requestDraw();return;}
       this.stackEvent=null;this.explorationSignature=null;
       if(this.sourceMesh)this.setMesh(this.sourceMesh);
       if(this.cells||this.state)this.setState(this.cells||this.state,this.currentAnimation||this.animation);

@@ -1,3 +1,5 @@
+import {demoNeighbor,routeTo} from './explode/constraints.js';
+import {pieceMasks,shape} from './explode/model.js';
 import {installExplode} from './explode/controller.js';
 import {captureFamilyModel,downloadModel} from './model-export.js';
 import {createFamilySession} from './family-session.js';
@@ -40,7 +42,17 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
   const lookup=masks=>session.lookup(family,masks);
   const path=(source,target)=>session.path(source,target);
   const button=$('familyLockShapes'),colorButton=$('familyLockColors');
+  const demo=$('familyDemo'),speed=$('familyDemoSpeed');
+  const speedKey='stack-it-up.family-demo.turn-ms';
+  try {
+    const saved=localStorage.getItem(speedKey);
+    if(['250','500','1000','2000'].includes(saved))speed.value=saved;
+  }catch{}
+  speed.onchange=()=>{try{localStorage.setItem(speedKey,speed.value);}catch{}};
   function syncButton(){
+    demo.textContent=view?.demoPlaying?'Stop demo':'Demo';
+    demo.setAttribute('aria-pressed',String(!!view?.demoPlaying));
+    demo.disabled=!view?.demoPlaying && (!view || busy || view.busy || view.explode?.working || !!view.geometry?.error);
     for(const [control,mode,label] of [[button,'shapes','Shapes'],[colorButton,'colors','Colors']]){
       const active=!!locked?.[mode];
       control.disabled=!active&&(busy||!!view?.busy||!!view?.geometry?.pending||!!view?.geometry?.error||(!matched&&(!locked||mode==='shapes')));
@@ -49,43 +61,46 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
       control.title=active?`Starter line ${locked.record.lineNumber}; navigation stays in family ${family}.`:mode==='colors'?'Keep current piece colors. Can be combined with Lock shapes.':'Keep current cut shapes. Can be combined with Lock colors.';
     }
   }
-  function cancel(){run++;pathJob.cancel();busy=false;if(view){view.generation++;view.busy=false;view.orbitOnly=false;view.playbackMs=null;}syncButton();}
+  function cancel(){run++;pathJob.cancel();busy=false;if(view){const demoWasPlaying=view.demoPlaying;view.demoPlaying=false;view.generation++;view.busy=false;view.orbitOnly=false;view.playbackMs=null;if(demoWasPlaying){view.setState(view.cells);view.explode.refresh();}}syncButton();}
+  let resetRecord;
+  function renderTitle(pending='None'){
+    const label=p=>`Family ${p.familyId} � Line ${p.lineNumber}`;
+    $('familyExploreTitle').textContent=`Reset: ${resetRecord?label(resetRecord):'Unlisted packing'}   |   Detected: ${matched?label(matched):pending}`;
+  }
   async function changed(cube) {
-    if(busy){
-      const groups=detectPieces(cube.cells,cube.detectionFilters);
-      if(groups.length===6&&groups.every(p=>p.letter)){
-        const masks=groups.map(p=>inverse.reduce((m,j,i)=>m|((p.mask&(1<<i))?1<<j:0),0));
-        lookup(masks).then(remember).catch(()=>{});
-      }
-      return;
-    }
     const token=++lookupGeneration,group=detectPieces(cube.cells,cube.detectionFilters),count=group.filter(p=>p.letter).length;
-    matched=null;syncButton();
-    $('familyExploreProgress').textContent=`${count}/6 tetracubes${count===6?' - Checking packing.':''}`;
-    $('familyExploreLetters').textContent=group.map(p=>`Piece ${p.id+1}: ${p.letter||'separated'}`).join(' · ');
-    const host=$('familyExploreMatches');host.replaceChildren();
+    matched=null;
+    renderTitle(count===6?'Checking�':'None');
+    syncButton();
+    const host=$('familyExploreMatches');
+    if(!busy){
+      $('familyExploreProgress').textContent=`${count}/6 tetracubes${count===6?' - Checking packing.':''}`;
+      $('familyExploreLetters').textContent=group.map(p=>`Piece ${p.id+1}: ${p.letter||'separated'}`).join(' � ');
+      host.replaceChildren();
+    }
     if(count!==6)return;
     const masks=group.map(p=>inverse.reduce((m,j,i)=>m|((p.mask&(1<<i))?1<<j:0),0));
     try {
       const matches=await lookup(masks);remember(matches);if(token!==lookupGeneration)return;
-      matched=matches[0]||null;syncButton();
+      matched=matches.find(p=>p.lineNumber===resetRecord?.lineNumber && p.dataset===resetRecord?.dataset)||matches[0]||null;
+      renderTitle();syncButton();
+      if(busy)return;
       $('familyExploreProgress').textContent=matches.length?'6/6 tetracubes - Packing found':'6/6 tetracubes - Not listed in this family';
       for(const p of matches) {
         const row=document.createElement('p'),code=document.createElement('code');
         row.textContent=`${p.dataset} · Line ${p.lineNumber} · Family ${p.familyId} · ${p.identities.join('')} · Score ${p.score}`;
         code.textContent=p.code;host.append(row,code);
       }
-    }catch(e){if(token===lookupGeneration)$('familyExploreProgress').textContent=e.message;}
+    }catch(e){if(token===lookupGeneration){renderTitle('Lookup unavailable');if(!busy)$('familyExploreProgress').textContent=e.message;}}
   }
   async function load(p) {
     if(!p)return;
     if(locked&&p.familyId!==family)throw Error(`Unlock ${[locked.shapes?'shapes':null,locked.colors?'colors':null].filter(Boolean).join(' and ')} to leave family ${family}.`);
     cancel();++lookupGeneration;source=p;family=p.familyId;remember([p]);
-    $('familyExploreTitle').textContent=`Family ${family} · Line ${p.lineNumber}`;
-    view=get('familyExploreCube',{onChange:changed,onAvailabilityChange:syncButton,leadingControls:[button,colorButton,$('familyFacemaps'),$('familyExplode')]});view.familyExploration=true;
+    view=get('familyExploreCube',{onChange:changed,onAvailabilityChange:syncButton,leadingControls:[button,colorButton,$('familyFacemaps'),$('familyExplode'),demo,speed]});view.familyExploration=true;
     view.explode ??= installExplode(view,$('familyExplode'));
     const shown=data.presentation(p);
-    if(!locked){view.fixedPieceColors=shown.fixed;view.setCells(shown.cells);return;}
+    if(!locked){resetRecord=p;view.fixedPieceColors=shown.fixed;view.setCells(shown.cells);return;}
     const token=run;
     busy=true;view.orbitOnly=true;syncButton();
     try{
@@ -93,6 +108,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
       if(!pair.compatible)throw Error('No compatible physical-piece mapping for this packing.');
       view.fixedPieceColors=true;
       // Always replay from the captured starter; preserve the enabled shape and color locks.
+      resetRecord=locked.record;
       view.setCells(recolor(locked.cells,pair.right));
       $('familyExploreProgress').textContent='Finding and verifying a family path…';
       const moves=await path(pair.left.map(c=>c.piece),pair.right.map(c=>c.piece));
@@ -105,7 +121,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
       }
     }catch(e){if(token===run)$('familyExploreProgress').textContent=e.message;throw e;}
     finally{if(token===run){busy=false;view.orbitOnly=false;view.playbackMs=null;syncButton();}}
-    if(token===run){view.checkpoint();await changed(view);}
+    if(token===run){resetRecord=p;view.checkpoint();await changed(view);}
   }
   function refreshColors() {
     if(!view||!source)return;
@@ -116,6 +132,51 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     view.setState(view.cells,view.currentAnimation);
   }
   function unlock(){cancel();locked=null;if(view){view.lockedAssembly=null;view.assembly=displaySettings.familyPieces;view.individualPieces=view.assembly==='cubies';view.explorationSolids=assemblyUsesSolids(view.assembly);view.setState(view.cells);}data.lockFamily?.(null);refreshColors();if(view)changed(view);}
+  async function playDemo(){
+    if(view.demoPlaying){
+      cancel();view.changed();return;
+    }
+    if(busy||view.busy||view.explode.working)return;
+    if(locked)unlock();
+    view.explode.loaded();
+    const token=++run;
+    ++lookupGeneration;
+    busy=true;view.demoPlaying=true;view.orbitOnly=true;
+    syncButton();view.explode.refresh();
+    let message;
+    try{
+      while(token===run && view.isVisible()){
+        const {target,order}=demoNeighbor(pieceMasks(view.cells));
+        if(!target){message='Demo finished: no neighboring packing shares a piece.';break;}
+        const built=Array(6).fill(0);
+        for(const [step,i] of order.entries()){
+          built[i]=target[i];
+          const moves=routeTo(pieceMasks(view.cells),built);
+          $('familyExploreProgress').textContent='Demo · Set '+(i+1)+' · '+shape(target[i])+' · '+(step+1)+'/6';
+          for(const move of moves){
+            if(token!==run || !view.isVisible())return;
+            if(!await view.performTurn(move,0,Number(speed.value)||500))return;
+          }
+          if(token!==run)return;
+          if(step===5)$('familyExploreProgress').textContent='Demo · Complete packing · 6/6';
+          await new Promise(resolve=>setTimeout(resolve,step===5?1000:180));
+          if(token!==run || !view.isVisible())return;
+        }
+        // Bound the undo history of a continuously running tour at packing boundaries.
+        const records=await lookup(packingFromCells(view.cells).masks);
+        if(token!==run)return;
+        resetRecord=records[0]||null;
+        view.checkpoint();
+      }
+    }catch(error){message='Demo stopped: '+error.message;}
+    finally{
+      if(token===run){
+        cancel();await changed(view);
+        if(message && run===token+1)$('familyExploreProgress').textContent=message;
+      }
+    }
+  }
+  demo.onclick=playDemo;
   function applyLockAssembly(){
     view.lockedAssembly=locked.shapes?'retained':'whole';view.assembly=view.lockedAssembly;
     view.individualPieces=false;view.explorationSolids=false;view.fixedPieceColors=true;
@@ -141,7 +202,6 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     view.mapCells(state=>rebase(recolor(state,cells)));
     locked={shapes:mode==='shapes',colors:mode==='colors'||!!locked?.colors,record:matched,cells:view.cells,packing:packingFromCells(view.cells)};
     source=matched;
-    $('familyExploreTitle').textContent=`Family ${family} · Line ${source.lineNumber}`;
     applyLockAssembly();view.rebaseInitial();view.retainedSource=null;view.setState(view.cells);
     const token=run;
     await data.selectionChanged?.(source);
