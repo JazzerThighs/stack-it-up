@@ -934,6 +934,15 @@
                     >
                   </fieldset>
                 </div>
+                <fieldset id="familyDemoSettings">
+                  <legend>Family Explorer demo</legend>
+                  <label>Turn duration <output id="familyDemoSpeedValue" for="familyDemoSpeed">0.1 s</output>
+                    <input id="familyDemoSpeed" type="range" min="10" max="2000" step="10" value="100">
+                  </label>
+                  <label>Camera rotation <output id="familyDemoSpinValue" for="familyDemoSpin">6°/s</output>
+                    <input id="familyDemoSpin" type="range" min="0" max="360" step="1" value="6">
+                  </label>
+                </fieldset>
                 <fieldset class="target-display">
                   <legend>Family exploration</legend>
                   <label hidden><input
@@ -1247,7 +1256,7 @@
         aria-label="Family exploration"
       >
         <h2 id="familyExploreTitle">Family exploration</h2>
-        <div id="familyExploreCube" class="cube"><button id="familyLockShapes" type="button" class="family-lock-shapes" aria-pressed="false" disabled>Lock Shapes</button><button id="familyLockColors" type="button" aria-pressed="false" disabled>Lock Colors</button><button id="familyFacemaps" type="button" aria-pressed="false" aria-controls="familyMapPanel">Facemaps</button><button id="familyExplode" type="button" aria-pressed="false">Explode</button><button id="familyDemo" type="button" aria-pressed="false">Demo</button><select id="familyDemoSpeed" aria-label="Demo turn duration" title="Demo turn duration"><option value="250">Demo: 0.25 s/turn</option><option value="500" selected>Demo: 0.5 s/turn</option><option value="1000">Demo: 1 s/turn</option><option value="2000">Demo: 2 s/turn</option></select></div>
+        <div id="familyExploreCube" class="cube"><button id="familyLockShapes" type="button" class="family-lock-shapes" aria-pressed="false" disabled>Lock Shapes</button><button id="familyLockColors" type="button" aria-pressed="false" disabled>Lock Colors</button><button id="familyFacemaps" type="button" aria-pressed="false" aria-controls="familyMapPanel">Facemaps</button><button id="familyExplode" type="button" aria-pressed="false">Explode</button><button id="familyDemo" type="button" aria-pressed="false">Demo</button></div>
         <section id="familyMapPanel" aria-label="Family Explorer facemaps" hidden><div id="familyNet"></div></section>
 
       </section>

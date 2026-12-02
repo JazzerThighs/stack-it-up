@@ -189,21 +189,21 @@ export function installExplode(view, toggle) {
     view.setState(view.cells);
     view.invalidate();
   };
-  function draw(packets,rect) {
+  function draw(packets,rect,cells=view.cells,frame=view.currentAnimation) {
     for(const packet of packets)packet.modelScale=sceneScale;
-    const frame=view.currentAnimation, rotation=frame&&turnTransform(frame.move,frame.t);
+    const rotation=frame&&turnTransform(frame.move,frame.t);
     view.host.style.setProperty('--explode-tools-height',toggle.parentElement.offsetHeight+'px');
     layer.style.left=view.canvas.offsetLeft+'px';
     layer.style.top=view.canvas.offsetTop+'px';
     layer.style.width=rect.width+'px';layer.style.height=rect.height+'px';
     const {explodeOuterGrids,explodeMenus}=getViewAppearance('family');
-    const positions=pieceMasks(view.cells);
+    const positions=pieceMasks(cells);
     for(const [slot,i] of owners.entries()){
       const center=centers[slot+1],{panel,folded}=menus[slot];
-      const cell=view.cells.find(c=>c?.piece===i);
+      const cell=cells.find(c=>c?.piece===i);
       const key=view.fixedPieceColors?cell.color:detectedColor(shape(positions[i]),cell.color);
       const color=PALETTE[key]||PALETTE.d;
-      view.cells.forEach((c,index)=>{
+      cells.forEach((c,index)=>{
         if(c?.piece!==i)return;
         const fixed=view.fixedSolidBuffers?.[index];
         const packet={id:'packing',type:view.gl.TRIANGLES,opacity:view.opacity,breathe:1,

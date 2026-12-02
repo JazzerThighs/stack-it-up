@@ -1,3 +1,4 @@
+import {wireframePackets} from './wireframes.js';
 import {hoverIdentityPackets} from './hover-identities.js';
 import {categorySeed} from './transparency.js';
 import {IDENTITY,transformPoint} from './transforms.js';
@@ -23,7 +24,7 @@ export function renderPackets(packets, context) {
   const { layerOrder } = context;
   const custom = context.customLayers ?? $("customLayers")?.checked;
   const gl = this.gl;
-  packets=hoverIdentityPackets(this,packets);
+  packets=wireframePackets(this,hoverIdentityPackets(this,packets));
   const mixed=scopedGame&&this.combined;
   const profiles=mixed?[getViewAppearance('stack',this),getViewAppearance('active',this)]:null;
   packets=packets.map(p=>{
@@ -68,21 +69,25 @@ export function renderPackets(packets, context) {
     gl.uniform1f(this.uniforms.surfacePulse, p.pulse || 0);
     gl.uniform1i(this.uniforms.unlit, p.unlit ? 1 : 0);
     gl.uniform1f(this.uniforms.opacity, p.opacity);
+    gl.uniform1f(this.uniforms.wireModelAlpha,p.wire?.modelAlpha??1);
+    gl.uniform1f(this.uniforms.wireAlpha,p.wire?.alpha||0);
+    if(p.wire){gl.uniform3fv(this.uniforms.wireColor,p.wire.color);gl.uniform1f(this.uniforms.wireWidth,p.wire.width);}
     gl.bindVertexArray(p.target.vao);
-    gl.drawArrays(p.type, 0, p.target.count);
+    gl.drawArrays(p.type,p.first??0,p.count??p.target.count);
   };
   const group = (items) => {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    for (const p of items) if (p.opacity > 0 && (p.opacity >= 1 || stippled(p))) draw(p);
+    const translucent=p=>p.opacity<1 || (p.wire?.modelAlpha??1)<1;
+    for (const p of items) if (p.opacity > 0 && (!translucent(p) || stippled(p))) draw(p);
     // Sort every translucent primitive globally within this depth group. This
     // prevents submission order from masquerading as physical occlusion.
     const primitives = [];
     for (const p of items)
-      if (p.opacity > 0 && p.opacity < 1 && !stippled(p)) {
+      if (p.opacity > 0 && translucent(p) && !stippled(p)) {
         const size = p.type === gl.LINES ? 18 : 27,
           data = p.target.data;
-        for (let i = 0; i < data.length; i += size) {
+        for (let i=(p.first??0)*9,end=i+(p.count??p.target.count)*9; i<end; i+=size) {
           const vertices = [];
           let depth = 0;
           for (let j = i; j < i + size; j += 9) {
@@ -107,13 +112,13 @@ export function renderPackets(packets, context) {
     const flush = () => {
       if (!run) return;
       this.upload(this.transparentBuffer, new Float32Array(vertices));
-      draw({ ...run, target: this.transparentBuffer, breathe: 1, pulse: 0, rotation:IDENTITY,modelScale:1,offset:[0,0,0],fixedShape:false });
+      draw({ ...run, target: this.transparentBuffer,first:0,count:this.transparentBuffer.count, breathe: 1, pulse: 0, rotation:IDENTITY,modelScale:1,offset:[0,0,0],fixedShape:false });
     };
     for (const primitive of primitives) {
       const p = primitive.p;
       if (
         !run ||
-        run.type !== p.type ||
+        run.type !== p.type || run.wire !== p.wire ||
         run.opacity !== p.opacity ||
         run.unlit !== p.unlit || run.positionalLighting !== p.positionalLighting || run.profile !== p.profile || run.owner !== p.owner
       ) {

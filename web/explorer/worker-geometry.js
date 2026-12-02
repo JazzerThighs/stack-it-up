@@ -45,7 +45,7 @@ export class WorkerGeometry {
         upload(view.solid,result.solid);
         if(result.isolated)view.explode.upload(result.isolated.map(unpack));
         result.fixed.forEach((mesh,i)=>upload(view.fixedSolidBuffers[i],mesh));
-        view.motionPartitions=new Set();this.readyKey=key;
+        view.motionPartitions=new Set();this.readyKey=key;this.readyCells=this.base.cells;
       }
       if(result.motion){result.motion.meshes.forEach((mesh,i)=>upload(view.explorationLayers[result.motion.key*3+i],mesh));view.motionPartitions.add(result.motion.key);}
       this.timings={...result.timings,uploadMs:performance.now()-uploadStarted,requestMs:performance.now()-started};

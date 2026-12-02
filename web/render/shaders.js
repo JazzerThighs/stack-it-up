@@ -6,11 +6,12 @@ const VS = `#version 300 es
 in vec3 position; in vec3 normal; in vec3 color; in vec3 coveragePosition;
 uniform bool fixedShape;uniform mat3 modelRotation; uniform float modelScale; uniform vec3 modelOffset;
 uniform mat3 orientation; uniform vec2 scale; uniform float breath; uniform float surfacePulse; uniform float cameraDistance;
-out vec3 viewPosition; out vec3 n; out vec3 rgb; flat out vec3 coverageAnchor;
+out vec3 triangleEdge; out vec3 viewPosition; out vec3 n; out vec3 rgb; flat out vec3 coverageAnchor;
 vec3 rotate(vec3 p){return orientation*p;}
-void main(){vec3 cell=floor(position+vec3(.5));vec3 local=cell+(position-cell)*breath+normal*surfacePulse;vec3 p=rotate((fixedShape?modelRotation*(cell*modelScale)+(local-cell)*modelScale:modelRotation*(local*modelScale))+modelOffset);float w=cameraDistance>0.?1.-p.z/cameraDistance:1.;float clipZ=cameraDistance>0.?((21./19.)*(cameraDistance-p.z)-40./19.)/cameraDistance:-p.z/8.;viewPosition=p;gl_Position=vec4(p.xy*scale,clipZ,w);n=rotate(fixedShape?normal:modelRotation*normal);rgb=color;coverageAnchor=coveragePosition;}`;
+void main(){int corner=gl_VertexID%3;triangleEdge=vec3(corner==0,corner==1,corner==2);vec3 cell=floor(position+vec3(.5));vec3 local=cell+(position-cell)*breath+normal*surfacePulse;vec3 p=rotate((fixedShape?modelRotation*(cell*modelScale)+(local-cell)*modelScale:modelRotation*(local*modelScale))+modelOffset);float w=cameraDistance>0.?1.-p.z/cameraDistance:1.;float clipZ=cameraDistance>0.?((21./19.)*(cameraDistance-p.z)-40./19.)/cameraDistance:-p.z/8.;viewPosition=p;gl_Position=vec4(p.xy*scale,clipZ,w);n=rotate(fixedShape?normal:modelRotation*normal);rgb=color;coverageAnchor=coveragePosition;}`;
 const FS = `#version 300 es
 precision highp float;
+in vec3 triangleEdge; uniform float wireWidth,wireAlpha,wireModelAlpha; uniform vec3 wireColor;
 in vec3 viewPosition;in vec3 n;in vec3 rgb;uniform bool gameboyLighting;uniform int ditherSeed;flat in vec3 coverageAnchor;uniform bool screenDoor;uniform bool unlit;uniform float opacity;uniform int appearance;uniform float pixelRatio;
 uniform vec3 lightDirection;
 uniform float transparencyGrain, transparencyResponse;
@@ -25,11 +26,6 @@ float bayer(vec2 point) {
 ${transparencyGLSL}
 ${gameboyLightingGLSL}
 void main(){
-if(screenDoor && opacity<1.) {
-  vec2 pixel=floor(gl_FragCoord.xy/(transparencyGrain*(appearance==1?1.:max(pixelRatio,1.))));
-  float threshold=transparencyThreshold(pixel,coverageAnchor);
-  if(pow(opacity,transparencyResponse)<=threshold)discard;
-}
 vec3 norm=normalize(n);
 float direct=gameboyLighting?gameboyLight(viewPosition,norm,lightDirection):max(0.,dot(norm,lightDirection));
 float light=clamp(direct*lightIntensity,0.,1.);
@@ -47,7 +43,24 @@ if(appearance==2) shaded=rgb*(lightAmbient+(1.-lightAmbient)*(.25+.75*light));
 if(appearance==3) shaded=rgb*(illumination<.4?.3:illumination<.7?.65:1.);
 if(appearance==5) shaded=rgb*illumination;
 if(appearance==4) shaded=clamp(rgb*(lightAmbient+.20+1.70*light),0.,1.);
-outColor=vec4(unlit?rgb:shaded,screenDoor?1.:opacity);
+vec3 surface=unlit?rgb:shaded;
+float line=0.;
+if(wireAlpha>0.){
+  vec3 distancePx=triangleEdge/max(fwidth(triangleEdge),vec3(.000001));
+  float edge=min(distancePx.x,min(distancePx.y,distancePx.z));
+  float halfWidth=.5*wireWidth*pixelRatio;
+  line=wireAlpha*(1.-smoothstep(halfWidth-.5,halfWidth+.5,edge));
+}
+float coverage=line+(1.-line)*wireModelAlpha;
+if(coverage<=0.)discard;
+surface=mix(surface,wireColor,line/coverage);
+float alpha=opacity*coverage;
+if(screenDoor && alpha<1.) {
+  vec2 pixel=floor(gl_FragCoord.xy/(transparencyGrain*(appearance==1?1.:max(pixelRatio,1.))));
+  float threshold=transparencyThreshold(pixel,coverageAnchor);
+  if(pow(alpha,transparencyResponse)<=threshold)discard;
+}
+outColor=vec4(surface,screenDoor?1.:alpha);
 ownerColor=vec4(viewOwner==1?1.:0.,viewOwner==2?1.:0.,0.,outColor.a);}`;
 
 export { VS, FS };

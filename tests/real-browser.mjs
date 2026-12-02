@@ -289,6 +289,29 @@ try{
    document.getElementById('settingsClose').click();
    const initial=slider.value;
    root.getElementById('familyExplode').click();await view.geometry.ready();
+   const wire=settings.getElementById('viewAppearancefamily-wireWhole');
+   const pixels=()=>{
+     view.draw();
+     const gl=view.gl,data=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
+     gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,data);
+     return data;
+   };
+   const plain=pixels();
+   wire.click();await view.geometry.ready();
+   const lined=pixels();
+   if(!lined.some((value,i)=>Math.abs(value-plain[i])>12))throw Error('Whole-piece wireframes did not change rendered pixels');
+   const adjust=(name,value)=>{
+     const control=settings.getElementById('viewAppearancefamily-'+name);
+     control.value=value;control.dispatchEvent(new Event('input'));
+   };
+   adjust('wireModelOpacity',0);
+   const edges=pixels();
+   if(!edges.some((value,i)=>Math.abs(value-lined[i])>12))throw Error('Model opacity did not hide the fill');
+   adjust('wireOpacity',0);
+   const invisible=pixels();
+   if(!edges.some((value,i)=>Math.abs(value-invisible[i])>12))throw Error('Zero model opacity must preserve the wireframe');
+   adjust('wireOpacity',85);adjust('wireModelOpacity',100);
+   wire.click();await view.geometry.ready();
    for(const control of [grids,menus,grids,menus]){
      control.click();view.draw();
      const packets=[];
@@ -343,6 +366,14 @@ try{
  await evaluate(`(()=>{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
    root.getElementById('familyExplode').click();
+   document.getElementById('settingsOpen').click();
+   const settings=document.getElementById('explorerSettingsHost').shadowRoot;
+   const speed=settings.getElementById('familyDemoSpeed'),spin=settings.getElementById('familyDemoSpin');
+   if(Number(speed.min)>100||Number(speed.max)<2000||spin.min!=='0')throw Error('Demo slider range');
+   speed.value='100';speed.dispatchEvent(new Event('input'));
+   spin.value='12';spin.dispatchEvent(new Event('input'));
+   document.getElementById('settingsClose').click();
+   window.demoStartCamera=cube.orientation.slice();
    root.getElementById('familyDemo').click();
    if(!cube.demoPlaying || !cube.explode.enabled || root.getElementById('familyMapPanel').hidden)
      throw Error('Demo must run on the live cube with both overlays');
@@ -350,6 +381,8 @@ try{
  await waitFor(()=>evaluate("document.querySelector('#explorer').physicalTurnTarget('explorer').history.length>0"),'demo commits a live turn');
  await evaluate(`(async()=>{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
+   if(cube.orientation.every((v,i)=>v===window.demoStartCamera[i]))throw Error('Demo camera did not rotate');
+   if([1,4,7].some(i=>Math.abs(cube.orientation[i]-window.demoStartCamera[i])>1e-6))throw Error('Demo camera tilted during vertical spin');
    root.getElementById('familyDemo').click();
    const stopped=cube.cells;
    await new Promise(resolve=>setTimeout(resolve,650));

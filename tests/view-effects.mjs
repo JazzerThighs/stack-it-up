@@ -23,5 +23,24 @@ assert.equal(allocations.length,2);renderPackets.call(renderer,packets,{customLa
 renderer.canvas.width=800;renderPackets.call(renderer,packets,{customLayers:false});assert.equal(allocations.length,4);
 renderer.viewEffectsPass.destroy();assert.equal(deletions.length,2);
 assert.equal(getViewAppearance('stack').effect,'cel');assert.equal(renderer.appearance,'jelly');
+// Identical mesh packets go through all three packing views. Each physical
+// category should enable only its own triangles, even on a moving layer.
+const {wireframePackets}=await import('../web/render/wireframes.js');
+const cells=Array(27).fill(null);
+for(const i of [0,1,3,4])cells[i]={piece:0};
+cells[13]={piece:1};cells[26]={piece:-1};
+const data=new Float32Array(81);
+for(const [triangle,center] of [-1,0,1].entries())for(let vertex=0;vertex<3;vertex++)
+  data.fill(center,triangle*27+vertex*9,triangle*27+vertex*9+3);
+const target={count:9,data};
+for(const [id,displayId] of [['family','familyExploreCube'],['start','practiceLeft'],['target','practiceRight']]){
+  const view={gl,cells,displayId};
+  for(const [i,key] of ['wireWhole','wireFragments','wireExtras'].entries()){
+    setViewAppearance(id,key,1);
+    const draws=wireframePackets(view,[{target,id:'packing',type:gl.TRIANGLES}]);
+    assert.deepEqual(draws.filter(p=>p.wire).map(p=>[p.first,p.count]),[[3*i,3]]);
+    setViewAppearance(id,key,0);
+  }
+}
 fixture.restore();
 console.log('PASS: combined Active/Stack have independent effects and lights, shared depth/ownership attachments, cached textures and cleanup.');

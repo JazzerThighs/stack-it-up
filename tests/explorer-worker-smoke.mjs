@@ -32,7 +32,15 @@ try {
  const locked=cube.solid.data.slice();
  const exported=await captureFamilyModel(cube,{sizeMm:60});
  assert.equal(new DataView(exported.buffer).getUint32(0,true),0x46546c67);
- await cube.play(9);assert(!cube.geometry.error);
+ const play=cube.play(9);
+ while(!cube.history.length)await new Promise(resolve=>setTimeout(resolve,0));
+ if(cube.geometry.pending){
+   const captured=[],uniform=cube.gl.uniformMatrix3fv;
+   cube.gl.uniformMatrix3fv=(name,transpose,value)=>{if(name==='modelRotation')captured.push([...value]);};
+   cube.draw();cube.gl.uniformMatrix3fv=uniform;
+   assert(captured.some(rotation=>Math.abs(rotation[0])<0.01),'Display the turned fragments while destination buffers are pending');
+ }
+ await play;assert(!cube.geometry.error);
  const turnedExport=await captureFamilyModel(cube,{sizeMm:60});assert.notDeepEqual(turnedExport,exported);
  assert.deepEqual(workers.at(-1).lastRequest.cells.map(c=>c?.assemblyOrigin),cube.cells.map(c=>c?.assemblyOrigin));
  assert.deepEqual(workers.at(-1).lastRequest.cells.map(c=>c?.solidRotation),cube.cells.map(c=>c?.solidRotation));

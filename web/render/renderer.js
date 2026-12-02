@@ -111,7 +111,7 @@ class Renderer {
     this.stopViewAppearance=subscribeViewAppearance((id,field,activated)=>{
       const own=appearanceViewFor(this.displayId);
       if(own?own!==id:this.session||!['active','stack'].includes(id))return;
-      if(!activated&&field&&(/^(light|ascii|dither|transparency)/.test(field)||['effect','size','opacity','explodeSpacing','explodeOuterGrids','explodeMenus'].includes(field))){this.requestDraw();return;}
+      if(!activated&&field&&(/^(wire|light|ascii|dither|transparency)/.test(field)||['effect','size','opacity','explodeSpacing','explodeOuterGrids','explodeMenus'].includes(field))){this.requestDraw();return;}
       this.stackEvent=null;this.explorationSignature=null;
       if(this.sourceMesh)this.setMesh(this.sourceMesh);
       if(this.cells||this.state)this.setState(this.cells||this.state,this.currentAnimation||this.animation);
@@ -146,7 +146,7 @@ class Renderer {
     if (!gl.getProgramParameter(this.program, gl.LINK_STATUS))
       throw Error(gl.getProgramInfoLog(this.program));
     this.uniforms = Object.fromEntries(
-      ["viewOwner", "mixedEffects", "transparencyGrain", "transparencyResponse", "gameboyLighting", "fixedShape", "ditherSeed", "modelRotation", "modelScale", "modelOffset", "screenDoor", "orientation", "scale", "unlit", "opacity", "breath", "surfacePulse", "cameraDistance", "appearance", "pixelRatio", "lightDirection", "lightIntensity", "lightAmbient", "ditherLevels", "ditherSize", "ditherContrast", "ditherMidpoint"].map((n) => [
+      ["wireModelAlpha","wireWidth","wireColor","wireAlpha","viewOwner", "mixedEffects", "transparencyGrain", "transparencyResponse", "gameboyLighting", "fixedShape", "ditherSeed", "modelRotation", "modelScale", "modelOffset", "screenDoor", "orientation", "scale", "unlit", "opacity", "breath", "surfacePulse", "cameraDistance", "appearance", "pixelRatio", "lightDirection", "lightIntensity", "lightAmbient", "ditherLevels", "ditherSize", "ditherContrast", "ditherMidpoint"].map((n) => [
         n,
         gl.getUniformLocation(this.program, n),
       ]),
@@ -260,6 +260,13 @@ class Renderer {
       preview = [],
       centers = [];
     this.cellGenerator=(m,o)=>context.engine.bandMesh(m,o);
+    // Tag ranges as they are built, before a turn moves vertices out of their source cells.
+    const wireGroups=new Map(),cellGroups=[];
+    const mark=(vertices,category)=>{
+      if(!wireGroups.has(vertices))wireGroups.set(vertices,[]);
+      const ranges=wireGroups.get(vertices);
+      if(ranges.at(-1)?.category!==category)ranges.push({first:vertices.length/9,category});
+    };
     let assembledMask=0;
     this.activeKinds=Array(27).fill('cubies');
     if(!this.isStack) {
@@ -270,6 +277,8 @@ class Renderer {
         groups.set(id,(groups.get(id)||0)|(1<<i));
       }
       for(const [id,mask] of groups) {
+        const category=id.startsWith('extra:')?'wireExtras':identifyMask(mask)?'wireWhole':'wireFragments';
+        for(let i=0;i<27;i++)if(mask&(1<<i))cellGroups[i]=category;
         const kind=typeof displaySettings.activePieces==='string'&&!s.freePlacement&&id==='current'&&(s[S.ACTIVE]&(1<<13))?'solids':assemblyKind(displaySettings.activePieces,!!identifyMask(mask),id.startsWith('extra:'));
         for(let i=0;i<27;i++)if(mask&(1<<i))this.activeKinds[i]=kind;
         if(kind!=='whole')continue;
@@ -290,6 +299,7 @@ class Renderer {
           mesh=animateSlices(this.activeSliceCache.get(key),animation.move,animation.t);
         } else mesh=joinMeshes(parts);
         const dest=(mask&s[S.ACTIVE])?activeGeometry:floatingGeometry;
+        mark(dest,category);
         for(const v of mesh)dest.push(v);
       }
     }
@@ -308,6 +318,7 @@ class Renderer {
           startActiveLine = activeLines.length;
         if (active) wire(activeLines, p, 0.445, [1, 0.95, 0.77]);
         if (active) {
+          if(!(assembledMask & (1<<i)) && !floating && p.filter(v=>v!==0).length===1)mark(centers,cellGroups[i]);
           if (!(assembledMask & (1<<i))) activeCubie(
             !floating && p.filter((v) => v !== 0).length === 1
               ? centers
@@ -333,6 +344,7 @@ class Renderer {
             rotateCell(out, start, i, animation.move, animation.t);
         const identity=this.activeKinds[i]==='solids' && (s.rebuildIds?.[i] || s[S.REBUILD_COLORS+i]);
         const destination = identity?identityGeometry:floating && !s[S.REBUILD_COLORS+i] ? floatingGeometry : activeGeometry;
+        if(solid.length>startSolid)mark(destination,cellGroups[i]);
         for (let j=startSolid;j<solid.length;j++) destination.push(solid[j]);
       }
     const bands = [],bandCoverage=[];
@@ -352,6 +364,8 @@ class Renderer {
       for (let i = 0; i < 27; i++)
         if (this.preview & (1 << i)) wire(preview, xyz(i), 0.49, [1, 1, 1]);
 
+    for(const [target,vertices] of [[this.activeOnly,activeGeometry],[this.floatingMesh,floatingGeometry],[this.centers,centers],[this.identityMesh,identityGeometry]])
+      target.wireGroups=wireGroups.get(vertices);
     this.upload(this.activeOnly, new Float32Array(activeGeometry));
     this.upload(this.floatingMesh, new Float32Array(floatingGeometry));
     this.upload(this.grid, new Float32Array(grid));
@@ -367,6 +381,7 @@ class Renderer {
     if(this.stackEvent===event)return;
     this.stackEvent=event;
     const source=event.kind===2?from:to;
+    this.stackWireState=source;
     const retained=(displaySettings.stackPieces==='retained'||typeof displaySettings.stackPieces==='object')?retainedStack(source,(m,o)=>context.engine.bandMesh(m,o),this.modelShape,displaySettings.stackPieces):null;
     const parts=retained?[]:compositeParts(source.slice(0,27),source.slice(27,54),colors,(mask,cornerO)=>context.engine.bandMesh(mask,cornerO),this.modelShape,true,0,displaySettings.stackPieces);
     const fragments=retained?.fragments||mergeFragments(parts);

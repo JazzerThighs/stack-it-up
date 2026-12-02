@@ -25,8 +25,14 @@ export function initializeExplorerSettings(root) {
   const unpack=(page,node)=>{if(!node)return;for(const child of [...node.children])if(!child.matches('legend,summary'))add(page,child);};
   const help=(page,text)=>{const p=document.createElement('p');p.className='settings-help';p.textContent=text;add(page,p);};
   const home=page('Settings');
+  unpack(page('Family Explorer demo',home),$('familyDemoSettings'));
   const appearances=page('Cube Appearances',home);appearances.collapsedChildren=true;
-  for(const [id,title]of appearanceViews)unpack(page(title,appearances),createViewAppearancePage(id));
+  for(const [id,title]of appearanceViews){
+    const viewPage=page(title,appearances),form=createViewAppearancePage(id);
+    const wires=[...form.children].find(field=>field.id===form.id+'-wireframes');
+    if(wires){unpack(page('Wireframes',viewPage),wires);wires.remove();}
+    unpack(viewPage,form);
+  }
   unpack(page('Export 3D model',home),find('.family-model-export'));
   if(root.host){const modes=find('.explorer-modes');if(modes){modes.hidden=true;body.append(modes);}}
   else {const mode=page('Explorer mode',home);unpack(mode,find('.explorer-modes'));help(mode,'Turn both modes off to browse target and scrambled cubes.');}

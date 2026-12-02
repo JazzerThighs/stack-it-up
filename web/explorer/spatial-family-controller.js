@@ -1,3 +1,4 @@
+import {axisAngle,matrix,multiply,quaternion} from '../input/orbit-math.js';
 import {demoNeighbor,routeTo} from './explode/constraints.js';
 import {pieceMasks,shape} from './explode/model.js';
 import {installExplode} from './explode/controller.js';
@@ -43,12 +44,34 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
   const path=(source,target)=>session.path(source,target);
   const button=$('familyLockShapes'),colorButton=$('familyLockColors');
   const demo=$('familyDemo'),speed=$('familyDemoSpeed');
-  const speedKey='stack-it-up.family-demo.turn-ms';
-  try {
-    const saved=localStorage.getItem(speedKey);
-    if(['250','500','1000','2000'].includes(saved))speed.value=saved;
-  }catch{}
-  speed.onchange=()=>{try{localStorage.setItem(speedKey,speed.value);}catch{}};
+  const spin=$('familyDemoSpin');
+  function bindSlider(input,output,key,format){
+    try{
+      const saved=localStorage.getItem(key);
+      if(saved!==null && Number.isFinite(Number(saved)) && Number(saved)>=Number(input.min) && Number(saved)<=Number(input.max))input.value=saved;
+    }catch{}
+    output.textContent=format(Number(input.value));
+    input.oninput=()=>{
+      output.textContent=format(Number(input.value));
+      try{localStorage.setItem(key,input.value);}catch{}
+    };
+  }
+  bindSlider(speed,$('familyDemoSpeedValue'),'stack-it-up.family-demo.turn-ms',ms=>(ms/1000).toFixed(2)+' s');
+  bindSlider(spin,$('familyDemoSpinValue'),'stack-it-up.family-demo.spin-degrees',v=>v?v+'°/s':'Off');
+  function spinCamera(token){
+    let last=performance.now();
+    function frame(now){
+      if(token!==run || !view.demoPlaying || !view.isVisible())return;
+      const angle=Number(spin.value)*Math.min(100,Math.max(0,now-last))*Math.PI/180000;
+      last=now;
+      if(angle && !view.orbitDragging){
+        view.orientation=matrix(multiply(axisAngle([0,1,0],angle),quaternion(view.orientation)));
+        view.invalidate();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
   function syncButton(){
     demo.textContent=view?.demoPlaying?'Stop demo':'Demo';
     demo.setAttribute('aria-pressed',String(!!view?.demoPlaying));
@@ -97,7 +120,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     if(!p)return;
     if(locked&&p.familyId!==family)throw Error(`Unlock ${[locked.shapes?'shapes':null,locked.colors?'colors':null].filter(Boolean).join(' and ')} to leave family ${family}.`);
     cancel();++lookupGeneration;source=p;family=p.familyId;remember([p]);
-    view=get('familyExploreCube',{onChange:changed,onAvailabilityChange:syncButton,leadingControls:[button,colorButton,$('familyFacemaps'),$('familyExplode'),demo,speed]});view.familyExploration=true;
+    view=get('familyExploreCube',{onChange:changed,onAvailabilityChange:syncButton,leadingControls:[button,colorButton,$('familyFacemaps'),$('familyExplode'),demo]});view.familyExploration=true;
     view.explode ??= installExplode(view,$('familyExplode'));
     const shown=data.presentation(p);
     if(!locked){resetRecord=p;view.fixedPieceColors=shown.fixed;view.setCells(shown.cells);return;}
@@ -142,7 +165,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     const token=++run;
     ++lookupGeneration;
     busy=true;view.demoPlaying=true;view.orbitOnly=true;
-    syncButton();view.explode.refresh();
+    spinCamera(token);syncButton();view.explode.refresh();
     let message;
     try{
       while(token===run && view.isVisible()){

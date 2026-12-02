@@ -21,8 +21,13 @@ export function splitComposition(mode){
   return {whole:['whole','wholeSolids','retained'].includes(mode)?'whole':mode==='solids'?'solids':'cubies',
     fragments:mode==='retained'?'whole':['solids','wholeSolids','cubiesSolids'].includes(mode)?'solids':'cubies',extras:'cubies'};
 }
+const wireDefaults={wireWhole:0,wireFragments:0,wireExtras:0,wireWidth:1,wireColor:'#171b20',wireOpacity:85,wireModelOpacity:100};
 const explodeDefaults={explodeSpacing:4,explodeOuterGrids:1,explodeMenus:1};
 function valid(name,value){
+  if(['wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
+  if(name==='wireWidth')return Number.isFinite(value)&&value>=0.25&&value<=5;
+  if(name==='wireOpacity'||name==='wireModelOpacity')return Number.isFinite(value)&&value>=0&&value<=100;
+  if(name==='wireColor')return /^#[\da-f]{6}$/i.test(value);
   if(name==='explodeOuterGrids'||name==='explodeMenus')return value===0||value===1;
   if(['whole','fragments','extras'].includes(name))return compositionOptions.some(([v])=>v===value);
   if(name==='modelShape')return ['angular','jelly','gameboy','text'].includes(value);
@@ -39,7 +44,7 @@ export function getViewAppearance(id,renderer){
   renderer=renderer||live[id]||{};
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return null;
   const domain=id==='active'||id==='stack'?'game':'explorer';
-  const inherited={...(id==='family'?explodeDefaults:{}),...visualSettings,...splitComposition(displaySettings[entry[2]]),
+  const inherited={...wireDefaults,...(id==='family'?explodeDefaults:{}),...visualSettings,...splitComposition(displaySettings[entry[2]]),
     modelShape:renderer.modelShape||startupDefaults[domain].modelShape,effect:renderer.appearance||startupDefaults[domain].pieceAppearance,
     size:displaySettings[entry[3]],opacity:100*(renderer.opacity??(id==='stack'?renderer.stackOpacity:renderer.activeOpacity)??(1-Number(startupDefaults[domain][domain==='game'?(id==='stack'?'stackTransparency':'activeTransparency'):'targetTransparency'])/100)),palette:colors.slice()};
   const overrides=profiles[id]??={};
@@ -64,7 +69,7 @@ export function setViewAppearance(id,name,value){
 export function resetViewAppearance(id){
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return;
   const domain=['active','stack'].includes(id)?'game':'explorer';
-  profiles[id]={...(id==='family'?explodeDefaults:{}),...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
+  profiles[id]={...wireDefaults,...(id==='family'?explodeDefaults:{}),...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
     ...splitComposition(startupDefaults.display[entry[2]]),size:startupDefaults.display[entry[3]],
     opacity:100-Number(startupDefaults[domain][domain==='game'?id+'Transparency':'targetTransparency']),
     modelShape:startupDefaults[domain].modelShape,effect:startupDefaults[domain].pieceAppearance,palette:defaultColors.slice(),...startupDefaults.viewAppearance?.[id]};
@@ -152,6 +157,14 @@ export function createViewAppearancePage(id){
     add('explodeMenus','Show outer cube controls',null,{checkbox:true});
   }
   add('size','Cube size (%)',null,{min:50,max:160});add('opacity','Opacity (%)',null,{min:0,max:100});
+  parent=group('Wireframes');
+  parent.id=section.id+'-wireframes';
+  for(const [key,label] of [['wireWhole','Whole pieces'],['wireFragments','Individual / disconnected cubies'],['wireExtras','Extra cubies']])add(key,label,null,{checkbox:true});
+  add('wireWidth','Line thickness',null,{min:0.25,max:5,step:0.25,unit:' px'});
+  add('wireColor','Line color',null,{color:true});
+  add('wireModelOpacity','Model opacity',null,{min:0,max:100,unit:'%'});
+  add('wireOpacity','Line opacity',null,{min:0,max:100,unit:'%'});
+  parent=section;
   const groups=new Map();
   for(const [name,spec]of Object.entries(visualSpecs)){
     if(name.startsWith('extra')&&spec.color)continue;

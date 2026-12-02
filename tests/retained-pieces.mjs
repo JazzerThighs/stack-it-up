@@ -8,7 +8,9 @@ const source=capturePieceFragments(cells,()=>{throw Error('Angular geometry is n
 const original=retainedPieceFragments(source,cells);
 const move=(state,m)=>turn(state.map((c,i)=>movedCell(i,m)?{...c,solidRotation:composeRotation(turnTransform(m,1),c.solidRotation)}:c),m);
 for(let m=0;m<30;m++){
+ const restoredAtStart=retainedPieceFragments(source,cells);
  const moved=move(cells,m),pieces=retainedPieceFragments(source,moved);
+ for(let i=0;i<27;i++)if(!movedCell(i,m))assert.equal(pieces.fragments[i],restoredAtStart.fragments[i]);
  for(let i=0;i<27;i++){assert.equal(pieces.fragments[i].length,source.fragments[moved[i].assemblyOrigin].length);assert(pieces.fragments[i].every(Number.isFinite));}
  const restored=retainedPieceFragments(source,move(moved,(m+15)%30));
  for(let i=0;i<27;i++)assert.deepEqual(restored.fragments[i],original.fragments[i]);

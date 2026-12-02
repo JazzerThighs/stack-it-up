@@ -326,9 +326,11 @@ export class PackingCube extends Renderer {
       }
       await this.animate(duration*(1-start),t=>this.setState(from,{kind:'turn',move,t:start+(1-start)*t}));
       if(generation!==this.generation)return;
+      // Keep displaying the completed turn until the worker uploads its destination.
       this.session.commit(move);
+      if(this.geometry)this.completedTurn={key:this.geometry.readyKey,cells:from,destination:this.cells,frame:{kind:'turn',move,t:1}};
       this.setState(this.cells);
-      if(this.geometry)await this.geometry.ready();
+      if(this.geometry && await this.geometry.ready() && generation===this.generation)this.completedTurn=null;
       if(generation!==this.generation)return;
       this.busy=false;
       this.changed();
@@ -388,20 +390,26 @@ export class PackingCube extends Renderer {
     );
     gl.disable(gl.CULL_FACE);
     let packets=[{id:'packing',target:this.solid,type:gl.TRIANGLES,opacity:this.opacity,unlit:false,breathe:1}];
-    if((this.familyExploration||this.connected) && this.currentAnimation?.kind==='turn' && this.currentAnimation.t>0 && (!this.geometry || (!this.geometry.pending && !this.geometry.error && this.geometry.readyKey===this.geometry.base.key && this.motionPartitions?.has(partitionKey(this.currentAnimation.move))))) {
-      const {move,t}=this.currentAnimation,[,axis,layer,side]=CubeStack.moves[move%15];
+    const geometry=this.geometry;
+    const ready=!geometry || (!geometry.error && geometry.readyKey===geometry.base.key);
+    const completed=this.completedTurn;
+    const held=!ready && completed && completed.destination===this.cells && completed.key===geometry.readyKey ? completed : null;
+    if(ready)this.completedTurn=null;
+    const frame=held?.frame || (ready?this.currentAnimation:null);
+    if((this.familyExploration||this.connected) && frame?.kind==='turn' && frame.t>0 && (!geometry || this.motionPartitions?.has(partitionKey(frame.move)))) {
+      const {move,t}=frame,[,axis,layer,side]=CubeStack.moves[move%15];
       const rotation=turnTransform(move,t);
       packets=[0,1,2].map(i=>({id:'packing',target:this.explorationLayers[(axis*5+(layer==='wide'?(side===0?3:4):layer))*3+i],type:gl.TRIANGLES,
         opacity:this.opacity,unlit:false,breathe:1,rotation:(layer==='wide'?i!==2-side:i===layer)?rotation:undefined}));
     }
     if(this.familyExploration||this.connected)for(let cell=0;cell<27;cell++) {
       const target=this.fixedSolidBuffers?.[cell];if(!target?.count)continue;
-      const animation=this.geometry&&(this.geometry.pending||this.geometry.error||this.geometry.readyKey!==this.geometry.base.key)?null:this.currentAnimation;
+      const animation=frame;
       packets.push({id:'packing',target,type:gl.TRIANGLES,opacity:this.opacity,unlit:false,breathe:1,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed,
         rotation:animation?.kind==='turn' && movedCell(cell,animation.move)?turnTransform(animation.move,animation.t):undefined});
     }
     if(this.explode?.enabled){
-      this.explode.draw(packets,rect);
+      this.explode.draw(packets,rect,held?.cells||this.cells,frame);
       renderPackets.call(this,packets,{customLayers:false,layerOrder:[]});
       return;
     }
