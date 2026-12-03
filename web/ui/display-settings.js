@@ -7,7 +7,7 @@ export const displaySettings=store.values;
 export const setDisplaySetting=store.set;
 export const subscribeDisplay=store.subscribe;
 export const viewPreferences={solvedCube:['practiceTargetPieces','practiceTargetSize'],scrambledCube:['practiceStartPieces','practiceStartSize'],familyExploreCube:['familyPieces','familySize'],practiceLeft:['practiceStartPieces','practiceStartSize'],practiceRight:['practiceTargetPieces','practiceTargetSize']};
-const themes={teal:['#111b20','#192b31','#a7e1cb','#edf6f2','#a5b9bb','#385158'],slate:['#141922','#232c3a','#9fc5ff','#f0f4fa','#aab8ce','#40536c'],violet:['#1b1624','#2b2238','#d1b0ff','#f6f0ff','#bfb0d0','#594569'],amber:['#201b14','#33291d','#efca82','#fff4df','#c4b598','#66553b']};
+const themes={monochrome:['#0c0c0c','#202020','#ffffff','#f5f5f5','#b5b5b5','#565656'],teal:['#111b20','#192b31','#a7e1cb','#edf6f2','#a5b9bb','#385158'],slate:['#141922','#232c3a','#9fc5ff','#f0f4fa','#aab8ce','#40536c'],violet:['#1b1624','#2b2238','#d1b0ff','#f6f0ff','#bfb0d0','#594569'],amber:['#201b14','#33291d','#efca82','#fff4df','#c4b598','#66553b']};
 export function initializeDisplayControls(root,onChange=()=>{}){
  const get=id=>{try{return root.getElementById(id);}catch{return null;}};
  const refresh=()=>{

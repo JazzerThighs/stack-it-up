@@ -265,8 +265,9 @@ export const displaySchema = {
       "rangePolicy": "reject"
     },
     "uiTheme": {
-      "value": "teal",
+      "value": "monochrome",
       "options": [
+        "monochrome",
         "teal",
         "slate",
         "violet",
@@ -276,6 +277,7 @@ export const displaySchema = {
       "group": "theme",
       "commit": "change",
       "optionLabels": [
+        "Black and White",
         "Teal",
         "Slate blue",
         "Violet",

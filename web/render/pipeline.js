@@ -1,3 +1,4 @@
+import {OutlineMask} from './outline-mask.js';
 import {wireframePackets} from './wireframes.js';
 import {hoverIdentityPackets} from './hover-identities.js';
 import {categorySeed} from './transparency.js';
@@ -42,6 +43,7 @@ export function renderPackets(packets, context) {
   else if(!mixed&&this.appearance==='dither') screenPass=this.ditherPass ??= new DitherPass(gl);
   if(screenPass) screenPass.begin(this.canvas.width,this.canvas.height);
   gl.useProgram(this.program);
+  gl.uniform1i(this.uniforms.outlineDepth,3);
   gl.uniform1i(this.uniforms.mixedEffects,mixed?1:0);
   gl.uniform1i(this.uniforms.appearance,appearanceIndex(this.appearance));
   gl.uniform1f(this.uniforms.pixelRatio,pixelRatio);
@@ -78,6 +80,8 @@ export function renderPackets(packets, context) {
   const group = (items) => {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+    const outlines=items.filter(p=>p.wire?.outline && p.opacity>0 && p.wire.alpha>0);
+    items=items.filter(p=>!p.wire?.outline);
     const translucent=p=>p.opacity<1 || (p.wire?.modelAlpha??1)<1;
     for (const p of items) if (p.opacity > 0 && (!translucent(p) || stippled(p))) draw(p);
     // Sort every translucent primitive globally within this depth group. This
@@ -129,6 +133,10 @@ export function renderPackets(packets, context) {
       vertices.push(...primitive.vertices);
     }
     flush();
+    if(outlines.length){
+      this.outlineMask??=new OutlineMask(gl);
+      this.outlineMask.render(outlines,this,draw,pixelRatio);
+    }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   };

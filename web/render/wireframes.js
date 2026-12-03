@@ -1,37 +1,47 @@
+import {cellFragments,joinMeshes} from './cell-fragments.js';
 import {getViewAppearance,appearanceViewFor,hasViewAppearance} from '../ui/view-appearance.js';
 import {detectPieces,identifyMask} from '../explorer/family-exploration.js';
 import {rgb} from './geometry.js';
 
-function selectedMask(view,profile,stack){
+function selectedMask(view,profile,stack,owners){
   let whole=0,extras=0,occupied=0;
   if(stack){
     const state=view.stackPackets?view.stackWireState:view.state;
-    if(!state)return 0;
+    if(!state)return [];
     const groups=new Map();
     for(let i=0;i<27;i++)if(state[i]){
       const key=state[i]+':'+state[27+i];
       groups.set(key,(groups.get(key)||0)|(1<<i));
       occupied|=1<<i;
     }
-    for(const mask of groups.values())if(identifyMask(mask))whole|=mask;
+    for(const mask of groups.values()){
+      if(identifyMask(mask))whole|=mask;
+      if(owners && (profile.wireMergeSet || (profile.wireMergeWhole && (whole & mask))))for(let i=0;i<27;i++)if(mask & (1<<i))owners[i]=mask;
+    }
   }else{
     const cells=view.geometry?.readyCells||view.cells;
-    if(!cells)return 0;
+    if(!cells)return [];
     for(const group of detectPieces(cells,view.detectionFilters)){
       occupied|=group.mask;
+      if(owners && (profile.wireMergeSet || (profile.wireMergeWhole && group.letter)))for(let i=0;i<27;i++)if(group.mask & (1<<i))owners[i]=group.mask;
       if(group.letter)whole|=group.mask;
     }
     cells.forEach((cell,i)=>{if(cell && cell.piece<0)extras|=1<<i;});
   }
-  return (profile.wireWhole?whole:0)|(profile.wireFragments?(occupied & ~whole):0)|(profile.wireExtras?extras:0);
+  return Array.from({length:27},(_,i)=>{
+    const bit=1<<i;
+    if(whole & bit)return 'Whole';
+    if(extras & bit)return 'Extras';
+    if(occupied & bit)return 'Fragments';
+    return null;
+  });
 }
 
-// Geometry is non-indexed. Cache contiguous triangle runs in source coordinates,
-// so the same classification follows the mesh through orbit, Explode and turns.
 const cached=new WeakMap();
-function triangleRuns(target,mask){
+function triangleRuns(target,categories,owners){
+  const key=categories.join()+':'+owners.join();
   const data=target.data,previous=cached.get(target);
-  if(previous?.data===data && previous.mask===mask)return previous.runs;
+  if(previous?.data===data && previous.key===key)return previous.runs;
   const runs=[];
   for(let n=0;n<data.length;n+=27){
     let cell=0;
@@ -40,11 +50,29 @@ function triangleRuns(target,mask){
       const inward=center-.001*data[n+3+axis];
       cell=3*cell+Math.max(0,Math.min(2,Math.floor(inward+1.5)));
     }
-    const enabled=!!(mask & (1<<cell));
-    if(runs.at(-1)?.enabled!==enabled)runs.push({first:n/9,enabled});
+    const kind=categories[cell],shape=owners[cell];
+    if(!runs.length || runs.at(-1).kind!==kind || runs.at(-1).shape!==shape)runs.push({first:n/9,kind,shape});
   }
-  cached.set(target,{data,mask,runs});
+  cached.set(target,{data,key,runs});
   return runs;
+}
+
+// Outlining an individual cell needs closed geometry at its boundaries. A
+// broad triangle can cross several cells, even in a stationary assembled mesh.
+const clipped=new WeakMap();
+function outlineCells(view,target){
+  let entry=clipped.get(target);
+  if(entry?.data===target.data)return entry;
+  const fragments=cellFragments(target.data),buffer=entry?.buffer??view.buffer();
+  const ranges=[];
+  let first=0;
+  for(const {cell,mesh} of fragments){
+    const count=mesh.length/9;
+    ranges.push({cell,first,count});first+=count;
+  }
+  view.upload(buffer,joinMeshes(fragments.map(f=>f.mesh)));
+  entry={data:target.data,buffer,ranges};clipped.set(target,entry);
+  return entry;
 }
 
 export function wireframePackets(view,packets){
@@ -56,17 +84,54 @@ export function wireframePackets(view,packets){
     if(!id)return packet;
     if(!profiles.has(id))profiles.set(id,hasViewAppearance(id)?getViewAppearance(id):null);
     const profile=profiles.get(id);
-    if(!profile || (!profile.wireOpacity && profile.wireModelOpacity===100) || !(profile.wireWhole||profile.wireFragments||profile.wireExtras))return packet;
-    if(!styles.has(id))styles.set(id,{color:rgb(profile.wireColor),width:profile.wireWidth,alpha:profile.wireOpacity/100,modelAlpha:profile.wireModelOpacity/100});
-    let runs=packet.target.wireGroups;
+    if(!profile)return packet;
+    const kinds=['Whole','Fragments','Extras'];
+    const merging=kind=>profile.wireMergeSet || (kind==='Whole' && profile.wireMergeWhole);
+    if(!kinds.some(k=>profile['outline'+k] || profile['wire'+k] || profile['opacity'+k]!==profile.opacity))return packet;
+    function style(kind,layer){
+      if(!profile[layer+kind])return null;
+      const key=id+layer+kind;
+      if(!styles.has(key))styles.set(key,{
+        color:rgb(profile[layer+'Color']),width:profile[layer+'Width'],alpha:profile[layer+'Opacity'+kind]/100,
+        outline:layer==='outline',merge:profile.wireMergeSet && profile.wireMergeAcross,
+        modelAlpha:profile['opacity'+kind]/100
+      });
+      return styles.get(key);
+    }
+    let runs=packet.target.wireGroups,layout;
     if(!runs){
       if(id==='active')return packet;
-      if(!masks.has(id))masks.set(id,selectedMask(view,profile,id==='stack'));
-      const mask=masks.get(id);
-      if(!mask)return packet;
-      runs=triangleRuns(packet.target,mask);
+      if(!masks.has(id)){
+        const owners=Array.from({length:27},(_,i)=>1<<i);
+        masks.set(id,{categories:selectedMask(view,profile,id==='stack',owners),owners});
+      }
+      layout=masks.get(id);
+      const cell=packet.wireCell;
+      runs=cell===undefined?triangleRuns(packet.target,layout.categories,layout.owners):
+        [{first:0,kind:layout.categories[cell],shape:layout.owners[cell]}];
     }
-    return runs.map((run,i)=>({...packet,first:run.first,count:(runs[i+1]?.first??packet.target.count)-run.first,
-      wire:(run.category?profile[run.category]:run.enabled)?styles.get(id):null}));
+    const draws=[],needsCuts=new Set();
+    for(const [i,run] of runs.entries()){
+      const kind=run.kind??run.category?.slice(4);
+      const base={...packet,first:run.first,count:(runs[i+1]?.first??packet.target.count)-run.first,
+        shape:run.cell!==undefined && !merging(kind)?1<<run.cell:run.shape};
+      if(!packet.outlineOnly && run.role!=='outline'){
+        const wire=style(kind,'wire');
+        draws.push({...base,wire,opacity:wire?1:(kind?profile['opacity'+kind]/100:packet.opacity)});
+      }
+      const outline=style(kind,'outline');
+      if(!outline || packet.replaceOutline || run.role==='surface')continue;
+      if(layout && packet.wireCell===undefined && !merging(kind))needsCuts.add(kind);
+      else draws.push({...base,wire:outline,opacity:1});
+    }
+    if(needsCuts.size){
+      const {buffer,ranges}=outlineCells(view,packet.target);
+      for(const {cell,first,count} of ranges){
+        const kind=layout.categories[cell];
+        if(needsCuts.has(kind))draws.push({...packet,target:buffer,first,count,shape:1<<cell,
+          opacity:1,wire:style(kind,'outline')});
+      }
+    }
+    return draws;
   });
 }

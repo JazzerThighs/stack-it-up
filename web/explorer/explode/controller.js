@@ -196,7 +196,16 @@ export function installExplode(view, toggle) {
     layer.style.left=view.canvas.offsetLeft+'px';
     layer.style.top=view.canvas.offsetTop+'px';
     layer.style.width=rect.width+'px';layer.style.height=rect.height+'px';
-    const {explodeOuterGrids,explodeMenus}=getViewAppearance('family');
+    const {explodeOuterGrids,explodeMenus,outlineWhole,outlineFragments,outlineExtras}=getViewAppearance('family');
+    if((outlineWhole || outlineFragments || outlineExtras) && meshes.length){
+      // Broad faces can span cubies. Use the same closed, cell-clipped geometry
+      // as the satellites for center outlines, including during layer turns.
+      for(const packet of packets)if(packet.id==='packing' && !packet.fixedShape && packet.lightingClass!=='Solids')packet.replaceOutline=true;
+      meshes.forEach((target,cell)=>{
+        if(target.count)packets.push({id:'packing',type:view.gl.TRIANGLES,target,wireCell:cell,outlineOnly:true,
+          opacity:view.opacity,breathe:1,modelScale:sceneScale,rotation:rotation&&movedCell(cell,frame.move)?rotation:undefined});
+      });
+    }
     const positions=pieceMasks(cells);
     for(const [slot,i] of owners.entries()){
       const center=centers[slot+1],{panel,folded}=menus[slot];
@@ -206,7 +215,7 @@ export function installExplode(view, toggle) {
       cells.forEach((c,index)=>{
         if(c?.piece!==i)return;
         const fixed=view.fixedSolidBuffers?.[index];
-        const packet={id:'packing',type:view.gl.TRIANGLES,opacity:view.opacity,breathe:1,
+        const packet={id:'packing',wireCell:index,type:view.gl.TRIANGLES,opacity:view.opacity,breathe:1,
           modelScale:sceneScale,rotation:rotation&&movedCell(index,frame.move)?rotation:undefined,offset:atCube(center,[0,0,0])};
         if(meshes[index]?.count)packets.push({...packet,target:meshes[index]});
         if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed});

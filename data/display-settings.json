@@ -179,8 +179,9 @@
       "rangePolicy": "reject"
     },
     "uiTheme": {
-      "value": "teal",
+      "value": "monochrome",
       "options": [
+        "monochrome",
         "teal",
         "slate",
         "violet",
@@ -190,6 +191,7 @@
       "group": "theme",
       "commit": "change",
       "optionLabels": [
+        "Black and White",
         "Teal",
         "Slate blue",
         "Violet",

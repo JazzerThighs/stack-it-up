@@ -21,13 +21,16 @@ export function splitComposition(mode){
   return {whole:['whole','wholeSolids','retained'].includes(mode)?'whole':mode==='solids'?'solids':'cubies',
     fragments:mode==='retained'?'whole':['solids','wholeSolids','cubiesSolids'].includes(mode)?'solids':'cubies',extras:'cubies'};
 }
-const wireDefaults={wireWhole:0,wireFragments:0,wireExtras:0,wireWidth:1,wireColor:'#171b20',wireOpacity:85,wireModelOpacity:100};
+const wireDefaults={outlineWhole:0,outlineFragments:0,outlineExtras:0,outlineWidth:1,outlineColor:'#171b20',outlineOpacity:85,wireOutline:0,wireMergeWhole:0,wireMergeSet:0,wireMergeAcross:0,wireWhole:0,wireFragments:0,wireExtras:0,wireWidth:1,wireColor:'#171b20',wireOpacity:85,wireModelOpacity:100};
 const explodeDefaults={explodeSpacing:4,explodeOuterGrids:1,explodeMenus:1};
+const opacityCategories=[['Whole','Whole pieces'],['Fragments','Individual / disconnected cubies'],['Extras','Extra cubies']];
+const opacityFields=['opacity','wireModelOpacity','wireOpacity','outlineOpacity'];
 function valid(name,value){
-  if(['wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
-  if(name==='wireWidth')return Number.isFinite(value)&&value>=0.25&&value<=5;
+  if(opacityFields.some(field=>opacityCategories.some(([category])=>name===field+category)))return Number.isFinite(value)&&value>=0&&value<=100;
+  if(['outlineWhole','outlineFragments','outlineExtras','wireOutline','wireMergeWhole','wireMergeSet','wireMergeAcross','wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
+  if(name==='wireWidth'||name==='outlineWidth')return Number.isFinite(value)&&value>=0.25&&value<=5;
   if(name==='wireOpacity'||name==='wireModelOpacity')return Number.isFinite(value)&&value>=0&&value<=100;
-  if(name==='wireColor')return /^#[\da-f]{6}$/i.test(value);
+  if(name==='wireColor'||name==='outlineColor')return /^#[\da-f]{6}$/i.test(value);
   if(name==='explodeOuterGrids'||name==='explodeMenus')return value===0||value===1;
   if(['whole','fragments','extras'].includes(name))return compositionOptions.some(([v])=>v===value);
   if(name==='modelShape')return ['angular','jelly','gameboy','text'].includes(value);
@@ -51,9 +54,29 @@ export function getViewAppearance(id,renderer){
   if(!Object.hasOwn(overrides,'loaded')){
     for(const [name,value]of Object.entries(startupDefaults.viewAppearance?.[id]||{})){if(!valid(name,value))throw Error('Invalid startup default: viewAppearance.'+id+'.'+name);overrides[name]=structuredClone(value);}
     for(const [name,value]of Object.entries(saved[id]||{}))if(valid(name,value))overrides[name]=structuredClone(value);
+    // Legacy silhouettes replaced the enabled wire categories and hid their fill.
+    if(!Object.hasOwn(overrides,'outlineWhole') && Object.keys(overrides).length){
+      for(const [k] of opacityCategories){
+        const opacity=overrides['opacity'+k]??overrides.opacity??inherited.opacity;
+        if(!overrides['wire'+k])continue;
+        const alpha=overrides['wireOpacity'+k]??overrides.wireOpacity??wireDefaults.wireOpacity;
+        if(overrides.wireOutline){
+          overrides['outline'+k]=1;overrides['wire'+k]=0;
+          overrides['outlineOpacity'+k]=alpha*opacity/100;
+          overrides.outlineColor=overrides.wireColor??wireDefaults.wireColor;
+          overrides.outlineWidth=overrides.wireWidth??wireDefaults.wireWidth;
+          overrides['opacity'+k]=0;
+        }else{
+          overrides['opacity'+k]=opacity*(overrides['wireModelOpacity'+k]??overrides.wireModelOpacity??100)/100;
+          overrides['wireOpacity'+k]=alpha*opacity/100;
+        }
+      }
+    }
     Object.defineProperty(overrides,'loaded',{value:true});
   }
-  return {...inherited,...overrides};
+  const profile={...inherited,...overrides};
+  for(const field of opacityFields)for(const [category] of opacityCategories)profile[field+category]??=profile[field];
+  return profile;
 }
 export function hasViewAppearance(id){getViewAppearance(id);return Object.keys(profiles[id]||{}).length>0;}
 export function setViewAppearance(id,name,value){
@@ -62,6 +85,8 @@ export function setViewAppearance(id,name,value){
   // Capture the full profile on first edit: subsequent edits to another view or
   // legacy shared controls cannot alter this view's appearance.
   profiles[id]={...getViewAppearance(id),[name]:structuredClone(value)};
+  if(opacityFields.includes(name))for(const [category] of opacityCategories)profiles[id][name+category]=value;
+  if(!profiles[id].wireMergeSet)profiles[id].wireMergeAcross=0;
   Object.defineProperty(profiles[id],'loaded',{value:true});
   if(writable)try{globalThis.localStorage?.setItem(key,JSON.stringify({version:1,views:{...saved,...profiles}}));}catch{}
   for(const listener of listeners)listener(id,name,activated);return true;
@@ -73,6 +98,7 @@ export function resetViewAppearance(id){
     ...splitComposition(startupDefaults.display[entry[2]]),size:startupDefaults.display[entry[3]],
     opacity:100-Number(startupDefaults[domain][domain==='game'?id+'Transparency':'targetTransparency']),
     modelShape:startupDefaults[domain].modelShape,effect:startupDefaults[domain].pieceAppearance,palette:defaultColors.slice(),...startupDefaults.viewAppearance?.[id]};
+  if(!profiles[id].wireMergeSet)profiles[id].wireMergeAcross=0;
   Object.defineProperty(profiles[id],'loaded',{value:true});
   if(writable)try{globalThis.localStorage?.setItem(key,JSON.stringify({version:1,views:{...saved,...profiles}}));}catch{}
   for(const listener of listeners)listener(id);
@@ -136,10 +162,11 @@ export function createViewAppearancePage(id){
     if(spec.select)options=[[0,'Model default'],[1,'Surface angle'],[2,'Light proximity']];
     const row=document.createElement('div');row.className='setting-row';
     const caption=document.createElement('label'),input=document.createElement(options?'select':'input');
-    input.id=section.id+'-'+name;caption.setAttribute('for',input.id);caption.textContent=label;
+    input.id=section.id+'-'+(spec.id||name);caption.setAttribute('for',input.id);caption.textContent=label;
     if(options)for(const [value,text]of options){const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option);}
     else {input.type=spec.color?'color':spec.checkbox?'checkbox':'range';input.min=spec.min;input.max=spec.max;input.step=spec.step||1;}
     const output=document.createElement('output');output.setAttribute('for',input.id);
+    if(spec.requires)input.disabled=!config[spec.requires];
     input.value=config[name];input.checked=!!config[name];output.textContent=spec.checkbox?'':String(config[name])+(spec.unit||'');
     const change=()=>{const value=spec.checkbox?Number(input.checked):spec.select?Number(input.value):options||spec.color?input.value:Number(input.value);setViewAppearance(id,name,value);};
     input.addEventListener(spec.commit|| (options||spec.color||spec.checkbox?'change':'input'),change);
@@ -156,14 +183,26 @@ export function createViewAppearancePage(id){
     add('explodeOuterGrids','Show outer cube grids',null,{checkbox:true});
     add('explodeMenus','Show outer cube controls',null,{checkbox:true});
   }
-  add('size','Cube size (%)',null,{min:50,max:160});add('opacity','Opacity (%)',null,{min:0,max:100});
+  add('size','Cube size (%)',null,{min:50,max:160});
+  for(const [key,label] of opacityCategories)add('opacity'+key,label+' opacity',null,{min:0,max:100,unit:'%'});
   parent=group('Wireframes');
   parent.id=section.id+'-wireframes';
   for(const [key,label] of [['wireWhole','Whole pieces'],['wireFragments','Individual / disconnected cubies'],['wireExtras','Extra cubies']])add(key,label,null,{checkbox:true});
   add('wireWidth','Line thickness',null,{min:0.25,max:5,step:0.25,unit:' px'});
   add('wireColor','Line color',null,{color:true});
-  add('wireModelOpacity','Model opacity',null,{min:0,max:100,unit:'%'});
-  add('wireOpacity','Line opacity',null,{min:0,max:100,unit:'%'});
+  for(const [key,label] of opacityCategories){
+    add('opacity'+key,label+' model opacity',null,{id:'wireModelOpacity'+key,min:0,max:100,unit:'%'});
+    add('wireOpacity'+key,label+' line opacity',null,{min:0,max:100,unit:'%'});
+  }
+  parent=group('Outlines');
+  parent.id=section.id+'-outlines';
+  for(const [key,label] of opacityCategories)add('outline'+key,label,null,{checkbox:true});
+  add('outlineWidth','Outline thickness',null,{min:0.25,max:5,step:0.25,unit:' px'});
+  add('outlineColor','Outline color',null,{color:true});
+  for(const [key,label] of opacityCategories)add('outlineOpacity'+key,label+' outline opacity',null,{min:0,max:100,unit:'%'});
+  add('wireMergeWhole','Merge overlapping outlines of whole tetrominos',null,{checkbox:true,help:'Show one outline per complete piece, even when its cubies would have individual outlines.'});
+  add('wireMergeSet','Merge overlapping outlines of the same set',null,{checkbox:true});
+  add('wireMergeAcross','Merge overlapping outlines across sets',null,{checkbox:true,requires:'wireMergeSet'});
   parent=section;
   const groups=new Map();
   for(const [name,spec]of Object.entries(visualSpecs)){
@@ -183,6 +222,6 @@ export function createViewAppearancePage(id){
   palette.append(extraRow);
 
   const reset=document.createElement('button');reset.type='button';reset.textContent='Reset this view';reset.addEventListener('click',()=>resetViewAppearance(id));section.append(reset);
-  subscribeViewAppearance(changed=>{if(changed===id){const latest=getViewAppearance(id);for(const [name,input,output,spec]of controls){input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
+  subscribeViewAppearance(changed=>{if(changed===id){const latest=getViewAppearance(id);for(const [name,input,output,spec]of controls){if(spec.requires)input.disabled=!latest[spec.requires];input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
   return section;
 }

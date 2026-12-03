@@ -42,5 +42,31 @@ for(const [id,displayId] of [['family','familyExploreCube'],['start','practiceLe
     setViewAppearance(id,key,0);
   }
 }
+const {box}=await import('../web/render/geometry.js');
+const broad=[];
+box(broad,[0,-1,-1],.45,[1,1,1]);
+for(let n=0;n<broad.length;n+=9)broad[n]=broad[n]*2+.5;
+const broadTarget={data:new Float32Array(broad),count:broad.length/9};
+for(const [id,displayId] of [['family','familyExploreCube'],['start','practiceLeft'],['target','practiceRight'],['stack',null]]){
+  const state=new Uint32Array(54);
+  for(const i of [9,18])state[i]=1;
+  const cellData=Array(27).fill(null);
+  for(const i of [9,18])cellData[i]={piece:0};
+  const view={gl,cells:cellData,state,displayId,buffer:()=>({}),upload(t,data){t.data=data;t.count=data.length/9;}};
+  setViewAppearance(id,'wireFragments',1);
+  setViewAppearance(id,'outlineFragments',1);
+  setViewAppearance(id,'opacityFragments',43);
+  setViewAppearance(id,'wireOpacityFragments',76);
+  setViewAppearance(id,'outlineOpacityFragments',34);
+  const draws=wireframePackets(view,[{target:broadTarget,id:displayId?'packing':'stack',type:gl.TRIANGLES}]);
+  const surfaces=draws.filter(p=>!p.wire?.outline),outlines=draws.filter(p=>p.wire?.outline);
+  assert.ok(surfaces.length && surfaces.every(p=>p.wire.modelAlpha===.43 && p.wire.alpha===.76));
+  assert.equal(outlines.length,2);
+  for(const draw of outlines){
+    assert.equal(draw.opacity,1);assert.equal(draw.wire.alpha,.34);
+    const cx=Math.floor(Math.log2(draw.shape)/9)-1;
+    for(let n=draw.first*9;n<(draw.first+draw.count)*9;n+=9)assert.ok(Math.abs(draw.target.data[n]-cx)<=.50001,'Outline triangles must stay inside their source cubie');
+  }
+}
 fixture.restore();
 console.log('PASS: combined Active/Stack have independent effects and lights, shared depth/ownership attachments, cached textures and cleanup.');

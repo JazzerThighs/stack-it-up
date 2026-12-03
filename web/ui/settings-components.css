@@ -40,3 +40,32 @@
  .settings-sidebar button[data-nested="true"]{padding-left:10px!important}
  .settings-search{flex-wrap:wrap;gap:4px}
 }
+
+/* Neutral surfaces for the game shell, Explorer, and its portaled settings. */
+:root[data-ui-theme="monochrome"], :host([data-ui-theme="monochrome"]) {
+  accent-color: var(--accent);
+
+  & :is(.game-panel,.cube-card) {
+    background: radial-gradient(ellipse at center, #282828, var(--bg));
+    border-color: var(--border);
+  }
+  & :is(.startup-card,.hold-pocket,.graphics-status,.settings-title,.settings-heading,.explorer-setting-section,.picker-heading,.picker-results,.picker-count-group,.packing-info,.packing-classic-controls,.explode-notice,.packing-overlay > summary,.practice-config > summary) {
+    background: var(--panel);
+    color: var(--ink);
+    border-color: var(--border);
+  }
+  & .explode-menu { background: var(--panel); }
+  & .startup-screen { background: var(--bg); }
+  & :is(.packing-picker-content,.settings-content) :is(input[type="number"],input[type="text"],select,.count-row) {
+    background: var(--bg);
+    color: var(--ink);
+    border-color: var(--border);
+  }
+  & :is(.settings-content,.packing-picker-content) :is(label,.status-row,.settings-help) { color: var(--muted); }
+  & :is(#screenMenu,.settings-sidebar) button[aria-current] {
+    background: #333;
+    color: var(--ink);
+    box-shadow: inset 3px 0 var(--accent);
+  }
+  & :is(button,summary,select,input):focus-visible { outline-color: var(--accent); }
+}

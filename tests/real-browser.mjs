@@ -304,14 +304,54 @@ try{
      const control=settings.getElementById('viewAppearancefamily-'+name);
      control.value=value;control.dispatchEvent(new Event('input'));
    };
-   adjust('wireModelOpacity',0);
+   adjust('wireModelOpacityWhole',0);
    const edges=pixels();
    if(!edges.some((value,i)=>Math.abs(value-lined[i])>12))throw Error('Model opacity did not hide the fill');
-   adjust('wireOpacity',0);
+   adjust('wireOpacityWhole',0);
    const invisible=pixels();
    if(!edges.some((value,i)=>Math.abs(value-invisible[i])>12))throw Error('Zero model opacity must preserve the wireframe');
-   adjust('wireOpacity',85);adjust('wireModelOpacity',100);
-   wire.click();await view.geometry.ready();
+   adjust('wireOpacityWhole',85);adjust('wireModelOpacityWhole',100);
+   const outline=settings.getElementById('viewAppearancefamily-outlineWhole');
+   const whole=settings.getElementById('viewAppearancefamily-wireMergeWhole');
+   const same=settings.getElementById('viewAppearancefamily-wireMergeSet');
+   const across=settings.getElementById('viewAppearancefamily-wireMergeAcross');
+   const color=settings.getElementById('viewAppearancefamily-outlineColor'),oldColor=color.value;
+   color.value='#ff00ff';color.dispatchEvent(new Event('change'));
+   const ink=()=>{
+     const data=pixels();let count=0;
+     for(let i=0;i<data.length;i+=4)if(data[i]>180 && data[i+1]<65 && data[i+2]>180)count++;
+     return count;
+   };
+   wire.click();outline.click();
+   adjust('opacityWhole',0);
+   if(whole.checked || same.checked || across.checked || !across.disabled)throw Error('Outline merging must default to off');
+   const individual=ink();
+   const fragments=[];
+   view.explode.draw(fragments,view.canvas.getBoundingClientRect());
+   const satellites=fragments.filter(p=>p.offset && p.id==='packing');
+   if(!satellites.length || !satellites.every(p=>fragments.some(c=>c.outlineOnly && c.wireCell===p.wireCell && c.target===p.target) || p.lightingClass==='Solids'))
+     throw Error('Center outlines must use the cell-clipped satellite surfaces');
+   whole.click();
+   const wholeInk=ink();
+   whole.click();
+   same.click();
+   const perSet=ink();
+   across.click();
+   const combined=ink();
+   if(!(wholeInk===perSet && individual>perSet && perSet>combined && combined>0))throw Error('Each merge level must remove interior contours');
+   same.click();
+   if(across.checked || !across.disabled || ink()!==individual)throw Error('Disabling set merging must restore individual outlines');
+   if(!ink())throw Error('Zero-opacity models need visible independent outlines');
+   adjust('opacityWhole',45);
+   const translucent=pixels();
+   adjust('opacityWhole',100);
+   const opaque=pixels();
+   if(!ink() || !opaque.some((v,i)=>Math.abs(v-translucent[i])>12))throw Error('Outlined pieces must support partial and opaque surfaces');
+   wire.click();
+   const both=pixels();
+   if(!both.some((v,i)=>Math.abs(v-opaque[i])>12))throw Error('Wireframes and silhouettes must coexist');
+   wire.click();outline.click();color.value=oldColor;color.dispatchEvent(new Event('change'));
+   await view.geometry.ready();
    for(const control of [grids,menus,grids,menus]){
      control.click();view.draw();
      const packets=[];
@@ -333,7 +373,13 @@ try{
      const fill=Math.max(2*extents[0]/rect.width,2*extents[1]/rect.height)/view.zoomScale;
      if(fill<0.90||fill>1.001)throw Error('Exploded scene fit at spacing '+spacing+': '+fill);
    }
-   root.getElementById('familyExplode').click();
+   root.getElementById('familyExplode').click();await view.geometry.ready();
+   wire.click();outline.click();
+   const regular=pixels();
+   adjust('opacityWhole',0);
+   const hiddenWhole=pixels();
+   if(!regular.some((value,i)=>Math.abs(value-hiddenWhole[i])>12))throw Error('Assembled whole outlines must respond to whole-piece opacity');
+   adjust('opacityWhole',100);outline.click();wire.click();
  })()`);
  }
  const ceilingPoint=await evaluate(`(async()=>{

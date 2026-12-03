@@ -405,7 +405,7 @@ export class PackingCube extends Renderer {
     if(this.familyExploration||this.connected)for(let cell=0;cell<27;cell++) {
       const target=this.fixedSolidBuffers?.[cell];if(!target?.count)continue;
       const animation=frame;
-      packets.push({id:'packing',target,type:gl.TRIANGLES,opacity:this.opacity,unlit:false,breathe:1,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed,
+      packets.push({id:'packing',wireCell:cell,target,type:gl.TRIANGLES,opacity:this.opacity,unlit:false,breathe:1,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed,
         rotation:animation?.kind==='turn' && movedCell(cell,animation.move)?turnTransform(animation.move,animation.t):undefined});
     }
     if(this.explode?.enabled){

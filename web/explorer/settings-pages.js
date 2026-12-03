@@ -29,8 +29,10 @@ export function initializeExplorerSettings(root) {
   const appearances=page('Cube Appearances',home);appearances.collapsedChildren=true;
   for(const [id,title]of appearanceViews){
     const viewPage=page(title,appearances),form=createViewAppearancePage(id);
-    const wires=[...form.children].find(field=>field.id===form.id+'-wireframes');
-    if(wires){unpack(page('Wireframes',viewPage),wires);wires.remove();}
+    for(const title of ['Wireframes','Outlines']){
+      const field=[...form.children].find(node=>node.id===form.id+'-'+title.toLowerCase());
+      if(field){unpack(page(title,viewPage),field);field.remove();}
+    }
     unpack(viewPage,form);
   }
   unpack(page('Export 3D model',home),find('.family-model-export'));

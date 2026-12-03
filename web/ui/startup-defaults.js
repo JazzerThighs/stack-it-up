@@ -149,7 +149,7 @@ export function createStartupDefaults() {
       // "slate" = Slate blue.
       // "violet" = Violet.
       // "amber" = Amber.
-      "uiTheme": "teal" // SID 5012: display.uiTheme
+      "uiTheme": "monochrome" // SID 5012: display.uiTheme
     },
     "controls": {
       "turnAnimationSpeed": 10, // SID 6001: controls.turnAnimationSpeed

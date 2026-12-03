@@ -5,10 +5,19 @@ import {startupDefaults} from '../web/ui/startup-defaults.js';
 import {visualSettings} from '../web/render/visual-settings.js';
 import {colors} from '../web/render/palette.js';
 import {displaySettings} from '../web/ui/display-settings.js';
-const key='stack-it-up.view-appearance',saved=new Map([[key,JSON.stringify({version:1,views:{target:{effect:'cel'}}})]]);
+const key='stack-it-up.view-appearance',saved=new Map([[key,JSON.stringify({version:1,views:{family:{wireOutline:1,wireExtras:1,wireColor:'#123456',wireWidth:3,opacityExtras:50,wireOpacityExtras:80},target:{effect:'cel',opacity:38,wireModelOpacity:15,wireOpacity:65}}})]]);
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)}});
 const store=await import('../web/ui/view-appearance.js');
 const before=store.getViewAppearance('stack'),shared={visual:{...visualSettings},colors:colors.slice(),display:{...displaySettings}};
+for(const kind of ['Whole','Fragments','Extras']){
+ const target=store.getViewAppearance('target');
+ assert.equal(target['opacity'+kind],38);assert.equal(target['wireModelOpacity'+kind],15);assert.equal(target['wireOpacity'+kind],65);
+}
+const oldOutline=store.getViewAppearance('family');
+assert.equal(oldOutline.outlineExtras,1);assert.equal(oldOutline.wireExtras,0);
+assert.equal(oldOutline.opacityExtras,0);assert.equal(oldOutline.outlineOpacityExtras,40);
+assert.equal(oldOutline.outlineColor,'#123456');assert.equal(oldOutline.outlineWidth,3);
+assert.equal(oldOutline.outlineWhole,0);
 assert(store.setViewAppearance('active','extraCenterColor','#123456'));
 assert(!store.setViewAppearance('active','extraCenterColor','red'));
 assert.equal(store.getViewAppearance('stack').extraCenterColor,before.extraCenterColor);
