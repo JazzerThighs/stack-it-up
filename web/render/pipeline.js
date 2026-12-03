@@ -26,10 +26,12 @@ export function renderPackets(packets, context) {
   const custom = context.customLayers ?? $("customLayers")?.checked;
   const gl = this.gl;
   packets=wireframePackets(this,hoverIdentityPackets(this,packets));
-  const mixed=scopedGame&&this.combined;
+  const rebuilding=packets.some(p=>p.appearanceId==='reconstructed');
+  const mixed=(scopedGame&&this.combined)||rebuilding;
   const profiles=mixed?[getViewAppearance('stack',this),getViewAppearance('active',this)]:null;
+  if(rebuilding)profiles.push(getViewAppearance('reconstructed',this));
   packets=packets.map(p=>{
-    const owner=p.id==='stack'?1:['active','centers','floating'].includes(p.id)?2:0;
+    const owner=p.appearanceId==='reconstructed'?3:p.id==='stack'?1:['active','centers','floating'].includes(p.id)?2:0;
     const profile=mixed&&owner?profiles[owner-1]:null;
     return {...p,owner,profile,positionalLighting:lightingMode(p,profile?.modelShape||this.modelShape,profile||visualSettings)};
   });

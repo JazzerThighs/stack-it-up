@@ -79,8 +79,8 @@ export function wireframePackets(view,packets){
   const profiles=new Map(),styles=new Map(),masks=new Map();
   return packets.flatMap(packet=>{
     if(packet.type!==view.gl.TRIANGLES)return packet;
-    const id=packet.id==='packing'?appearanceViewFor(view.displayId):packet.id==='stack'?'stack':
-      ['active','centers','floating'].includes(packet.id)?'active':null;
+    const id=packet.appearanceId || (packet.id==='packing'?appearanceViewFor(view.displayId):packet.id==='stack'?'stack':
+      ['active','centers','floating'].includes(packet.id)?'active':null);
     if(!id)return packet;
     if(!profiles.has(id))profiles.set(id,hasViewAppearance(id)?getViewAppearance(id):null);
     const profile=profiles.get(id);

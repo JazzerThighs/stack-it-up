@@ -110,8 +110,8 @@ class Renderer {
     registerRenderer(this);
     this.stopViewAppearance=subscribeViewAppearance((id,field,activated)=>{
       const own=appearanceViewFor(this.displayId);
-      if(own?own!==id:this.session||!['active','stack'].includes(id))return;
-      const rebuildActiveOutline=id==='active' && ['wireMergeWhole','wireMergeSet','outlineWhole','outlineFragments','outlineExtras'].includes(field);
+      if(own?own!==id:this.session||!['active','stack','reconstructed'].includes(id) || (id==='reconstructed' && (this.isStack || this.state?.freePlacement)))return;
+      const rebuildActiveOutline=(id==='active'||id==='reconstructed') && ['wireMergeWhole','wireMergeSet','outlineWhole','outlineFragments','outlineExtras'].includes(field);
       if(!rebuildActiveOutline&&!activated&&field&&(/^(outline|opacity|wire|light|ascii|dither|transparency)/.test(field)||['effect','size','opacity','explodeSpacing','explodeOuterGrids','explodeMenus'].includes(field))){this.requestDraw();return;}
       this.stackEvent=null;this.explorationSignature=null;
       if(this.sourceMesh)this.setMesh(this.sourceMesh);
@@ -252,6 +252,9 @@ class Renderer {
     this.animation = animation;
     this.gravity = s[S.GRAVITY];
     const activeGeometry = [], floatingGeometry = [],identityGeometry=[];
+    const rebuiltGeometry=[],rebuiltSolids=[];
+    const separateRebuild=!this.isStack && !s.freePlacement && !!s[S.FLOATING] && hasViewAppearance('reconstructed');
+    const styleGroup=(rebuilt,generate)=>rebuilt?withViewAppearance('reconstructed',this,generate):generate();
     const grid = [],
       activeLines = [],
       lines = [],
@@ -278,43 +281,46 @@ class Renderer {
         const id=floating?(s.rebuildIds?.[i]?'rebuild:'+s.rebuildIds[i]:s[S.BAND_IDS+i]?'band:'+s[S.BAND_IDS+i]:'extra:'+i):'current';
         groups.set(id,(groups.get(id)||0)|(1<<i));
       }
-      const outline=getViewAppearance('active');
       for(const [id,mask] of groups) {
-        const category=id.startsWith('extra:')?'wireExtras':identifyMask(mask)?'wireWhole':'wireFragments';
-        for(let i=0;i<27;i++)if(mask&(1<<i))cellGroups[i]=[category,mask,i];
-        const kind=typeof displaySettings.activePieces==='string'&&!s.freePlacement&&id==='current'&&(s[S.ACTIVE]&(1<<13))?'solids':assemblyKind(displaySettings.activePieces,!!identifyMask(mask),id.startsWith('extra:'));
-        for(let i=0;i<27;i++)if(mask&(1<<i))this.activeKinds[i]=kind;
-        if(kind!=='whole')continue;
-        assembledMask|=mask;
-        const board=Array.from({length:27},(_,i)=>mask&(1<<i)?((s[S.FLOATING]&(1<<i))?(s[S.REBUILD_COLORS+i]||1):activePieceColor(s[S.PIECE],s[S.ACTIVE],i)):0);
-        const palette=colors.slice();if(!(mask&s[S.ACTIVE])&&!board.some((c,i)=>c&&s[S.REBUILD_COLORS+i]))palette[1]='#ffffff';
-        let parts;
-        if(typeof displaySettings.activePieces==='object'&&!identifyMask(mask)&&s.floatingShapes&&id!=='current'){
-          const retainedState=new Uint32Array(54);retainedState.set(board);retainedState.fill(1,27);
-          retainedState.stackShapes=s.floatingShapes.map((p,i)=>mask&(1<<i)?p:null);
-          parts=[retainedStack(retainedState,this.cellGenerator,this.modelShape,'retained',palette).mesh()];
-        }else parts=compositeParts(board,Array(27).fill(1),palette,(m,o)=>context.engine.bandMesh(m,o),this.modelShape);
-        const dest=(mask&s[S.ACTIVE])?activeGeometry:floatingGeometry;
-        const splitOutline=outline['outline'+category.slice(4)] && !outline.wireMergeSet && !(outline.wireMergeWhole && category==='wireWhole');
-        if(splitOutline){
-          const fragments=mergeFragments(parts);
-          for(let cell=0;cell<27;cell++){
-            if(!fragments[cell].length)continue;
-            const start=dest.length;
-            mark(dest,category,mask,cell,'outline');
-            for(const v of fragments[cell])dest.push(v);
-            if(animation?.kind==='turn')rotateCell(dest,start,cell,animation.move,animation.t);
+        const rebuilt=separateRebuild && id!=='current';
+        styleGroup(rebuilt,()=>{
+          const outline=getViewAppearance(rebuilt?'reconstructed':'active');
+          const category=id.startsWith('extra:')?'wireExtras':identifyMask(mask)?'wireWhole':'wireFragments';
+          for(let i=0;i<27;i++)if(mask&(1<<i))cellGroups[i]=[category,mask,i];
+          const kind=typeof displaySettings.activePieces==='string'&&!s.freePlacement&&id==='current'&&(s[S.ACTIVE]&(1<<13))?'solids':assemblyKind(displaySettings.activePieces,!!identifyMask(mask),id.startsWith('extra:'));
+          for(let i=0;i<27;i++)if(mask&(1<<i))this.activeKinds[i]=kind;
+          if(kind!=='whole')return;
+          assembledMask|=mask;
+          const board=Array.from({length:27},(_,i)=>mask&(1<<i)?((s[S.FLOATING]&(1<<i))?(s[S.REBUILD_COLORS+i]||1):activePieceColor(s[S.PIECE],s[S.ACTIVE],i)):0);
+          const palette=colors.slice();if(!(mask&s[S.ACTIVE])&&!board.some((c,i)=>c&&s[S.REBUILD_COLORS+i]))palette[1]='#ffffff';
+          let parts;
+          if(typeof displaySettings.activePieces==='object'&&!identifyMask(mask)&&s.floatingShapes&&id!=='current'){
+            const retainedState=new Uint32Array(54);retainedState.set(board);retainedState.fill(1,27);
+            retainedState.stackShapes=s.floatingShapes.map((p,i)=>mask&(1<<i)?p:null);
+            parts=[retainedStack(retainedState,this.cellGenerator,this.modelShape,'retained',palette).mesh()];
+          }else parts=compositeParts(board,Array(27).fill(1),palette,(m,o)=>context.engine.bandMesh(m,o),this.modelShape);
+          const dest=rebuilt?rebuiltGeometry:(mask&s[S.ACTIVE])?activeGeometry:floatingGeometry;
+          const splitOutline=outline['outline'+category.slice(4)] && !outline.wireMergeSet && !(outline.wireMergeWhole && category==='wireWhole');
+          if(splitOutline){
+            const fragments=mergeFragments(parts);
+            for(let cell=0;cell<27;cell++){
+              if(!fragments[cell].length)continue;
+              const start=dest.length;
+              mark(dest,category,mask,cell,'outline');
+              for(const v of fragments[cell])dest.push(v);
+              if(animation?.kind==='turn')rotateCell(dest,start,cell,animation.move,animation.t);
+            }
           }
-        }
-        let mesh;
-        if(animation?.kind==='turn') {
-          this.activeSliceCache??=new Map();
-          const key=[mask,this.modelShape,board.join(','),palette.join(','),jellyStyleKey(),animation.move,displaySettings.activePieces?.fragments==='whole'?JSON.stringify(s.floatingShapes):''].join(':');
-          if(!this.activeSliceCache.has(key)){if(this.activeSliceCache.size>=64)this.activeSliceCache.delete(this.activeSliceCache.keys().next().value);this.activeSliceCache.set(key,sliceForTurn(parts,animation.move));}
-          mesh=animateSlices(this.activeSliceCache.get(key),animation.move,animation.t);
-        } else mesh=joinMeshes(parts);
-        mark(dest,category,mask,undefined,splitOutline?'surface':undefined);
-        for(const v of mesh)dest.push(v);
+          let mesh;
+          if(animation?.kind==='turn') {
+            this.activeSliceCache??=new Map();
+            const key=[mask,this.modelShape,board.join(','),palette.join(','),jellyStyleKey(),animation.move,displaySettings.activePieces?.fragments==='whole'?JSON.stringify(s.floatingShapes):''].join(':');
+            if(!this.activeSliceCache.has(key)){if(this.activeSliceCache.size>=64)this.activeSliceCache.delete(this.activeSliceCache.keys().next().value);this.activeSliceCache.set(key,sliceForTurn(parts,animation.move));}
+            mesh=animateSlices(this.activeSliceCache.get(key),animation.move,animation.t);
+          } else mesh=joinMeshes(parts);
+          mark(dest,category,mask,undefined,splitOutline?'surface':undefined);
+          for(const v of mesh)dest.push(v);
+        });
       }
     }
     if (!this.isStack) surfaceGrid(grid);
@@ -333,7 +339,7 @@ class Renderer {
         if (active) wire(activeLines, p, 0.445, [1, 0.95, 0.77]);
         if (active) {
           if(!(assembledMask & (1<<i)) && !floating && p.filter(v=>v!==0).length===1)mark(centers,...cellGroups[i]);
-          if (!(assembledMask & (1<<i))) activeCubie(
+          if (!(assembledMask & (1<<i))) styleGroup(separateRebuild && floating,()=>activeCubie(
             !floating && p.filter((v) => v !== 0).length === 1
               ? centers
               : solid,
@@ -345,7 +351,7 @@ class Renderer {
                 : s[S.BAND_IDS+i] ? [1,1,1] : rgb(extraCubieColor(i))
               : rgb(colors[activePieceColor(s[S.PIECE],s[S.ACTIVE],i)]),
             i,s,this,
-          );
+          ));
         } else box(empty, p, 0.438, [0.13, 0.18, 0.21]);
         if (animation?.kind === "turn")
           for (const [out, start] of [
@@ -357,7 +363,7 @@ class Renderer {
           ])
             rotateCell(out, start, i, animation.move, animation.t);
         const identity=this.activeKinds[i]==='solids' && (s.rebuildIds?.[i] || s[S.REBUILD_COLORS+i]);
-        const destination = identity?identityGeometry:floating && !s[S.REBUILD_COLORS+i] ? floatingGeometry : activeGeometry;
+        const destination = separateRebuild && floating ? (identity?rebuiltSolids:rebuiltGeometry) : identity?identityGeometry:floating && !s[S.REBUILD_COLORS+i] ? floatingGeometry : activeGeometry;
         if(solid.length>startSolid)mark(destination,...cellGroups[i]);
         for (let j=startSolid;j<solid.length;j++) destination.push(solid[j]);
       }
@@ -380,6 +386,15 @@ class Renderer {
 
     for(const [target,vertices] of [[this.activeOnly,activeGeometry],[this.floatingMesh,floatingGeometry],[this.centers,centers],[this.identityMesh,identityGeometry]])
       target.wireGroups=wireGroups.get(vertices);
+    if(separateRebuild){
+      this.reconstructedMesh??=this.buffer();this.reconstructedSolids??=this.buffer();
+      this.reconstructedSolids.lightingClass='Solids';
+    }
+    for(const [target,vertices] of [[this.reconstructedMesh,rebuiltGeometry],[this.reconstructedSolids,rebuiltSolids]]){
+      if(!target || (!target.count && !vertices.length))continue;
+      target.wireGroups=wireGroups.get(vertices);
+      this.upload(target,new Float32Array(vertices));
+    }
     this.upload(this.activeOnly, new Float32Array(activeGeometry));
     this.upload(this.floatingMesh, new Float32Array(floatingGeometry));
     this.upload(this.grid, new Float32Array(grid));
@@ -520,6 +535,10 @@ class Renderer {
         false,
         breath,
       );
+      for(const target of [this.reconstructedMesh,this.reconstructedSolids]){
+        if(target?.count)packets.push({id:'floating',appearanceId:'reconstructed',target,type:gl.TRIANGLES,
+          opacity:getViewAppearance('reconstructed').opacity/100,breathe:breath});
+      }
       add("active", this.identityMesh, gl.TRIANGLES, this.activeOpacity, false, breath);
       add("floating", this.bandMesh, gl.TRIANGLES, this.activeOpacity, false, 1, this.breathing && this.animation?.kind !== "turn" ? (breath - 1.04) * 0.10 : 0);
 

@@ -11,8 +11,8 @@ precision highp float;
 uniform sampler2D scene, owners;
 uniform vec2 resolution;
 uniform float pixelRatio;
-uniform int effects[2];
-uniform float sizes[2], exposure[2], density[2], coverage[2], blend[2], pixels[2];
+uniform int effects[3];
+uniform float sizes[3], exposure[3], density[3], coverage[3], blend[3], pixels[3];
 out vec4 outColor;
 ${glyphs}
 vec3 convert(int id,vec4 original){
@@ -42,8 +42,8 @@ vec3 convert(int id,vec4 original){
 }
 void main(){
   vec2 uv=gl_FragCoord.xy/resolution;vec4 color=texture(scene,uv);
-  vec2 weights=texture(owners,uv).rg;
-  outColor=vec4(convert(0,color)*weights.x+convert(1,color)*weights.y+color.rgb*max(0.,1.-weights.x-weights.y),1.);
+  vec3 weights=texture(owners,uv).rgb;
+  outColor=vec4(convert(0,color)*weights.x+convert(1,color)*weights.y+(weights.z>0.?convert(2,color)*weights.z:vec3(0.))+color.rgb*max(0.,1.-weights.x-weights.y-weights.z),1.);
 }`;
 export class ViewEffectsPass extends ScenePass {
   constructor(gl){

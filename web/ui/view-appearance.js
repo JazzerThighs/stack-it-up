@@ -6,6 +6,7 @@ import {palettePresets} from '../render/palette-presets.js';
 
 export const appearanceViews=[
   ['active','Active (Game)','activePieces','gameActiveSize'],
+  ['reconstructed','Reconstructed pieces (Game)','activePieces','gameActiveSize'],
   ['stack','Stack (Game)','stackPieces','gameStackSize'],
   ['family','Family Explorer','familyPieces','familySize'],
   ['start','Start Cube (2 Packing)','practiceStartPieces','practiceStartSize'],
@@ -46,7 +47,7 @@ export function getViewAppearance(id,renderer){
   if(renderer&&!renderer._appearanceScope&&!renderer._packetAppearanceScope)live[id]={modelShape:renderer.modelShape,appearance:renderer.appearance,opacity:renderer.opacity,activeOpacity:renderer.activeOpacity,stackOpacity:renderer.stackOpacity};
   renderer=renderer||live[id]||{};
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return null;
-  const domain=id==='active'||id==='stack'?'game':'explorer';
+  const domain=['active','stack','reconstructed'].includes(id)?'game':'explorer';
   const inherited={...wireDefaults,...(id==='family'?explodeDefaults:{}),...visualSettings,...splitComposition(displaySettings[entry[2]]),
     modelShape:renderer.modelShape||startupDefaults[domain].modelShape,effect:renderer.appearance||startupDefaults[domain].pieceAppearance,
     size:displaySettings[entry[3]],opacity:100*(renderer.opacity??(id==='stack'?renderer.stackOpacity:renderer.activeOpacity)??(1-Number(startupDefaults[domain][domain==='game'?(id==='stack'?'stackTransparency':'activeTransparency'):'targetTransparency'])/100)),palette:colors.slice()};
@@ -74,7 +75,7 @@ export function getViewAppearance(id,renderer){
     }
     Object.defineProperty(overrides,'loaded',{value:true});
   }
-  const profile={...inherited,...overrides};
+  const profile={...(id==='reconstructed'?getViewAppearance('active'):inherited),...overrides};
   for(const field of opacityFields)for(const [category] of opacityCategories)profile[field+category]??=profile[field];
   return profile;
 }
@@ -93,10 +94,10 @@ export function setViewAppearance(id,name,value){
 }
 export function resetViewAppearance(id){
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return;
-  const domain=['active','stack'].includes(id)?'game':'explorer';
+  const domain=['active','stack','reconstructed'].includes(id)?'game':'explorer';
   profiles[id]={...wireDefaults,...(id==='family'?explodeDefaults:{}),...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
     ...splitComposition(startupDefaults.display[entry[2]]),size:startupDefaults.display[entry[3]],
-    opacity:100-Number(startupDefaults[domain][domain==='game'?id+'Transparency':'targetTransparency']),
+    opacity:100-Number(startupDefaults[domain][domain==='game'?(id==='reconstructed'?'active':id)+'Transparency':'targetTransparency']),
     modelShape:startupDefaults[domain].modelShape,effect:startupDefaults[domain].pieceAppearance,palette:defaultColors.slice(),...startupDefaults.viewAppearance?.[id]};
   if(!profiles[id].wireMergeSet)profiles[id].wireMergeAcross=0;
   Object.defineProperty(profiles[id],'loaded',{value:true});
@@ -147,13 +148,18 @@ export function createViewAppearancePage(id){
   presetSelect.value=viewPalettePreset(id);
   presetSelect.addEventListener('change',()=>setViewPalettePreset(id,presetSelect.value));
   presetRow.append(presetLabel,presetSelect);section.append(presetRow);
+  if(id==='reconstructed'){
+    const help=document.createElement('p');help.className='muted';
+    help.textContent='Styles freed active groups during reconstruction in Stack It Up Game. Camera zoom is shared with the current piece.';
+    presetRow.append(help);
+  }
   if (id === 'active') {
     const help=document.createElement('p');
     help.className='muted';
     help.textContent='This palette also colors the current piece, hold pocket, and upcoming queue.';
     presetRow.append(help);
   }
-  subscribeViewAppearance(changed=>{if(changed===id)presetSelect.value=viewPalettePreset(id);});
+  subscribeViewAppearance(changed=>{if(changed===id || (id==='reconstructed' && changed==='active' && !hasViewAppearance(id)))presetSelect.value=viewPalettePreset(id);});
   const palette=document.createElement('div'),paletteLegend=document.createElement('h3');palette.className='piece-color-swatches';paletteLegend.textContent='Piece colors';palette.append(paletteLegend);
   section.append(palette);
   let parent=section;
@@ -183,7 +189,7 @@ export function createViewAppearancePage(id){
     add('explodeOuterGrids','Show outer cube grids',null,{checkbox:true});
     add('explodeMenus','Show outer cube controls',null,{checkbox:true});
   }
-  add('size','Cube size (%)',null,{min:50,max:160});
+  if(id!=='reconstructed')add('size','Cube size (%)',null,{min:50,max:160});
   for(const [key,label] of opacityCategories)add('opacity'+key,label+' opacity',null,{min:0,max:100,unit:'%'});
   parent=group('Wireframes');
   parent.id=section.id+'-wireframes';
@@ -222,6 +228,6 @@ export function createViewAppearancePage(id){
   palette.append(extraRow);
 
   const reset=document.createElement('button');reset.type='button';reset.textContent='Reset this view';reset.addEventListener('click',()=>resetViewAppearance(id));section.append(reset);
-  subscribeViewAppearance(changed=>{if(changed===id){const latest=getViewAppearance(id);for(const [name,input,output,spec]of controls){if(spec.requires)input.disabled=!latest[spec.requires];input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
+  subscribeViewAppearance(changed=>{if(changed===id || (id==='reconstructed' && changed==='active' && !hasViewAppearance(id))){const latest=getViewAppearance(id);for(const [name,input,output,spec]of controls){if(spec.requires)input.disabled=!latest[spec.requires];input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
   return section;
 }

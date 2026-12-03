@@ -41,7 +41,7 @@ if(outlineMode==2){
   }
   if(coverage==0.)discard;
   outColor=vec4(wireColor,coverage*wireAlpha*opacity);
-  ownerColor=vec4(viewOwner==1?1.:0.,viewOwner==2?1.:0.,0.,outColor.a);
+  ownerColor=vec4(viewOwner==1?1.:0.,viewOwner==2?1.:0.,viewOwner==3?1.:0.,outColor.a);
   return;
 }
 vec3 norm=normalize(n);
@@ -79,6 +79,6 @@ if(screenDoor && alpha<1.) {
   if(pow(alpha,transparencyResponse)<=threshold)discard;
 }
 outColor=vec4(surface,screenDoor?1.:alpha);
-ownerColor=vec4(viewOwner==1?1.:0.,viewOwner==2?1.:0.,0.,outColor.a);}`;
+ownerColor=vec4(viewOwner==1?1.:0.,viewOwner==2?1.:0.,viewOwner==3?1.:0.,outColor.a);}`;
 
 export { VS, FS };

@@ -64,7 +64,7 @@ async function checkPaletteNavigation(rootExpression){
    require(parent?.checkVisibility(),'Cube Appearances category is not visible');
    require(category('Active (Game)') && !category('Active (Game)').checkVisibility(),'view categories must be collapsed before opening Cube Appearances');
    parent.click();
-   for(const [id,title] of [['active','Active (Game)'],['stack','Stack (Game)'],['family','Family Explorer'],['start','Start Cube (2 Packing)'],['target','Target Cube (2 Packing)']]){
+   for(const [id,title] of [['active','Active (Game)'],['reconstructed','Reconstructed pieces (Game)'],['stack','Stack (Game)'],['family','Family Explorer'],['start','Start Cube (2 Packing)'],['target','Target Cube (2 Packing)']]){
      const button=category(title);require(button?.checkVisibility(),title+' category is not visible');button.click();
      const select=root.querySelector('#viewAppearance'+id+'-palettePreset');
      require(select?.checkVisibility(),title+' palette selector is not visible');
@@ -76,7 +76,7 @@ async function checkPaletteNavigation(rootExpression){
    require(JSON.parse(localStorage.getItem('stack-it-up.view-appearance')).views.target.palette[2]==='#26eeee','target preset was not saved');
    return true;
  })()`));
- console.log('PASS: Cube Appearances navigation, visible palette selectors for all five views and saved preset selection');
+ console.log('PASS: Cube Appearances navigation, visible palette selectors for all six appearance profiles and saved preset selection');
 }
 try{
  await call('Browser.getVersion');console.log('PASS: browser start and debugging pipe');

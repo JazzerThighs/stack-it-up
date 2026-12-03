@@ -387,3 +387,29 @@ $('cubieScale').value='100';$('cubieScale').listeners.change();flush();
 // Size-specific source meshes may evict the bounded color cache. Restored geometry must still be identical.
 assert.deepEqual(cornerMesh.compositeParts(oBoard,oIds,['','#ffff00'],oGenerate,'jelly')[0],fullSized);
 console.log('PASS: cubie size rebuilds native Jelly meshes, restores full-size geometry, and transparency tuning preserves geometry and puzzle state.');
+
+// Both populations occupy the active viewport simultaneously, including mid-turn.
+const {setViewAppearance,getViewAppearance}=await import('../dist/ui/view-appearance.js');
+const rebuildState=assemblyFixture.slice();
+rebuildState[assemblySnapshot.FLOATING]=1<<26;
+rebuildState[assemblySnapshot.REBUILD_COLORS+26]=1;
+rebuildState.rebuildIds=new Uint32Array(27);rebuildState.rebuildIds[26]=9;
+const pose={kind:'turn',move:0,t:.5};
+assemblyRenderer.setState(rebuildState,pose);
+const currentPalette=getViewAppearance('active').palette.slice();
+setViewAppearance('reconstructed','fragments','cubies');
+setViewAppearance('reconstructed','modelShape','angular');
+const rebuiltPalette=currentPalette.slice();rebuiltPalette[1]='#ff00ff';
+setViewAppearance('reconstructed','palette',rebuiltPalette);
+const currentMesh=assemblyRenderer.activeOnly.data.slice();
+assert.ok(assemblyRenderer.reconstructedMesh.count);
+assert.deepEqual(Array.from(assemblyRenderer.reconstructedMesh.data.slice(6,9)),[1,0,1]);
+rebuiltPalette[1]='#00ffff';
+setViewAppearance('reconstructed','palette',rebuiltPalette);
+assert.deepEqual(Array.from(assemblyRenderer.reconstructedMesh.data.slice(6,9)),[0,1,1]);
+assert.deepEqual(assemblyRenderer.activeOnly.data,currentMesh);
+assert.deepEqual(getViewAppearance('active').palette,currentPalette);
+assemblyRenderer.draw();
+assemblyRenderer.setState(assemblyFixture);
+assert.equal(assemblyRenderer.reconstructedMesh.count,0);
+console.log('PASS: independent reconstructed-piece palette and turn geometry, current-piece isolation and cleanup.');

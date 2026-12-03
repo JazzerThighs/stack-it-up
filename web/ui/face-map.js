@@ -12,7 +12,7 @@ import {rebuildSlots} from '../render/active-cubie.js';
 import {pieceIdentitySlots} from '../render/piece-mesh.js';
 import {rgb} from '../render/geometry.js';
 
-function gameStickers(state, active, stack, slots, legacyActive, spatialStack) {
+function gameStickers(state, currentStyle, rebuiltStyle, stack, slots, legacyActive, spatialStack) {
   const stackMasks = new Map(), activeMasks = new Map(), stackSlots = pieceIdentitySlots(state,state.subarray(S.IDS,S.IDS+27));
   const group = i => !(state[S.FLOATING] & (1<<i)) ? 'current' : state.rebuildIds?.[i] ? 'rebuild'+state.rebuildIds[i]
     : state[S.BAND_IDS+i] ? 'band'+state[S.BAND_IDS+i] : 'extra'+i;
@@ -30,6 +30,7 @@ function gameStickers(state, active, stack, slots, legacyActive, spatialStack) {
   return Array.from({length:27},(_,i)=>{
     if ((state[S.ACTIVE]|state[S.FLOATING]) & (1<<i)) {
       const key=group(i), extra=key.startsWith('extra'), current=key==='current';
+      const active=current?currentStyle:rebuiltStyle;
       const color=current ? active.palette[activePieceColor(state[S.PIECE],state[S.ACTIVE],i)]
         : state[S.REBUILD_COLORS+i] ? active.palette[state[S.REBUILD_COLORS+i]]
         : extra ? extraCubieColor(i,active) : '#ffffff';
@@ -65,8 +66,9 @@ export function createGameFacemaps(hosts) {
       slots=rebuildSlots(state,slots);
       const legacyActive=!hasViewAppearance('active');
       const spatialStack=!hasViewAppearance('stack') && displaySettings.stackPieces!=='retained';
-      before=gameStickers(state,active,stack,slots,legacyActive,spatialStack);
-      after=moving?gameStickers(landedState(state,animation.move),active,stack,slots,legacyActive,spatialStack):before;
+      const rebuilt=state.freePlacement?active:getViewAppearance('reconstructed');
+      before=gameStickers(state,active,rebuilt,stack,slots,legacyActive,spatialStack);
+      after=moving?gameStickers(landedState(state,animation.move),active,rebuilt,stack,slots,legacyActive,spatialStack):before;
       prevState=state;prevMove=moving?animation.move:null;
     }
     for(const render of grids) render(state,before,after,moving?animation.t:0);
