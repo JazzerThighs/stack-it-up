@@ -176,7 +176,7 @@ $('scienceMode').checked=false;$('scienceMode').onchange();assert(!$('stageUndo'
 $('scienceMode').checked=true;$('scienceMode').onchange();assert(!$('stageUndo').disabled);
 console.log('PASS: new gameplay defaults, setup choices, current/empty hold editing, and debug Undo policy reach real Wasm.');
 
-$('navappearanceSettings').onclick();assert($('appearanceSettings').open);
+$('navcontrolSettings').onclick();assert($('controlSettings').open);
 $('new').onclick();assert($('setupDialog').open);
 $('gravityMode').value='1';$('setupDialog').listeners.change();assert($('gravityOptions0').disabled);assert($('rulesEditStatus').hidden);
 $('gravityMode').value='0';$('setupDialog').listeners.input();assert(!$('gravityOptions0').disabled);

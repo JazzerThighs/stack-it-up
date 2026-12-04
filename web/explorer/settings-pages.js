@@ -1,4 +1,4 @@
-import {openSharedSettings} from '../ui/shared-settings.js';
+import {explorerSettingsRoutes} from '../ui/explorer-settings-routes.js';
 import {refreshStyleTuning} from '../ui/style-tuning.js';
 import {assemblyUsesSolids} from '../render/assembly.js';
 import {createSettingsBrowser,matchesSettings} from '../ui/settings-browser.js';
@@ -25,44 +25,38 @@ export function initializeExplorerSettings(root) {
   const unpack=(page,node)=>{if(!node)return;for(const child of [...node.children])if(!child.matches('legend,summary'))add(page,child);};
   const help=(page,text)=>{const p=document.createElement('p');p.className='settings-help';p.textContent=text;add(page,p);};
   const home=page('Settings');
-  unpack(page('Family Explorer demo',home),$('familyDemoSettings'));
+  const explorerPages=new Map();
+  for(const route of explorerSettingsRoutes){
+    const node=page(route.title,home);
+    explorerPages.set(route.id,node);unpack(node,find(route.source));
+  }
   const appearances=page('Cube Appearances',home);appearances.collapsedChildren=true;
   for(const [id,title]of appearanceViews){
-    const viewPage=page(title,appearances),form=createViewAppearancePage(id);
+    const viewPage=page(title,appearances),form=createViewAppearancePage(id,()=>show(viewPage));
     for(const title of ['Wireframes','Outlines']){
       const field=[...form.children].find(node=>node.id===form.id+'-'+title.toLowerCase());
       if(field){unpack(page(title,viewPage),field);field.remove();}
     }
     unpack(viewPage,form);
   }
-  unpack(page('Export 3D model',home),find('.family-model-export'));
-  if(root.host){const modes=find('.explorer-modes');if(modes){modes.hidden=true;body.append(modes);}}
-  else {const mode=page('Explorer mode',home);unpack(mode,find('.explorer-modes'));help(mode,'Turn both modes off to browse target and scrambled cubes.');}
+  const mode=page('Explorer mode',home);unpack(mode,find('.explorer-modes'));help(mode,'Turn both modes off to browse target and scrambled cubes.');
   // Retain old controls for saved integrations, but expose only editable counts.
   const legacy=document.createElement('div');legacy.hidden=true;
   for(const node of [$('datasetSelect').closest('label'),$('familyBag').closest('label'),$('spatialFilters'),find('.filter-flags'),$('puzzleShapeFilters'),find('.extra-filters')])if(node)legacy.append(node);
   $('packingPicker').append(legacy);
   const controls=page('Controls',home);
   help(controls,'Shared with the game. Changes apply to both apps.');
-  if(root.host){
-    const input=document.createElement('button');
-    input.type='button';input.className='explorer-page-link';input.textContent='Input >';
-    input.onclick=()=>openSharedSettings('game','cubeInputSettings');
-    add(controls,input);
-  }else{
-    unpack(page('Input',controls),$('explorerInputSettings'));
-  }
+  unpack(page('Input',controls),$('explorerInputSettings'));
   const hover=page('Hover feedback',controls);unpack(hover,$('explorerHoverSettings'));
   const camera=page('Camera',controls);add(camera,$('explorerCamera').closest('label'),$('freeOrbit').closest('label'));
   const settling=page('Orbit controls',camera);
   for(const [id,name]of [['orbitMouseSettings','Mouse buttons'],['orbitGestureSettings','Drag response'],['orbitAxesSettings','Axis zones'],['orbitAlignmentSettings','Release alignment'],['orbitDebugSettings','Diagnostics']]){const field=$(id);unpack(page(name,settling),field);field.remove();}
   unpack(settling,$('settlingOrbitSettings'));
-  const views=page('Views',home);
-  unpack(views,find('.window-controls'));
+  const views=explorerPages.get('explorerWindows');
   $('targetComposite').closest('label').hidden=true;add(views,$('targetComposite').closest('label'));
   help(views,'Visible-cube switches apply to standard browsing. Family and practice modes use their own views.');
   unpack(page('Interface theme',home),$('interfaceSettings'));
-  const colors=page('Color assignment',home);unpack(colors,find('.color-controls'));
+  const colors=explorerPages.get('packingColors');
   help(colors,"Canonical Colors follows detected shapes. Multicolor distinguishes physical pieces. Lock colors preserves starting assignments. Set each view's palette under Cube Appearances.");
   const hiddenAppearance=document.createElement('div');hiddenAppearance.hidden=true;
   for(const node of [$('cubeSizeSettings'),$('modelStyleBox'),$('effectStyleBox'),$('pieceAssemblySettings'),find('.piece-colors'),$('familySolidIdentities').closest('fieldset'),$('ditherTransparency').closest('details'),$('lightAzimuth').closest('details')])if(node)hiddenAppearance.append(node);

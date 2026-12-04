@@ -30,6 +30,7 @@ export function createSettingsBrowser({nodes, label, parent, select, search, sco
 
 export function matchesSettings(element, path, query) {
   const controls=[...element.querySelectorAll('input,select,textarea')];
-  const text=[path,element.textContent,...controls.map(c=>`${c.id} ${c.getAttribute('aria-label')||''} ${c.title||''}`)].join(' ').toLowerCase();
+  const terms=[...element.querySelectorAll('[data-search-terms]')].map(row=>row.dataset.searchTerms);
+  const text=[path,element.textContent,...terms,...controls.map(c=>`${c.id} ${c.getAttribute('aria-label')||''} ${c.title||''}`)].join(' ').toLowerCase();
   return query.split(/\s+/).every(word=>text.includes(word));
 }

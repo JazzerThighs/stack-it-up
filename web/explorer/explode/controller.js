@@ -10,22 +10,25 @@ import {centerRotation, completions, faceCenter, outerOwners, repack, restoreSha
 import {inventory, notation, pieceMasks, shape, slots} from './model.js';
 import {atCube, sceneCenters, menuAnchor, pickScene, sceneOrientation, sceneScale} from './scene.js';
 
-import {getViewAppearance} from '../../ui/view-appearance.js';
+import {getViewAppearance,hasViewAppearance} from '../../ui/view-appearance.js';
 
 export function installExplode(view, toggle) {
   let enabled=false, active=null, owners=[], analysis, masks=[], savedPose;
-  const locks=Array(6).fill(false), actions=[], menus=[], meshes=[];
+  const locks=Array(6).fill(false), actions=[], menus=[], meshes=[], outerMeshes=[], outerFixed=[];
   let layer, notice, hiddenAt;
 
-  let centers,spacing,corners;
+  let centers,spacing,corners,outerScale=1;
   function fitScene(rect) {
-    const value=getViewAppearance('family').explodeSpacing;
-    if(value!==spacing){
+    const family=getViewAppearance('family');
+    const value=family.explodeSpacing;
+    const scale=hasViewAppearance('familyOuter')?getViewAppearance('familyOuter').size/family.size:1;
+    if(value!==spacing || scale!==outerScale){
+      outerScale=scale;
       spacing=value;
       centers=sceneCenters(spacing);
       corners=[];
       for(const center of centers)for(const x of [-1.5,1.5])for(const y of [-1.5,1.5])for(const z of [-1.5,1.5])
-        corners.push(atCube(center,[x,y,z]));
+        corners.push(atCube(center,[x,y,z],center===centers[0]?1:scale));
     }
     let width=0,height=0;
     for(const corner of corners){
@@ -176,8 +179,8 @@ export function installExplode(view, toggle) {
       savedPose=view.orientation.slice();
       view.orientation=sceneOrientation.slice();
       view.dragScale=sceneScale;
-      view.pickHit=e=>pickScene(pointerRay(view,e),centers);
-      view.sliceCandidates=(hit,wide)=>sliceCandidates({project:p=>view.project(atCube(hit.center,p))},hit,wide);
+      view.pickHit=e=>pickScene(pointerRay(view,e),centers,outerScale);
+      view.sliceCandidates=(hit,wide)=>sliceCandidates({project:p=>view.project(atCube(hit.center,p,hit.scale))},hit,wide);
       if(hiddenAt!==view.cells)loaded();
       refresh();
     }else{
@@ -206,6 +209,9 @@ export function installExplode(view, toggle) {
           opacity:view.opacity,breathe:1,modelScale:sceneScale,rotation:rotation&&movedCell(cell,frame.move)?rotation:undefined});
       });
     }
+    const outer=outerMeshes.length && hasViewAppearance('familyOuter')?getViewAppearance('familyOuter'):null;
+    const surfaces=outer?outerMeshes:meshes;
+    const solids=outer?outerFixed:view.fixedSolidBuffers;
     const positions=pieceMasks(cells);
     for(const [slot,i] of owners.entries()){
       const center=centers[slot+1],{panel,folded}=menus[slot];
@@ -214,16 +220,16 @@ export function installExplode(view, toggle) {
       const color=PALETTE[key]||PALETTE.d;
       cells.forEach((c,index)=>{
         if(c?.piece!==i)return;
-        const fixed=view.fixedSolidBuffers?.[index];
-        const packet={id:'packing',wireCell:index,type:view.gl.TRIANGLES,opacity:view.opacity,breathe:1,
-          modelScale:sceneScale,rotation:rotation&&movedCell(index,frame.move)?rotation:undefined,offset:atCube(center,[0,0,0])};
-        if(meshes[index]?.count)packets.push({...packet,target:meshes[index]});
-        if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!visualSettings.solidFixed});
+        const fixed=solids?.[index];
+        const packet={id:'packing',appearanceId:outer?'familyOuter':undefined,wireCell:index,type:view.gl.TRIANGLES,opacity:outer?outer.opacity/100:view.opacity,breathe:1,
+          modelScale:sceneScale*outerScale,rotation:rotation&&movedCell(index,frame.move)?rotation:undefined,offset:atCube(center,[0,0,0])};
+        if(surfaces[index]?.count)packets.push({...packet,target:surfaces[index]});
+        if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!(outer||visualSettings).solidFixed});
       });
-      if(explodeOuterGrids)packets.push({id:'grid',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale,offset:atCube(center,[0,0,0])});
+      if(explodeOuterGrids)packets.push({id:'grid',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale*outerScale,offset:atCube(center,[0,0,0])});
       panel.hidden=!explodeMenus;
       if(panel.hidden)continue;
-      const [x,y]=view.project(menuAnchor(slot,folded,centers));
+      const [x,y]=view.project(menuAnchor(slot,folded,centers,outerScale));
       const clamp=(n,max)=>Math.max(0,Math.min(n,max));
       panel.style.left=clamp(rect.width/2+x*view.unit-panel.offsetWidth/2,rect.width-panel.offsetWidth)+'px';
       panel.style.top=clamp(rect.height/2-y*view.unit-panel.offsetHeight/2,rect.height-panel.offsetHeight)+'px';
@@ -232,6 +238,10 @@ export function installExplode(view, toggle) {
   }
   return {get enabled(){return enabled;}, get working(){return !!active;}, loaded,refresh,undo,turn:turnPiece,draw,
     resetCamera(){view.orientation=sceneOrientation.slice();},
+    uploadOuter(fragments,fixed){
+      fragments.forEach((mesh,i)=>view.upload(outerMeshes[i]??=view.buffer(),mesh));
+      fixed.forEach((mesh,i)=>view.upload(outerFixed[i]??=view.buffer(),mesh));
+    },
     upload(fragments){fragments.forEach((mesh,i)=>view.upload(meshes[i]??=view.buffer(),mesh));},
     unit:fitScene};
 }

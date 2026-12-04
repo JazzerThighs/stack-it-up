@@ -2,7 +2,7 @@
 
 Use the end-of-line `SID` numbers in `web/ui/startup-defaults.js` when proposing a menu. For example: "Put SID 6001 under Controls > Turn animations." These are documentation identifiers, not storage keys, engine bits, DOM IDs, or array positions.
 
-IDs stay attached to their full setting paths even if settings move or defaults change. Never renumber existing IDs or reuse retired IDs. Give new settings the next unused ID in their range, and update this index. A renamed setting keeps its ID if its meaning stays the same.
+IDs stay attached to their full setting paths even if settings move or defaults change. Never renumber existing IDs or reuse retired IDs. Give new settings the next unused ID in their range, then run `node tools/generate-setting-ids.mjs` to update this index. A renamed setting keeps its ID if its meaning stays the same.
 
 | Range | Scope |
 | --- | --- |
@@ -14,7 +14,8 @@ IDs stay attached to their full setting paths even if settings move or defaults 
 | 6001-6999 | Controls, Bluetooth and animation |
 | 7001-7999 | Orbit and mouse |
 | 8001-8999 | Modern game defaults |
-| 10001-19999 | Explorer defaults |
+| 10001-10999 | Explorer defaults |
+| 11001-11999 | Free Placement rules |
 | 90001+ | Legacy-only / no modern behavior |
 
 Each empty per-view object is an override profile, not a single widget. Refer to its SID plus a field path (for example, SID 1001 / extraCornerColor). Its fields inherit shared defaults until overridden. The layer-order list is one ordered setting; its strings are layer identifiers, not individually numbered settings.
@@ -23,6 +24,8 @@ Hidden does not mean unused. Shared appearance, model/effect, assembly, palette 
 
 Legacy IDs identify defaults with no effect on modern configured gameplay, or an obsolete rendering toggle. They may still matter to legacy imported saves or compatibility paths; they have not been removed. `web/game/session.js` applies the modern rules after legacy setters, and `crates/puzzle-core/src/engine/rules.rs` overrides or bypasses the old behavior. `gravity.rs` routes configured clears away from legacy sliceClearMode; modern release selection substitutes freedomMethod. `familySolidIdentities` only triggers a redraw in spatial-family-controller.js; the renderer does not read its value.
 
+<!-- generated setting IDs -->
+
 | SID | Setting path | Status / notes |
 | --- | --- | --- |
 | 1001 | `viewAppearance.active` | Live override profile |
@@ -30,6 +33,8 @@ Legacy IDs identify defaults with no effect on modern configured gameplay, or an
 | 1003 | `viewAppearance.family` | Live override profile |
 | 1004 | `viewAppearance.start` | Live override profile |
 | 1005 | `viewAppearance.target` | Live override profile |
+| 1006 | `viewAppearance.reconstructed` | Live override profile |
+| 1007 | `viewAppearance.familyOuter` | Live override profile |
 | 2001 | `layerOrder` | Live default |
 | 3001 | `palette.O` | Live default |
 | 3002 | `palette.T` | Live default |
@@ -113,6 +118,7 @@ Legacy IDs identify defaults with no effect on modern configured gameplay, or an
 | 6024 | `controls.bluetoothGestureTolerance` | Live default |
 | 6025 | `controls.bluetoothGyroTightness` | Live default |
 | 6026 | `controls.bluetoothWideSensitivity` | Live default |
+| 7000 | `orbit.touchCameraMode` | Authoring choice for orbitSettling and orbitConfined |
 | 7001 | `orbit.mouseLeft` | Live default |
 | 7002 | `orbit.mouseRight` | Live default |
 | 7003 | `orbit.mouseBoth` | Live default |
@@ -273,6 +279,19 @@ Legacy IDs identify defaults with no effect on modern configured gameplay, or an
 | 10073 | `explorer.modelShape` | Live default |
 | 10074 | `explorer.pieceAppearance` | Live default |
 | 10075 | `explorer.targetComposite` | Live default |
+| 10076 | `explorer.familyDemoSpeed` | Live default |
+| 10077 | `explorer.familyDemoSpin` | Live default |
+| 11001 | `freePlacement.gravity` | Live default |
+| 11002 | `freePlacement.timing` | Live default |
+| 11003 | `freePlacement.randomizer` | Live default |
+| 11004 | `freePlacement.pool` | Live default |
+| 11005 | `freePlacement.freeFullFace` | Live default |
+| 11006 | `freePlacement.freeFullSlice` | Live default |
+| 11007 | `freePlacement.freeRingFace` | Live default |
+| 11008 | `freePlacement.freeRingSlice` | Live default |
+| 11009 | `freePlacement.freeSliceGravity` | Live default |
+| 11010 | `freePlacement.freePlaneGravity` | Live default |
+| 11011 | `freePlacement.freeOneStep` | Live default |
 | 90001 | `game.sliceClearMode` | Legacy: Legacy rule only; use game.clearFullSlice / game.clearRingSlice. |
 | 90002 | `game.gravityMode` | Legacy: Overridden by modern gravityEnabled / gravityOccurrence rules. |
 | 90003 | `game.gravityOneStep` | Legacy: Overridden by game.fallOneCell. |

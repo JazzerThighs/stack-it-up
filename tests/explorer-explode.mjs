@@ -50,6 +50,12 @@ for(const perspective of [true,false]){
   for(const [index,center] of centers.entries()){
     const [x,y]=projectPoint(camera,atCube(center,[0,0,0]));
     const ray=pointerRay(camera,{clientX:600+x*camera.unit,clientY:425-y*camera.unit});
+    for(const size of [.6,1.15]){
+      const resized=pickScene(ray,centers,size);
+      assert.deepEqual(resized.center,center);
+      assert.equal(resized.scale,index?size:1);
+      assert(Math.abs(Math.abs(resized.p[resized.axis])-1.5)<1e-8);
+    }
     const hit=pickScene(ray);
     assert.deepEqual(hit.center,center);
     assert(Math.abs(Math.abs(hit.p[hit.axis])-1.5)<1e-8);

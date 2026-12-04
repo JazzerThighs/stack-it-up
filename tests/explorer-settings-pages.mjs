@@ -96,29 +96,21 @@ exportCategory.onclick();assert.equal(search.value,'');assert.equal(exportCatego
 assert(!doc.getElementById('familyExportSize').closest('.explorer-settings-page').hidden);
 console.log('PASS: explorer search and direct category navigation retain export controls.');
 
-// Embed the same live explorer controls in the application's one settings modal.
+// Integrated Explorer reuses controller nodes inside the application navigator.
 const {initializeSharedSettings,settingsScope,attachExplorerSettings}=await import('../web/ui/shared-settings.js');
-Element.prototype.after=function(node){this.parentElement.insertBefore(node,this.parentElement.children[this.parentElement.children.indexOf(this)+1]);};
-Element.prototype.attachShadow=function(){const shadow=new Element('shadow');shadow.host=this;shadow.getElementById=id=>shadow.querySelector('#'+id);this.shadowRoot=shadow;return shadow;};
-Element.prototype.removeAttribute=function(key){delete this.attrs[key];};
-Element.prototype.cloneNode=function(){return new Element(this.tag,{...this.attrs});};
-Element.prototype.showModal=function(){this.open=true;};Element.prototype.close=function(){this.open=false;};
-const dialog=new Element('dialog',{id:'settingsDialog'}),heading=new Element('div',{class:'settings-title'});dialog.append(heading);doc.append(dialog);
-let loads=0;
-const menu=initializeSharedSettings({loadExplorer:()=>{loads++;}});
-menu.host.style={};doc.host=new Element('host');doc.host.style={cssText:'--bg:#123456'};
-globalThis.MutationObserver=class{observe(){}};
-const scope=settingsScope(doc),model=scope.getElementById('modelShape');
-let changed=0;model.addEventListener('change',()=>changed++);
-attachExplorerSettings(doc,scope);
-assert.equal(doc.getElementById('modelShape'),null,'Controls leave the explorer root');
-assert.equal(scope.getElementById('modelShape'),model,'Scoped lookup follows the same control');
-assert.equal(menu.portal.getElementById('modelShape'),model);
-assert.equal(scope.querySelector('#modelShape'),model);
-assert.equal(scope.querySelectorAll('#modelShape').length,1);
-model.listeners.change.at(-1)();assert.equal(changed,1,'Existing listener survives relocation');
-await menu.open('explorer');assert(dialog.open);assert.equal(dialog.dataset.settingsScope,'explorer');assert(!menu.host.hidden);assert.equal(loads,0,'Existing explorer reused');
-model.value='gameboy';await menu.open('game');assert(menu.host.hidden);await menu.open('explorer');assert.equal(model.value,'gameboy');
-assert.equal(menu.host.style.cssText,'--bg:#123456');
-scope.getElementById('closeSettings').onclick();assert(!dialog.open);
-console.log('PASS: one modal retains explorer control identity/listeners, scoped lookups, theme and selections across context switches.');
+const {createExplorerSettingsSection}=await import('../web/ui/explorer-settings-routes.js');
+const embedded=convert(tree);embedded.getElementById=id=>embedded.querySelector('#'+id);
+const dialog=new Element('dialog',{id:'settingsDialog'}),nav=new Element('nav');
+doc.append(dialog);dialog.append(nav);createExplorerSettingsSection(dialog,nav);
+initializeSharedSettings({loadExplorer:()=>{}});
+const scope=settingsScope(embedded),speed=scope.getElementById('familyDemoSpeed');
+let changed=0;speed.addEventListener('input',()=>changed++);
+attachExplorerSettings(embedded,scope);
+assert.equal(embedded.getElementById('familyDemoSpeed'),null);
+assert.equal(dialog.querySelector('#familyDemoSpeed'),speed);
+assert.equal(scope.getElementById('familyDemoSpeed'),speed);
+assert.deepEqual(scope.querySelectorAll('#familyDemoSpeed'),[speed]);
+speed.listeners.input[0]();assert.equal(changed,1);
+assert.equal(scope.getElementById('modelShape'),embedded.getElementById('modelShape'));
+assert(embedded.getElementById('settingsPanel').hidden);
+console.log('PASS: shared navigator preserves live scoped Explorer controls and their listeners.');

@@ -1,3 +1,4 @@
+import {startupDefaults} from '../ui/startup-defaults.js';
 import {axisAngle,matrix,multiply,quaternion} from '../input/orbit-math.js';
 import {demoNeighbor,routeTo} from './explode/constraints.js';
 import {pieceMasks,shape} from './explode/model.js';
@@ -58,6 +59,12 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
   }
   bindSlider(speed,$('familyDemoSpeedValue'),'stack-it-up.family-demo.turn-ms',ms=>(ms/1000).toFixed(2)+' s');
   bindSlider(spin,$('familyDemoSpinValue'),'stack-it-up.family-demo.spin-degrees',v=>v?v+'°/s':'Off');
+  $('resetFamilyDemo').onclick=()=>{
+    for(const input of [speed,spin]){
+      input.value=String(startupDefaults.explorer[input.id]);
+      input.oninput();
+    }
+  };
   function spinCamera(token){
     let last=performance.now();
     function frame(now){

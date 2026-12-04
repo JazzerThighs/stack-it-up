@@ -64,7 +64,7 @@ async function checkPaletteNavigation(rootExpression){
    require(parent?.checkVisibility(),'Cube Appearances category is not visible');
    require(category('Active (Game)') && !category('Active (Game)').checkVisibility(),'view categories must be collapsed before opening Cube Appearances');
    parent.click();
-   for(const [id,title] of [['active','Active (Game)'],['reconstructed','Reconstructed pieces (Game)'],['stack','Stack (Game)'],['family','Family Explorer'],['start','Start Cube (2 Packing)'],['target','Target Cube (2 Packing)']]){
+   for(const [id,title] of [['active','Active (Game)'],['reconstructed','Reconstructed pieces (Game)'],['stack','Stack (Game)'],['family','Family Explorer'],['familyOuter','Family Explorer outer cubes'],['start','Start Cube (2 Packing)'],['target','Target Cube (2 Packing)']]){
      const button=category(title);require(button?.checkVisibility(),title+' category is not visible');button.click();
      const select=root.querySelector('#viewAppearance'+id+'-palettePreset');
      require(select?.checkVisibility(),title+' palette selector is not visible');
@@ -76,7 +76,7 @@ async function checkPaletteNavigation(rootExpression){
    require(JSON.parse(localStorage.getItem('stack-it-up.view-appearance')).views.target.palette[2]==='#26eeee','target preset was not saved');
    return true;
  })()`));
- console.log('PASS: Cube Appearances navigation, visible palette selectors for all six appearance profiles and saved preset selection');
+ console.log('PASS: Cube Appearances navigation, visible palette selectors for all seven appearance profiles and saved preset selection');
 }
 try{
  await call('Browser.getVersion');console.log('PASS: browser start and debugging pipe');
@@ -103,7 +103,8 @@ try{
    $('freeHoldPiece').click();
    if($('freeTarget').title!==first || $('freeHeldShape').title!==previous || String(queue())!==String(after))return false;
    $('settingsOpen').click();
-   $('navfreeSettings').click();
+   $('navgameRules').click();
+   $('settingsDialog').querySelector('[data-settings-target="freeSettings"]').click();
    const ownSettings=$('settingsDialog').open && $('freeGravity').value==='off' && $('freeFullFace').checked && !$('freeRingSlice').checked && $('freePool9').checked && !$('gravityMode').checkVisibility();
    $('settingsClose').click();
    $('freeSplit').click();
@@ -205,10 +206,22 @@ try{
    });
  })()`), 'Queue previews must immediately follow Active (Game) palette changes');
 
+ await call('Emulation.setDeviceMetricsOverride',{width:320,height:680,deviceScaleFactor:1,mobile:true});
+ assert(await evaluate(`(()=>{
+   const dialog=document.getElementById('settingsDialog');
+   const search=dialog.querySelector('.settings-search input');
+   search.value='interface theme';search.dispatchEvent(new Event('input'));
+   const selectors=[...dialog.querySelectorAll('.settings-search-result select')].filter(el=>el.checkVisibility());
+   if(selectors.length!==1 || selectors[0].id!=='uiTheme')return false;
+   selectors[0].closest('.settings-search-result').querySelector('.settings-result-link').click();
+   if(document.activeElement!==selectors[0])return false;
+   document.getElementById('settingsClose').click();document.getElementById('settingsOpen').click();
+   const rect=selectors[0].getBoundingClientRect();
+   return selectors[0].checkVisibility() && rect.left>=0 && rect.right<=innerWidth;
+ })()`),'one searchable interface theme, keyboard focus and route restoration at 320 px');
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  assert(await evaluate(`(async()=>{
    const root=document.querySelector('#settingsDialog');
-   [...root.querySelectorAll('.settings-sidebar button')].find(b=>b.textContent==='Controls and camera').click();
    document.querySelector('#settingsClose').click();document.querySelector('#bluetoothOpen').click();
    const source=document.querySelector('#gameInputSource');
    if(source.value!=='bluetooth'||!root.open||!source.checkVisibility()||!['bluetoothConnect','bluetoothDisconnect','bluetoothCalibrate','bluetoothMac'].every(id=>document.getElementById(id).checkVisibility()))throw Error('Bluetooth shortcut must show the Input page and connection controls');
@@ -231,7 +244,8 @@ try{
 
    source.value='manual';source.dispatchEvent(new Event('change'));
    document.querySelector('#settingsClose').click();document.querySelector('#settingsOpen').click();
-   [...root.querySelectorAll('.settings-sidebar button')].find(b=>b.textContent==='Turn animations').click();
+   const search=root.querySelector('.settings-search input');search.value='turnAnimationSpeed';search.dispatchEvent(new Event('input'));
+   root.querySelector('#turnAnimationSpeed').closest('.settings-search-result').querySelector('.settings-result-link').click();
    const speed=document.querySelector('#turnAnimationSpeed'),animations=document.querySelector('#animations');
    if(!speed.checkVisibility()||!animations.checkVisibility())throw Error('Turn animation controls hidden on mobile');
    const originalSpeed=speed.value;
@@ -259,6 +273,16 @@ try{
  await evaluate("window.__canvas=document.querySelector('#control');window.__lost=0;window.__restored=0;__canvas.addEventListener('webglcontextlost',()=>__lost++);__canvas.addEventListener('webglcontextrestored',()=>__restored++);window.__ext=__canvas.getContext('webgl2').getExtension('WEBGL_lose_context');if(!__ext)throw Error('No context-loss extension');__ext.loseContext()");
  await waitFor(()=>evaluate('window.__lost===1'),'context lost');await evaluate('__ext.restoreContext()');
  await waitFor(()=>evaluate('window.__restored===1'),'context restored');
+ await evaluate(`(()=>{
+   document.getElementById('settingsOpen').click();
+   const dialog=document.getElementById('settingsDialog');
+   const search=dialog.querySelector('.settings-search input');search.value='turn duration';search.dispatchEvent(new Event('input'));
+   const load=dialog.querySelector('#familyDemoSettingsControls .explorer-load');
+   if(!load.checkVisibility())throw Error('Demo missing from search before Explorer startup');
+   load.click();
+ })()`);
+ await waitFor(()=>evaluate("document.getElementById('familyDemoSpeed')?.checkVisibility()"),'demo controls load from game settings search');
+ await evaluate("document.getElementById('settingsClose').click()");
  await evaluate("document.querySelector('#explorerTab').click()");
  await waitFor(()=>evaluate("!!document.querySelector('#explorer').shadowRoot?.querySelector('#familyExploreCube canvas')"),'explorer startup');
  await evaluate("document.querySelector('#explorer').explorerReady");
@@ -282,7 +306,7 @@ try{
    await evaluate(`(async()=>{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,view=host.physicalTurnTarget('explorer');
    document.getElementById('settingsOpen').click();
-   const slider=document.getElementById('explorerSettingsHost').shadowRoot.getElementById('viewAppearancefamily-explodeSpacing');
+   const slider=document.getElementById('viewAppearancefamily-explodeSpacing');
    const settings=slider.getRootNode();
    const grids=settings.getElementById('viewAppearancefamily-explodeOuterGrids');
    const menus=settings.getElementById('viewAppearancefamily-explodeMenus');
@@ -304,13 +328,13 @@ try{
      const control=settings.getElementById('viewAppearancefamily-'+name);
      control.value=value;control.dispatchEvent(new Event('input'));
    };
-   adjust('wireModelOpacityWhole',0);
+   adjust('opacityWhole',0);
    const edges=pixels();
    if(!edges.some((value,i)=>Math.abs(value-lined[i])>12))throw Error('Model opacity did not hide the fill');
    adjust('wireOpacityWhole',0);
    const invisible=pixels();
    if(!edges.some((value,i)=>Math.abs(value-invisible[i])>12))throw Error('Zero model opacity must preserve the wireframe');
-   adjust('wireOpacityWhole',85);adjust('wireModelOpacityWhole',100);
+   adjust('wireOpacityWhole',85);adjust('opacityWhole',100);
    const outline=settings.getElementById('viewAppearancefamily-outlineWhole');
    const whole=settings.getElementById('viewAppearancefamily-wireMergeWhole');
    const same=settings.getElementById('viewAppearancefamily-wireMergeSet');
@@ -413,7 +437,7 @@ try{
    const host=document.querySelector('#explorer'),root=host.shadowRoot,cube=host.physicalTurnTarget('explorer');
    root.getElementById('familyExplode').click();
    document.getElementById('settingsOpen').click();
-   const settings=document.getElementById('explorerSettingsHost').shadowRoot;
+   const settings=document;
    const speed=settings.getElementById('familyDemoSpeed'),spin=settings.getElementById('familyDemoSpin');
    if(Number(speed.min)>100||Number(speed.max)<2000||spin.min!=='0')throw Error('Demo slider range');
    speed.value='100';speed.dispatchEvent(new Event('input'));
@@ -524,22 +548,58 @@ try{
  }
 
  await evaluate("document.querySelector('#settingsOpen').click()");
- assert(await evaluate("document.querySelector('#settingsDialog').open && document.querySelector('#settingsDialog').dataset.settingsScope==='explorer'"));
- assert(await evaluate("!!document.querySelector('#explorerSettingsHost').shadowRoot.querySelector('#modelShape') && !document.querySelector('#explorer').shadowRoot.querySelector('.settings-content')"));
  assert(await evaluate(`(() => {
-   const explorer=document.querySelector('#explorerSettingsHost').shadowRoot;
-   [...explorer.querySelectorAll('.settings-sidebar button')].find(b=>b.textContent==='Controls').click();
-   [...explorer.querySelectorAll('.explorer-page-link')].find(b=>b.textContent==='Input >').click();
-   return !explorer.querySelector('#classicControls') && document.querySelector('#gameInputSource').checkVisibility()
-     && document.querySelector('#wideTurns').checkVisibility();
- })()`),'Explorer Input opens the shared controls');
+   const dialog=document.getElementById('settingsDialog');
+   const root=document.getElementById('explorer').shadowRoot;
+   if(!dialog.open || dialog.querySelectorAll('.settings-search').length!==1 || root.querySelector('.settings-sidebar'))return false;
+   const input=dialog.querySelector('.settings-search input');input.value='demo turn duration';
+   input.dispatchEvent(new Event('input'));
+   return dialog.querySelector('#familyDemoSpeed').checkVisibility() && !root.getElementById('familyDemoSpeed');
+ })()`),'Explorer demo is searchable in the shared navigator');
  await evaluate("document.querySelector('#settingsClose').click();document.querySelector('#settingsOpen').click()");
- await checkPaletteNavigation("document.querySelector('#explorerSettingsHost').shadowRoot");
- await evaluate("window.__model=document.querySelector('#explorerSettingsHost').shadowRoot.querySelector('#modelShape');__model.value='gameboy';__model.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#settingsClose').click();document.querySelector('#settingsOpen').click()");
- assert(await evaluate("document.querySelector('#explorerSettingsHost').shadowRoot.querySelector('#modelShape')===window.__model && __model.value==='gameboy'"));
+ await checkPaletteNavigation("document.querySelector('#settingsDialog')");
  await evaluate("document.querySelector('#settingsClose').click()");
  console.log('PASS: one settings dialog, live explorer controls and retained choices on reopen');
  assert(await evaluate("document.querySelector('#gamePage').hidden && !document.querySelector('#explorerPage').hidden"));
+ await evaluate(`(async()=>{
+   const host=document.getElementById('explorer'),view=host.physicalTurnTarget('explorer');
+   if(!view.explode.enabled)host.shadowRoot.getElementById('familyExplode').click();
+   const select=document.getElementById('viewAppearancefamilyOuter-whole');
+   select.value='solids';select.dispatchEvent(new Event('change'));
+   if(!await view.geometry.ready())throw view.geometry.error;
+   view.draw();
+   const packets=[];
+   view.explode.draw(packets,view.canvas.getBoundingClientRect());
+   const outer=packets.filter(p=>p.appearanceId==='familyOuter');
+   if(!outer.length || !outer.some(p=>p.lightingClass==='Solids') || outer.some(p=>!p.offset))
+     throw Error('Outer appearance must produce independent satellite geometry');
+   const entry=document.querySelector('script[type="module"][src]').src;
+   const {renderPackets}=await import(new URL('./render/pipeline.js',entry));
+   const gl=view.gl;
+   gl.useProgram(view.program);
+   gl.uniformMatrix3fv(view.uniforms.orientation,false,[1,0,0,0,1,0,0,0,1]);
+   gl.uniform2f(view.uniforms.scale,1,1);gl.uniform1f(view.uniforms.cameraDistance,0);
+   function rectangle(left,right,bottom,top,z,outlined){
+     const target=view.buffer(),vertices=[];
+     for(const [x,y] of [[left,bottom],[right,bottom],[right,top],[left,bottom],[right,top],[left,top]])
+       vertices.push(x,y,z,0,0,1,0,1,0);
+     view.upload(target,new Float32Array(vertices));
+     return {id:'fixture',type:gl.TRIANGLES,target,breathe:1,opacity:1,unlit:true,
+       wire:outlined?{outline:true,merge:true,color:[1,0,1],alpha:1,width:3,modelAlpha:0}:null};
+   }
+   const shapes=[rectangle(-.7,0,-.6,.6,.7,true),rectangle(-.25,.65,-.6,.6,-.7,true)];
+   const blocker=rectangle(-.4,.45,-.5,0,0,false);
+   function edge(items){
+     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+     renderPackets.call(view,items,{customLayers:false,layerOrder:[]});
+     const pixel=new Uint8Array(4);
+     gl.readPixels(Math.floor(gl.drawingBufferWidth/2)-1,Math.floor(gl.drawingBufferHeight*.4),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+     return pixel[0]>200 && pixel[2]>200;
+   }
+   if(edge(shapes) || !edge([...shapes,blocker]))throw Error('A solid between merged shapes must reveal the front border only where occluded');
+   view.draw();
+ })()`);
+ console.log('PASS: independent outer geometry and occlusion-aware merged outlines');
  assert(await evaluate(`(()=>{
    const root=document.querySelector('#explorer').shadowRoot;
    root.getElementById('packingPicker').open=true;
@@ -551,6 +611,15 @@ try{
  await waitFor(()=>evaluate("document.querySelector('#explorer').shadowRoot.getElementById('status').textContent.startsWith('0 matching packings')"),'transition branch range filters the packing picker');
  await evaluate("document.querySelector('#gameTab').click()");
  assert(await evaluate("!document.querySelector('#gamePage').hidden && document.querySelector('#control')===window.__canvas"));
+ await call('Page.navigate',{url:base+'/explorer/index.html'});
+ await waitFor(()=>evaluate("!!document.querySelector('#settingsPanel .settings-search input')"),'standalone Explorer settings ready');
+ await evaluate(`(()=>{
+   document.getElementById('settingsPanel').open=true;
+   const spin=document.getElementById('familyDemoSpin');
+   spin.value='0';spin.dispatchEvent(new Event('input'));
+   document.getElementById('resetFamilyDemo').click();
+   if(spin.value!=='6'||localStorage.getItem('stack-it-up.family-demo.spin-degrees')!=='6')throw Error('Demo reset did not restore the authored spin');
+ })()`);
  assert.deepEqual(errors,[]);
  console.log('PASS: real '+await evaluate('navigator.userAgent')+'; game/settings/explorer loading, tab reuse and WebGL context loss/recovery.');
 }finally{browser.stdio[3].end();server.closeAllConnections();browser.kill();await new Promise(r=>!browser.pid||browser.exitCode!==null||browser.signalCode!==null?r():browser.once('exit',r));await new Promise(r=>server.close(r));if(path.dirname(path.resolve(profile))!==path.resolve(tmpdir())||!path.basename(profile).startsWith('stack-browser-'))throw Error('Unsafe test profile path');await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}

@@ -20,6 +20,7 @@ assert.equal(oldOutline.outlineColor,'#123456');assert.equal(oldOutline.outlineW
 assert.equal(oldOutline.outlineWhole,0);
 assert(store.setViewAppearance('active','extraCenterColor','#123456'));
 assert(!store.setViewAppearance('active','extraCenterColor','red'));
+assert(!Object.hasOwn(JSON.parse(saved.get(key)).views,'stack'),'Reading Stack must not create a saved override when editing Active');
 assert.equal(store.getViewAppearance('stack').extraCenterColor,before.extraCenterColor);
 const extraReload=await import('../web/ui/view-appearance.js?extraReload');
 assert.equal(extraReload.getViewAppearance('active').extraCenterColor,'#123456');
@@ -76,6 +77,21 @@ try {
   }
 } finally {fixture.restore();}
 store.resetViewAppearance('active');assert.deepEqual(store.getViewAppearance('active').palette,shared.colors);
+store.setViewAppearance('reconstructed','effect','cel');
+store.useActiveAppearance();
+store.setViewAppearance('active','effect','ascii');
+const inherited=await import('../web/ui/view-appearance.js?inherited');
+assert.equal(inherited.hasViewAppearance('reconstructed'),false);
+assert.equal(inherited.getViewAppearance('reconstructed').effect,'ascii');
+inherited.setViewAppearance('reconstructed','effect','matte');
+assert.equal(inherited.hasViewAppearance('reconstructed'),true);
+assert.equal(inherited.getViewAppearance('active').effect,'ascii');
+assert.deepEqual(store.getViewAppearance('familyOuter'),store.getViewAppearance('family'));
+store.setViewAppearance('familyOuter','outlineWidth',4);
+store.setViewAppearance('family','outlineWidth',2);
+const outerReload=await import('../web/ui/view-appearance.js?outerReload');
+assert.equal(outerReload.getViewAppearance('familyOuter').outlineWidth,4);
+assert.equal(outerReload.getViewAppearance('family').outlineWidth,2);
 saved.set(key,JSON.stringify({version:999,views:{}}));
 const future=await import('../web/ui/view-appearance.js?future');future.setViewAppearance('active','effect','cel');
 assert.equal(JSON.parse(saved.get(key)).version,999,'Unknown preference versions remain intact');

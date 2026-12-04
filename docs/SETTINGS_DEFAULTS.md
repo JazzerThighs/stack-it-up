@@ -12,7 +12,9 @@ Opening settings, switching apps, or wrapping an existing explorer never reappli
 | `display` | Assembly and size for game active/stack, family, practice start and target cubes; UI theme |
 | `controls`, `orbit` | Shared input, feedback, camera and mouse settings |
 | `game` | Game rules, queue pool, game model/effect, transparency, grids and hints |
-| `explorer` | Initial filter ranges, mode, explorer model/effect, colors, transparency and visible cubes |
+| `freePlacement` | Bag piece IDs, randomizer, clears, gravity direction and timing |
+| `viewAppearance` | Per-view overrides for the seven appearance profiles |
+| `explorer` | Demo turn duration in milliseconds, camera spin in degrees per second, initial filter ranges, mode, explorer model/effect, colors, transparency and visible cubes |
 | `layerOrder` | Rendering layers, front to back; keep each layer exactly once |
 
 For example, change `appearance.cubieScale` from `100` to `80`,
@@ -51,17 +53,12 @@ startup choices. Keep startup-policy tests separate from this scenario fixture.
 
 ## One settings dialog
 
-Both game and explorer Settings buttons open the same modal. Its Game & shared and
-Explorer cubes contexts distinguish cube-specific controls. Shared stores remain live:
-changes to common appearance, input, palette and display preferences affect both apps.
-Explorer controls keep their existing listeners and scoped IDs inside the dialog;
-opening them does not recreate the explorer, packings, turn history or caches.
-The independently opened explorer page uses its own single settings surface.
+The gear opens the same navigator in all four modes. Family Explorer & Solver contains demo playback, visible cubes, color assignment and model export. These pages can load their live controls from either game. Shared input, theme and appearance editors have one home. Standalone Explorer retains its own settings surface.
 New-game confirmation remains a separate action dialog and reuses the game-rule controls.
 
 ## Cube appearance palettes
 
-Settings > Cube Appearances groups Active (Game), Stack (Game), Family Explorer, Start Cube (2 Packing), and Target Cube (2 Packing). Each page has a Color palette selector above the composition controls. Presets are authored in web/render/palette-presets.js; individual color edits show Custom. Selecting a preset affects only that view and is saved with its appearance profile. Standard Tetris is the startup palette; saved preferences still take precedence.
+Settings > Cube Appearances groups Active (Game), Reconstructed pieces (Game), Stack (Game), Family Explorer, Family Explorer outer cubes, Start Cube (2 Packing), and Target Cube (2 Packing). Each page has a Color palette selector above the composition controls. Presets are authored in web/render/palette-presets.js; individual color edits show Custom. Selecting a preset affects only that view and is saved with its appearance profile. Standard Tetris is the startup palette; saved preferences still take precedence.
 
 Piece color swatches sit directly below each view palette selector, followed
 by Extra Corners, Extra Edges, Extra Centers and Extra Core. The shared
@@ -85,3 +82,11 @@ direction rules, gyro tolerance, timing tradeoffs and physical validation.
 ## Stable setting IDs for menu design
 
 Every authored setting has an end-of-line `SID` comment in `startup-defaults.js`. Use these numbers to describe menu layouts; see [the complete setting ID index](SETTING_IDS.md). IDs in the 90000+ range are legacy-only or have no modern behavior. Hidden controls that still seed modern views retain normal IDs. Keep IDs stable when reordering settings or changing defaults.
+
+Use Active appearance makes reconstructed pieces follow the current piece again, including future edits. Reset this view restores the authored appearance for that profile.
+
+Free Placement rules can be edited before starting a Free Placement game. Reset Free Placement rules restores the authored pool, randomizer, clear and gravity options. A running game deals a new preview queue if its bag configuration changes. Reset demo settings restores the authored turn duration and spin speed. Both commands save the restored values on the current device.
+
+When adding a startup setting, assign its SID in the defaults function and run `node tools/generate-setting-ids.mjs`. The settings suite verifies the index against every authored key, including the Touch Camera Mode choice.
+
+Family Explorer outer cubes follow the center appearance until first customized. One outer profile styles all six satellites. Spacing, outer grid visibility, and physical controls belong to the exploded scene under Family Explorer.

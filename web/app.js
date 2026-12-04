@@ -603,8 +603,8 @@ $("gravityMode").onchange = () => {
   engine.game_set_gravity(+$("gravityMode").value);
   update();
 };
-$("openHowToPlay").onclick = () => openSharedSettings("game", "howToPlay");
-$("settingsOpen").onclick = () => openSharedSettings($("gamePage").hidden && $("freePage").hidden?'explorer':'game');
+$("openHowToPlay").onclick = () => openSharedSettings("howToPlay");
+$("settingsOpen").onclick = () => openSharedSettings();
 $("settingsClose").onclick = () => $("settingsDialog").close();
 const requestNew = $("new").onclick;
 $("new").onclick = () => {
@@ -684,7 +684,7 @@ $('bluetoothOpen').onclick = () => {
     source.value = 'bluetooth';
     source.dispatchEvent(new Event('change', {bubbles:true}));
   }
-  openSharedSettings('game', 'cubeInputSettings');
+  openSharedSettings('cubeInputSettings');
 };
 initializeGameplay(context);
 selectMode("face");

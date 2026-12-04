@@ -17,16 +17,31 @@ export function createStartupDefaults() {
 
   return {
     // Independent view overrides. Empty entries inherit the shared defaults below.
-    // Keys: active, stack, family, start, target. Each accepts appearance fields,
+    // Keys: active, reconstructed, stack, family, familyOuter, start, target. Each accepts appearance fields,
     // palette (10 hex colors, including slot 0), size (50–160), opacity (0–100),
     // modelShape (angular/jelly/gameboy/text), effect (jelly/dither/matte/cel/ascii).
     // whole/fragments/extras each accept whole, cubies, or solids.
     viewAppearance: {
       active: {}, // SID 1001: viewAppearance.active
+      reconstructed: {}, // SID 1006: viewAppearance.reconstructed
       stack: {}, // SID 1002: viewAppearance.stack
+      familyOuter: {}, // SID 1007: viewAppearance.familyOuter
       family: {}, // SID 1003: viewAppearance.family
       start: {}, // SID 1004: viewAppearance.start
       target: {}, // SID 1005: viewAppearance.target
+    },
+    freePlacement: {
+      gravity: 'off', // SID 11001: freePlacement.gravity
+      timing: 'clear', // SID 11002: freePlacement.timing
+      randomizer: 'bag', // SID 11003: freePlacement.randomizer
+      pool: [1,2,3,4,5,6,7,8,9], // SID 11004: freePlacement.pool
+      freeFullFace: true, // SID 11005: freePlacement.freeFullFace
+      freeFullSlice: true, // SID 11006: freePlacement.freeFullSlice
+      freeRingFace: false, // SID 11007: freePlacement.freeRingFace
+      freeRingSlice: false, // SID 11008: freePlacement.freeRingSlice
+      freeSliceGravity: true, // SID 11009: freePlacement.freeSliceGravity
+      freePlaneGravity: false, // SID 11010: freePlacement.freePlaneGravity
+      freeOneStep: false, // SID 11011: freePlacement.freeOneStep
     },
     // Reorder these layer IDs; every listed ID must appear exactly once.
     // Used when game.customLayers is true; see ui/settings.js for layer labels.
@@ -501,6 +516,8 @@ export function createStartupDefaults() {
       // "cel" = Cel shaded.
       // "ascii" = ASCII.
       "pieceAppearance": "jelly", // SID 10074: explorer.pieceAppearance
+      familyDemoSpeed: 100, // SID 10076: explorer.familyDemoSpeed (milliseconds)
+      familyDemoSpin: 6, // SID 10077: explorer.familyDemoSpin (degrees per second)
       "targetComposite": true // SID 10075: explorer.targetComposite
     }
   };

@@ -14,6 +14,7 @@
     "node tests/explorer-worker-smoke.mjs",
     "node tests/geometry-worker.mjs",
     "node tests/explorer-mesh-cache.mjs",
+    "node tools/generate-setting-ids.mjs --check",
     "node tests/startup-defaults.mjs",
     "node tests/defaults-customization.mjs",
     "node tests/settings-authoring.mjs",
@@ -158,6 +159,7 @@
   ],
   "settings": [
     "node tests/extra-colors.mjs",
+    "node tools/generate-setting-ids.mjs --check",
     "node tests/startup-defaults.mjs",
     "node tests/defaults-customization.mjs",
     "node tests/settings-authoring.mjs",

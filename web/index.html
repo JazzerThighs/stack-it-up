@@ -325,15 +325,14 @@
 <input id="combined" type="checkbox" checked hidden />
 <p class="muted">Changes apply immediately unless you are setting up a new game. Unavailable options keep their values. Appearance preferences marked shared also affect the explorer.</p>
 <nav class="settings-nav" aria-label="Settings categories">
-<button type="button" id="navfreeSettings" hidden>Free Placement rules</button>
-<button type="button" id="navgameplaySettings" data-settings-target="gameplaySettings">Rules</button>
-<button type="button" id="navcontrolSettings" data-settings-target="controlSettings">Controls</button>
-<button type="button" id="navhintSettings" data-settings-target="hintSettings">Hints</button>
-<button type="button" id="navappearanceSettings" data-settings-target="appearanceSettings">Appearance</button>
-<button type="button" id="navvisibilitySettings" data-settings-target="visibilitySettings">Visibility</button>
-<button type="button" id="navinfoSettings" data-settings-target="infoSettings">Game info</button>
+<button type="button" id="navgameRules">Game rules</button>
+<button type="button" id="navcontrolSettings">Camera &amp; input</button>
+<button type="button" id="navviewportSettings">Viewport &amp; interface</button>
+<button type="button" id="navinfoSettings">Session &amp; tools</button>
 </nav>
-<fieldset id="freeSettings" class="settings-section" hidden><legend>Free Placement rules</legend>
+<fieldset id="gameRules" class="settings-section"><legend>Game rules</legend>
+<fieldset id="freeSettings"><legend>Free Placement rules</legend>
+<button id="resetFreeRules" type="button">Reset Free Placement rules</button>
 <fieldset><legend>Plane clears</legend>
 <label><input id="freeFullFace" type="checkbox" checked> Full face clears</label>
 <label><input id="freeRingFace" type="checkbox"> Ring face clears</label>
@@ -363,8 +362,8 @@
 </fieldset>
 </fieldset>
 <div id="gameplayHome">
-<details id="gameplaySettings" class="settings-section" open>
-<summary>Gameplay<small>Debug, clears, gravity and piece freedom</small>
+<details id="gameplaySettings" open>
+<summary>Stack It Up rules<small>Debug, clears, gravity and piece freedom</small>
 </summary>
 <div class="settings-section-body">
 <p id="rulesEditStatus" class="setting-reason" role="status" hidden>
@@ -660,8 +659,9 @@
 </div>
 </details>
 </div>
+</fieldset>
 <details id="controlSettings" class="settings-section">
-<summary>Controls and camera<small>Input, orbit and projection</small>
+<summary>Camera &amp; input<small>Input, orbit and projection</small>
 </summary>
 <div class="settings-section-body">
 <fieldset id="cubeInputSettings">
@@ -857,7 +857,8 @@
 <p class="muted">Drag a sticker to turn. Shift-drag for wide turns. Drag outside the cube or right-drag to orbit. C: hold.</p>
 </div>
 </details>
-<details id="hintSettings" class="settings-section">
+<fieldset id="viewportSettings" class="settings-section"><legend>Viewport &amp; interface</legend>
+<details id="hintSettings">
 <summary>Hints and analysis<small>Hover feedback and queue search</small>
 </summary>
 <div class="settings-section-body">
@@ -900,7 +901,7 @@
 </fieldset>
 </div>
 </details>
-<details id="appearanceSettings" class="settings-section">
+<details id="appearanceSettings">
 <summary>Appearance<small>Style, color, lighting and motion</small>
 </summary>
 <div class="settings-section-body">
@@ -1036,7 +1037,7 @@
 </fieldset>
 </div>
 </details>
-<details id="visibilitySettings" class="settings-section">
+<details id="visibilitySettings">
 <summary>Visibility and layers<small>Transparency, grids and depth</small>
 </summary>
 <div class="settings-section-body">
@@ -1160,9 +1161,19 @@
 </fieldset>
 </div>
 </details>
+          <details id="faceMapSettings" class="face-card" open>
+            <summary>Face map <span>Faces & middle slices</span>
+</summary>
+            <label><input id="stageFaceMap" type="checkbox" /> Show combined cube beside face map</label><p class="muted">One cube shows the active pieces and stack; the other panel shows live face maps. Drag a turn to fill and drain the cells.</p><div class="setting-row"><label for="faceMapSize">Face map size <output id="faceMapSizeValue" for="faceMapSize">104px</output></label><input id="faceMapSize" type="range" min="64" max="200" step="1" value="104" aria-describedby="faceMapSizeHelp"><p class="muted" id="faceMapSizeHelp">Size of each face and slice grid in both map panels. M, E and S look inward from L, D and F; each includes the core.</p></div><div class="net" id="net">
+</div>
+            <p class="map-note">
+              Pink outlines mark active pieces overlapping the stack.
+            </p>
+          </details>
+</fieldset>
 <details class="settings-section" id="infoSettings">
         <summary>
-          Game information<small>Statistics, face map and rules</small>
+          Session &amp; tools<small>Statistics, face map and rules</small>
         </summary>
         <div class="settings-section-body">
           <div class="settings-stats">
@@ -1177,15 +1188,6 @@
             <p id="inventory" class="muted">
 </p>
           </div>
-          <details class="face-card" open>
-            <summary>Face map <span>Faces & middle slices</span>
-</summary>
-            <label><input id="stageFaceMap" type="checkbox" /> Show combined cube beside face map</label><p class="muted">One cube shows the active pieces and stack; the other panel shows live face maps. Drag a turn to fill and drain the cells.</p><div class="setting-row"><label for="faceMapSize">Face map size <output id="faceMapSizeValue" for="faceMapSize">104px</output></label><input id="faceMapSize" type="range" min="64" max="200" step="1" value="104" aria-describedby="faceMapSizeHelp"><p class="muted" id="faceMapSizeHelp">Size of each face and slice grid in both map panels. M, E and S look inward from L, D and F; each includes the core.</p></div><div class="net" id="net">
-</div>
-            <p class="map-note">
-              Pink outlines mark active pieces overlapping the stack.
-            </p>
-          </details>
           <details class="help" id="howToPlay">
             <summary>How to play <span>Building, clearing and controls</span></summary>
             <div class="help-grid">

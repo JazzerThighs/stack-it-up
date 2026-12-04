@@ -27,11 +27,12 @@ export function renderPackets(packets, context) {
   const gl = this.gl;
   packets=wireframePackets(this,hoverIdentityPackets(this,packets));
   const rebuilding=packets.some(p=>p.appearanceId==='reconstructed');
-  const mixed=(scopedGame&&this.combined)||rebuilding;
-  const profiles=mixed?[getViewAppearance('stack',this),getViewAppearance('active',this)]:null;
+  const exploded=packets.some(p=>p.appearanceId==='familyOuter');
+  const mixed=exploded || (scopedGame&&this.combined)||rebuilding;
+  const profiles=exploded?[getViewAppearance('family'),getViewAppearance('familyOuter')]:mixed?[getViewAppearance('stack',this),getViewAppearance('active',this)]:null;
   if(rebuilding)profiles.push(getViewAppearance('reconstructed',this));
   packets=packets.map(p=>{
-    const owner=p.appearanceId==='reconstructed'?3:p.id==='stack'?1:['active','centers','floating'].includes(p.id)?2:0;
+    const owner=exploded?(p.appearanceId==='familyOuter'?2:1):p.appearanceId==='reconstructed'?3:p.id==='stack'?1:['active','centers','floating'].includes(p.id)?2:0;
     const profile=mixed&&owner?profiles[owner-1]:null;
     return {...p,owner,profile,positionalLighting:lightingMode(p,profile?.modelShape||this.modelShape,profile||visualSettings)};
   });
@@ -46,6 +47,7 @@ export function renderPackets(packets, context) {
   if(screenPass) screenPass.begin(this.canvas.width,this.canvas.height);
   gl.useProgram(this.program);
   gl.uniform1i(this.uniforms.outlineDepth,3);
+  gl.uniform1i(this.uniforms.solidDepth,4);
   gl.uniform1i(this.uniforms.mixedEffects,mixed?1:0);
   gl.uniform1i(this.uniforms.appearance,appearanceIndex(this.appearance));
   gl.uniform1f(this.uniforms.pixelRatio,pixelRatio);
@@ -137,7 +139,7 @@ export function renderPackets(packets, context) {
     flush();
     if(outlines.length){
       this.outlineMask??=new OutlineMask(gl);
-      this.outlineMask.render(outlines,this,draw,pixelRatio);
+      this.outlineMask.render(outlines,this,draw,pixelRatio,items.filter(p=>p.type===gl.TRIANGLES && !translucent(p)));
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);

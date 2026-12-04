@@ -4,9 +4,10 @@ export class OutlineMask {
   constructor(gl){
     this.gl=gl;
     this.depth=gl.createTexture();
+    this.blockers=gl.createTexture();
     this.framebuffer=gl.createFramebuffer();
   }
-  render(packets,view,draw,pixelRatio){
+  render(packets,view,draw,pixelRatio,solids){
     const gl=this.gl,u=view.uniforms;
     const scene=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
     const [, ,width,height]=gl.getParameter(gl.VIEWPORT);
@@ -16,18 +17,29 @@ export class OutlineMask {
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(p);
     }
-    gl.activeTexture(gl.TEXTURE0+3);
-    for(const group of groups.values()){
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,this.framebuffer);
-      if(this.width!==width || this.height!==height){
-        gl.bindTexture(gl.TEXTURE_2D,this.depth);
+    gl.activeTexture(gl.TEXTURE0+4);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,this.framebuffer);
+    if(this.width!==width || this.height!==height){
+      for(const texture of [this.depth,this.blockers]){
+        gl.bindTexture(gl.TEXTURE_2D,texture);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,width,height,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
-        gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.depth,0);
-        gl.drawBuffers([gl.NONE]);
-        this.width=width;this.height=height;
       }
+      this.width=width;this.height=height;
+    }
+    gl.bindTexture(gl.TEXTURE_2D,null);
+    gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.blockers,0);
+    gl.drawBuffers([gl.NONE]);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniform1i(u.outlineMode,1);
+    for(const p of solids)draw(p);
+    gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.depth,0);
+    gl.bindTexture(gl.TEXTURE_2D,this.blockers);
+    gl.activeTexture(gl.TEXTURE0+3);
+    for(const group of groups.values()){
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,this.framebuffer);
       gl.bindTexture(gl.TEXTURE_2D,null);
       gl.depthMask(true);
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -47,10 +59,13 @@ export class OutlineMask {
     }
     gl.uniform1i(u.outlineMode,0);
     gl.bindTexture(gl.TEXTURE_2D,null);
+    gl.activeTexture(gl.TEXTURE0+4);
+    gl.bindTexture(gl.TEXTURE_2D,null);
     gl.activeTexture(gl.TEXTURE0);
   }
   destroy(){
     this.gl.deleteFramebuffer(this.framebuffer);
     this.gl.deleteTexture(this.depth);
+    this.gl.deleteTexture(this.blockers);
   }
 }

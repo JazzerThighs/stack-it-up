@@ -57,8 +57,7 @@ export function bindApplicationTabs({$,mountExplorer,packingProgress,startupChec
     const token=++revision,explorer=screen==='explorer'||screen==='solver';
     document.querySelector('main').classList.toggle('explorer-active',explorer);
     $('freePage').hidden=screen!=='free';$('gamePage').hidden=screen!=='game';$('explorerPage').hidden=!explorer;
-    for(const id of ['freeSettings','navfreeSettings']) $(id).hidden=screen!=='free';
-    for(const id of ['gameplayHome','navgameplaySettings','navinfoSettings','infoSettings']) $(id).hidden=screen==='free';
+    for(const id of ['navinfoSettings','infoSettings']) $(id).hidden=screen==='free';
     $('explorerPage').setAttribute('aria-labelledby',screen==='solver'?'solverTab':'explorerTab');
     for(const [id,name]of screens){const button=$(id);button.setAttribute('aria-current',name===screen?'page':'false');button.setAttribute('aria-selected',String(name===screen));button.tabIndex=0;}
     $('screenSelect').textContent=screens.find(s=>s[1]===screen)[2]+' ▾';

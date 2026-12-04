@@ -189,6 +189,8 @@
     "stageFaceMap": false
   },
   "explorer": {
+    "familyDemoSpeed": 100,
+    "familyDemoSpin": 6,
     "familySelect": "",
     "navigationTarget": "start",
     "countMinO": "0",
@@ -265,6 +267,11 @@
     "modelShape": "angular",
     "pieceAppearance": "jelly",
     "targetComposite": true
+  },
+  "freePlacement": {
+    "gravity": "off", "timing": "clear", "randomizer": "bag", "pool": [1,2,3,4,5,6,7,8,9],
+    "freeFullFace": true, "freeFullSlice": true, "freeRingFace": false, "freeRingSlice": false,
+    "freeSliceGravity": true, "freePlaneGravity": false, "freeOneStep": false
   },
   "viewAppearance": {
     "active": {},

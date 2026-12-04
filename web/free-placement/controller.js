@@ -18,7 +18,8 @@ import {transform} from './pose.js';
 
 export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   let board, piece, mask, occupied, queue, placed, clears, held, holdUsed, autoHeld, over;
-  let state, hud, maps, settings, drawPiece, resolving=false;
+  let state, hud, maps, drawPiece, resolving=false;
+  const settings=bindFreeRules($,()=>{if(state)dealQueue();});
   const controls = [];
   let cancelGesture;
   const scene = Object.create(context, {
@@ -165,7 +166,6 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   function show() {
     if (!context.engine || !context.state) return;
     if (state) {layout();return;}
-    settings=bindFreeRules($,dealQueue);
     hud=createPieceHud(id=>$('free'+id[0].toUpperCase()+id.slice(1)));
     maps=createGameFacemaps([$('freeLayers')]);
     for (const [canvas,labels,stack] of [['freeBoard','freeLabels',false],['freeStack','freeStackLabels',true]]) {

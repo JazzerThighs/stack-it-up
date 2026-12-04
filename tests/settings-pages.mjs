@@ -69,7 +69,7 @@ assert.equal(doc.getElementById('poolPiece10'),originalQueue);
 // Disabled nested fieldsets retain their real controls and block their page links.
 doc.getElementById('gravityDirectionOptions').disabled=true;
 openSettingsPage('gameplaySettings');
-const gravityLink=doc.querySelectorAll('.settings-page-link').find(b=>b.textContent==='Gravity ›');gravityLink.onclick();
+const gravityLink=originalRules.querySelectorAll('.settings-page-link').find(b=>b.textContent==='Gravity ›');gravityLink.onclick();
 const direction=doc.querySelectorAll('.settings-page-link').find(b=>b.textContent==='Direction ›');assert(direction.disabled);
 // The same controls move into the setup dialog, then remain navigable there.
 main.open=false;setup.open=true;doc.getElementById('setupRules').append(originalRules);
@@ -92,6 +92,9 @@ const search=main.querySelector('.settings-search').querySelector('input');
 search.value='poolPiece10';search.listeners.input[0]();
 assert(visibleUnits().some(e=>e.querySelector('#poolPiece10')===originalQueue));
 assert.equal(doc.getElementById('poolPiece10'),originalQueue);
+const result=visibleUnits().find(e=>e.querySelector('#poolPiece10'));
+result.querySelector('.settings-result-link').onclick();
+assert.equal(search.value,'');assert(visibleUnits().some(e=>e.querySelector('#poolPiece10')===originalQueue));
 search.value='no-such-setting-xyz';search.listeners.input[0]();
 assert.equal(visibleUnits().length,0);
 assert.equal(main.querySelector('.settings-search').querySelector('span').textContent,'No matching settings');
@@ -100,7 +103,7 @@ category.onclick();assert.equal(search.value,'');assert.equal(visibleUnits().len
 assert.equal(category.getAttribute('aria-current'),'true');
 main.open=false;setup.open=true;doc.getElementById('setupRules').append(originalRules);
 openSettingsPage('gameplaySettings',true);
-assert(setup.querySelector('.settings-sidebar').children.find(b=>b.textContent==='Layer order').hidden);
+assert(!setup.querySelector('.settings-sidebar').children.some(b=>b.textContent==='Layer order'));
 console.log('PASS: settings search, empty state, category selection and setup scope preserve live controls.');
 
 setup.open=false;main.open=true;doc.getElementById('gameplayHome').append(originalRules);
@@ -109,7 +112,7 @@ const appearanceCategory=main.querySelector('.settings-sidebar').children.find(b
 const activeCategory=main.querySelector('.settings-sidebar').children.find(b=>b.textContent==='Active (Game)');
 assert(!appearanceCategory.hidden);assert(activeCategory.hidden);
 appearanceCategory.onclick();assert(!activeCategory.hidden);
-for(const view of ['active','stack','family','start','target']){
+for(const view of ['active','reconstructed','stack','family','familyOuter','start','target']){
  openSettingsPage('viewAppearance'+view);
  const preset=doc.getElementById('viewAppearance'+view+'-palettePreset');
  assert(visibleUnits().some(e=>e.querySelector('#'+preset.id)===preset),'Palette selector is on the view page');
@@ -120,4 +123,4 @@ for(const view of ['active','stack','family','start','target']){
   assert.deepEqual(control.children.map(c=>c.value),['whole','cubies','solids']);
  }
 }
-console.log('PASS: all five appearance pages expose three independent composition selectors.');
+console.log('PASS: all seven appearance pages expose three independent composition selectors.');

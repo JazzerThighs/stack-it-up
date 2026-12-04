@@ -91,7 +91,7 @@ export function initializeSettings(value) {
     $(id).addEventListener('input', refreshSettings);
     $(id).addEventListener('change', refreshSettings);
   }
-  for (const id of ['gameplaySettings','controlSettings','hintSettings','appearanceSettings','visibilitySettings','infoSettings']) {
+  for (const id of ['gameRules','controlSettings','viewportSettings','infoSettings']) {
     $('nav' + id).onclick = () => {
       openSettingsPage(id);
     };

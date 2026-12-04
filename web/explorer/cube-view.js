@@ -1,4 +1,5 @@
 import {getViewAppearance,hasViewAppearance,withViewAppearance,appearanceViewFor} from '../ui/view-appearance.js';
+import {createGeometryPreparation} from '../workers/geometry-preparation.js';
 import {WorkerGeometry,partitionKey} from './worker-geometry.js';
 import {cubieScale} from '../render/cubie-size.js';
 import {extraCubieColor,extraColorFields} from '../render/extra-colors.js';
@@ -207,11 +208,16 @@ export class PackingCube extends Renderer {
     this.currentAnimation = animation;
     const out = [];
     if ((this.familyExploration||this.connected) && this.meshGenerator) {
-      const signature=JSON.stringify([this.explode?.enabled,this.familyExploration,cells,cells.map(c=>c?.solidRotation),cells.map(c=>c?.assemblyOrigin),this.modelShape,this.explorationSolids,this.explorationGray,this.fixedPieceColors,this.individualPieces,this.assembly,this.detectionFilters,solidStyleKey(),jellyStyleKey(),extraColorFields.map(k=>visualSettings[k]),PALETTE]);
+      const outer=this.explode?.enabled && hasViewAppearance('familyOuter')?withViewAppearance('familyOuter',this,config=>({
+        shape:config.modelShape,settings:{...visualSettings},palette:{...PALETTE},
+        assembly:this.lockedAssembly || {whole:config.whole,fragments:config.fragments,extras:config.extras},
+        solids:!this.lockedAssembly && [config.whole,config.fragments,config.extras].includes('solids'),gray:!!config.solidGray
+      })):null;
+      const signature=JSON.stringify([outer,this.explode?.enabled,this.familyExploration,cells,cells.map(c=>c?.solidRotation),cells.map(c=>c?.assemblyOrigin),this.modelShape,this.explorationSolids,this.explorationGray,this.fixedPieceColors,this.individualPieces,this.assembly,this.detectionFilters,solidStyleKey(),jellyStyleKey(),extraColorFields.map(k=>visualSettings[k]),PALETTE]);
       if(typeof Worker!=='undefined') {
         if(!this.geometry)this.geometry=new WorkerGeometry(this,()=>new Worker(new URL('../workers/geometry-worker.js',import.meta.url),{type:'module'}));
-        const workerKey=signature+':'+(this.assembly==='retained'||this.assembly?.fragments==='whole'?JSON.stringify(this.initial):'');
-        this.geometry.sync(cells,animation,workerKey);
+        const workerKey=signature+':'+(this.assembly==='retained'||this.assembly?.fragments==='whole'||outer?.assembly?.fragments==='whole'?JSON.stringify(this.initial):'');
+        this.geometry.sync(cells,animation,workerKey,outer);
         this.invalidate();this.onFrame?.(cells,animation,workerKey);return;
       }
       if(signature!==this.explorationSignature) {
@@ -235,6 +241,12 @@ export class PackingCube extends Renderer {
         // Defer cutting/uploading motion layers until that turn is actually used.
         this.motionFragments=fragments;
         if(this.explode?.enabled)this.explode.upload(fragments.map((mesh,i)=>exposedFragment(mesh,i,()=>true)));
+        if(outer)withViewAppearance('familyOuter',this,()=>{
+          this.prepareOuter??=createGeometryPreparation(this.meshGenerator);
+          const result=this.prepareOuter({...outer,key:signature,cells,initial:this.initial,isolated:true,
+            fixedColors:this.fixedPieceColors,individual:false,filters:this.detectionFilters||{}});
+          this.explode.uploadOuter(result.isolated,result.fixed);
+        });
         this.motionRetained=retained;
         this.motionPartitions=new Set();
         this.upload(this.solid,joinMeshes(turningGeometry));

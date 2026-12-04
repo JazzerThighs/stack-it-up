@@ -55,15 +55,12 @@
 .settings-paged .setting-row label { margin-bottom:0; display:flex; align-items:flex-start; gap:10px; }
 .settings-paged .setting-row .setting-reason { margin:0 0 8px 36px; font-size:14px; line-height:1.45; }
 
-/* One settings dialog, with explicit cube contexts. */
-.settings-contexts{display:flex;gap:8px;flex-wrap:wrap}
-.settings-contexts button[aria-pressed="true"]{background:var(--mint);color:#163023}
-.shared-explorer-settings{flex:1 1 auto;min-height:0;overflow:hidden}
-#settingsDialog[data-settings-scope="explorer"] > .settings-page-toolbar,
-#settingsDialog[data-settings-scope="explorer"] > .settings-page-body,
-#settingsDialog[data-settings-scope="explorer"] > .settings-workbench,
-#settingsDialog[data-settings-scope="explorer"] > .settings-search,
-#settingsDialog[data-settings-scope="explorer"] > .settings-actions{display:none!important}
+.settings-paged .settings-result-link{display:none}
+.settings-paged .settings-search-result::before{display:none}
+.settings-paged .settings-search-result > .settings-result-link{display:block;text-align:left;font-size:12px;min-height:28px;padding:2px 0;margin-bottom:6px;background:transparent;color:var(--mint);border:0;text-decoration:underline}
+.settings-result-link::after{content:attr(data-path)}
+#explorerSettings .setting-row{display:grid;gap:12px}
+#explorerSettings .setting-row label{flex-wrap:wrap;align-items:center}
 
 .settings-paged > .settings-workbench{flex-shrink:1}
 .settings-paged .settings-page-unit{padding:12px 8px;margin:0;border-bottom:1px solid #839eaa22}
@@ -71,3 +68,8 @@
 .settings-paged .style-selector-box{border:0;border-radius:0;padding:0;margin:0}
 .settings-paged .settings-page-link{border:0;border-radius:3px;background:#839eaa12}
 .settings-paged .settings-workbench .settings-page-body{min-width:0}
+
+@media(max-width:680px){
+  .settings-paged .settings-workbench{display:flex;flex-direction:column}
+  .settings-paged .settings-sidebar{display:none}
+}

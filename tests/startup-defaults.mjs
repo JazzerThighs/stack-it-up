@@ -42,3 +42,27 @@ for(const scope of ['game','explorer']){
  for(const id of Object.keys(startupDefaults[scope]))assert(html.includes(`id="${id}"`),`${scope}.${id} exists`);
 }
 console.log('PASS: curated defaults precede saved preferences, resets use curated values, startup runs once per root and every default names a real setting.');
+
+// Exercise a customized bag and partial legacy preferences independently of the game.
+const {bindFreeRules}=await import('../web/free-placement/settings.js');
+const free=new Map();
+const control=id=>{if(!free.has(id))free.set(id,{});return free.get(id);};
+const persisted=new Map();
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>persisted.get(key)??null,setItem:(key,v)=>persisted.set(key,v)}});
+Object.assign(startupDefaults.freePlacement,{gravity:'random',pool:[2,8],freeFullFace:false});
+assert.deepEqual(bindFreeRules(control,()=>{}).pool(),[2,8]);
+assert.equal(control('freeGravity').value,'random');
+assert.equal(control('freeFullFace').checked,false);
+persisted.set('stack-it-up.free-placement.settings.v1',JSON.stringify({gravity:'2',rings:true}));
+persisted.set('stack-it-up.free-placement.settings.v2',JSON.stringify({pool:[10],freeRingFace:false}));
+assert.deepEqual(bindFreeRules(control,()=>{}).pool(),[3,4]);
+assert.equal(control('freeGravity').value,'down');
+assert.equal(control('freeTiming').value,'always');
+assert.equal(control('freeRingFace').checked,false);
+assert.equal(control('freeRingSlice').checked,true);
+console.log('PASS: Free Placement uses authored defaults, restores paired bags and preserves explicit false overrides.');
+
+control('resetFreeRules').onclick();
+assert.deepEqual(bindFreeRules(control,()=>{}).pool(),[2,8]);
+assert.equal(control('freeGravity').value,'random');
+assert.equal(control('freeRingSlice').checked,startupDefaults.freePlacement.freeRingSlice);

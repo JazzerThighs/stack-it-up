@@ -11,7 +11,7 @@ vec3 rotate(vec3 p){return orientation*p;}
 void main(){int corner=gl_VertexID%3;triangleEdge=vec3(corner==0,corner==1,corner==2);vec3 cell=floor(position+vec3(.5));vec3 local=cell+(position-cell)*breath+normal*surfacePulse;vec3 p=rotate((fixedShape?modelRotation*(cell*modelScale)+(local-cell)*modelScale:modelRotation*(local*modelScale))+modelOffset);float w=cameraDistance>0.?1.-p.z/cameraDistance:1.;float clipZ=cameraDistance>0.?((21./19.)*(cameraDistance-p.z)-40./19.)/cameraDistance:-p.z/8.;viewPosition=p;gl_Position=vec4(p.xy*scale,clipZ,w);n=rotate(fixedShape?normal:modelRotation*normal);rgb=color;coverageAnchor=coveragePosition;}`;
 const FS = `#version 300 es
 precision highp float;
-uniform int outlineMode;uniform highp sampler2D outlineDepth;uniform float outlineRadius;
+uniform int outlineMode;uniform highp sampler2D outlineDepth,solidDepth;uniform float outlineRadius;
 in vec3 triangleEdge; uniform float wireWidth,wireAlpha,wireModelAlpha; uniform vec3 wireColor;
 in vec3 viewPosition;in vec3 n;in vec3 rgb;uniform bool gameboyLighting;uniform int ditherSeed;flat in vec3 coverageAnchor;uniform bool screenDoor;uniform bool unlit;uniform float opacity;uniform int appearance;uniform float pixelRatio;
 uniform vec3 lightDirection;
@@ -36,7 +36,12 @@ if(outlineMode==2){
     float angle=float(i)*.39269908;
     vec2 delta=vec2(cos(angle),sin(angle))*max(1.,outlineRadius);
     ivec2 q=p+ivec2(round(delta));
-    if(all(greaterThanEqual(q,ivec2(0))) && all(lessThan(q,size)) && texelFetch(outlineDepth,q,0).r==1.)
+    if(any(lessThan(q,ivec2(0))) || any(greaterThanEqual(q,size)))continue;
+    float neighbor=texelFetch(outlineDepth,q,0).r;
+    float blocker=texelFetch(solidDepth,q,0).r;
+    // A hidden neighbor cannot continue the visible silhouette. Keep the
+    // border of the foreground piece without tracing the occluder itself.
+    if(neighbor==1. || (neighbor>blocker+.000001 && gl_FragCoord.z<=blocker+.000001))
       coverage=min(1.,outlineRadius);
   }
   if(coverage==0.)discard;

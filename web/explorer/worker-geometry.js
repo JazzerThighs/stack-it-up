@@ -16,7 +16,8 @@ export class WorkerGeometry {
     this.retry.onclick=()=>{this.failedToken=null;this.error=null;view.setState(view.cells,view.currentAnimation);};
     view.status.parentElement?.append(this.retry);
   }
-  sync(cells,animation,key){
+  sync(cells,animation,key,outer=null){
+    this.outer=outer;
     this.base={key,cells,initial:this.view.initial,shape:this.view.modelShape,assembly:this.view.assembly,
       settings:{...visualSettings},palette:{...PALETTE},
       solids:this.view.explorationSolids,gray:this.view.explorationGray,fixedColors:this.view.familyExploration?this.view.fixedPieceColors:true,
@@ -31,12 +32,17 @@ export class WorkerGeometry {
     const revision=++this.revision,started=performance.now();
     this.token=token;this.pending=true;this.error=null;this.refreshStatus();
     const request=structuredClone({...this.base,isolated:view.explode?.enabled && this.readyKey!==key,cells:packCells(this.base.cells),initial:packCells(this.base.initial),...(move===undefined?{}:{move})});
-    this.task=Promise.resolve().then(()=>{
+    const outerRequest=request.isolated && this.outer?{...request,...this.outer,key:key+':outer',outerCube:true,move:undefined}:null;
+    this.task=Promise.resolve().then(async()=>{
       if(this.disposed||this.revision!==revision)return null;
       this.client??=createGeometryClient(this.createWorker());
-      return this.client.request(request);
-    }).then(result=>{
-      if(!result||this.disposed||this.revision!==revision)return false;
+      const center=await this.client.request(request);
+      if(!center || this.disposed || this.revision!==revision)return null;
+      const outer=outerRequest?await this.client.request(outerRequest):null;
+      return [center,outer];
+    }).then(results=>{
+      if(!results||this.disposed||this.revision!==revision)return false;
+      const [result,outer]=results;
       const uploadStarted=performance.now();
       const upload=(target,mesh)=>{view.upload(target,unpack(mesh));};
       if(this.readyKey!==key){
@@ -44,6 +50,7 @@ export class WorkerGeometry {
         view.explorationLayers??=Array.from({length:45},()=>view.buffer());
         upload(view.solid,result.solid);
         if(result.isolated)view.explode.upload(result.isolated.map(unpack));
+        if(outer)view.explode.uploadOuter(outer.isolated.map(unpack),outer.fixed.map(unpack));
         result.fixed.forEach((mesh,i)=>upload(view.fixedSolidBuffers[i],mesh));
         view.motionPartitions=new Set();this.readyKey=key;this.readyCells=this.base.cells;
       }
