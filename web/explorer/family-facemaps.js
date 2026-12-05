@@ -6,7 +6,7 @@ import {detectedColor} from './family-colors.js';
 import {detectPieces} from './family-exploration.js';
 import {PALETTE, NOTATION, turn} from './model.js';
 
-function stickers(view, cells) {
+export function familyCellStickers(view, cells) {
   const groups = new Map(detectPieces(cells,view.detectionFilters).map(p => [p.id,p.letter]));
   return cells.map((cell,i) => {
     if (!cell) return null;
@@ -48,8 +48,8 @@ export function createFamilyFacemaps($, coordinates, getCube) {
     if (!render || panel.hidden) return;
     const moving = animation?.kind === 'turn';
     if (!moving || cells !== previousCells || previousMove !== animation.move || previousAppearance !== appearance) {
-      before = stickers(view,cells);
-      after = moving ? stickers(view,turn(cells,animation.move)) : before;
+      before = familyCellStickers(view,cells);
+      after = moving ? familyCellStickers(view,turn(cells,animation.move)) : before;
       previousAppearance=appearance; previousCells=cells; previousMove=moving ? animation.move : null;
     }
     render(coordinates,before,after,moving ? animation.t : 0);

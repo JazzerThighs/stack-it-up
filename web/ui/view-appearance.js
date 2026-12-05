@@ -37,13 +37,13 @@ export function splitComposition(mode){
   return {whole:['whole','wholeSolids','retained'].includes(mode)?'whole':mode==='solids'?'solids':'cubies',
     fragments:mode==='retained'?'whole':['solids','wholeSolids','cubiesSolids'].includes(mode)?'solids':'cubies',extras:'cubies'};
 }
-const wireDefaults={outlineWhole:0,outlineFragments:0,outlineExtras:0,outlineWidth:1,outlineColor:'#171b20',outlineOpacity:85,wireOutline:0,wireMergeWhole:0,wireMergeSet:0,wireMergeAcross:0,wireWhole:0,wireFragments:0,wireExtras:0,wireWidth:1,wireColor:'#171b20',wireOpacity:85,wireModelOpacity:100};
+const wireDefaults={outlineFollowShader:0,wireFollowShader:0,outlineWhole:0,outlineFragments:0,outlineExtras:0,outlineWidth:1,outlineColor:'#171b20',outlineOpacity:85,wireOutline:0,wireMergeWhole:0,wireMergeSet:0,wireMergeAcross:0,wireWhole:0,wireFragments:0,wireExtras:0,wireWidth:1,wireColor:'#171b20',wireOpacity:85,wireModelOpacity:100};
 const explodeDefaults={explodeSpacing:4,explodeOuterGrids:1,explodeMenus:1};
 const opacityCategories=[['Whole','Whole pieces'],['Fragments','Individual / disconnected cubies'],['Extras','Extra cubies']];
 const opacityFields=['opacity','wireModelOpacity','wireOpacity','outlineOpacity'];
 function valid(name,value){
   if(opacityFields.some(field=>opacityCategories.some(([category])=>name===field+category)))return Number.isFinite(value)&&value>=0&&value<=100;
-  if(['outlineWhole','outlineFragments','outlineExtras','wireOutline','wireMergeWhole','wireMergeSet','wireMergeAcross','wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
+  if(['wireFollowShader','outlineFollowShader','outlineWhole','outlineFragments','outlineExtras','wireOutline','wireMergeWhole','wireMergeSet','wireMergeAcross','wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
   if(name==='wireWidth'||name==='outlineWidth')return Number.isFinite(value)&&value>=0.25&&value<=5;
   if(name==='wireOpacity'||name==='wireModelOpacity')return Number.isFinite(value)&&value>=0&&value<=100;
   if(name==='wireColor'||name==='outlineColor')return /^#[\da-f]{6}$/i.test(value);
@@ -166,7 +166,7 @@ export function withViewAppearance(id,renderer,callback){
   }finally{Object.assign(visualSettings,oldVisual);colors.splice(0,colors.length,...oldColors);displaySettings[entry[2]]=oldMode;renderer.modelShape=oldShape;renderer.appearance=oldEffect;}
 }
 
-export function createViewAppearancePage(id,openProfile){
+export function createViewAppearancePage(id,openTransparency){
   const title=appearanceViews.find(v=>v[0]===id)[1],section=document.createElement('fieldset');
   section.id='viewAppearance'+id;section.className='settings-section';
   const legend=document.createElement('legend');legend.textContent=title;section.append(legend);
@@ -226,17 +226,17 @@ export function createViewAppearancePage(id,openProfile){
   add('extras','Extra cubies',compositionOptions);
   const note=document.createElement('p');note.textContent='Retained fragments keep their original cut surfaces. Unassigned extras remain individual cubies in retained mode.';section.append(note);
   add('modelShape','Model shape',[['angular','Angular (Tengen)'],['jelly','Jelly'],['gameboy','Gameboy'],['text','Extruded text []']]);
-  add('effect','Rendering effect',[['jelly','None'],['dither','Dithered'],['matte','Matte'],['cel','Cel shaded'],['ascii','ASCII']]);
+  add('effect','Shader',[['jelly','None'],['dither','Dithered'],['matte','Matte'],['cel','Cel shaded'],['ascii','ASCII']]);
   if(id==='family'){
     add('explodeSpacing','Exploded cube spacing (cubies)',null,{min:3,max:8,step:0.1});
     add('explodeOuterGrids','Show outer cube grids',null,{checkbox:true});
     add('explodeMenus','Show outer cube controls',null,{checkbox:true});
   }
   if(id!=='reconstructed')add('size','Cube size (%)',null,{min:50,max:160});
-  for(const [key,label] of opacityCategories)add('opacity'+key,label+' model opacity',null,{min:0,max:100,unit:'%'});
   parent=group('Wireframes');
   parent.id=section.id+'-wireframes';
   for(const [key,label] of [['wireWhole','Whole pieces'],['wireFragments','Individual / disconnected cubies'],['wireExtras','Extra cubies']])add(key,label,null,{checkbox:true});
+  add('wireFollowShader','Use model shader for wireframes',null,{checkbox:true});
   add('wireWidth','Line thickness',null,{min:0.25,max:5,step:0.25,unit:' px'});
   add('wireColor','Line color',null,{color:true});
   for(const [key,label] of opacityCategories){
@@ -245,13 +245,14 @@ export function createViewAppearancePage(id,openProfile){
   const modelOpacity=document.createElement('button');
   modelOpacity.type='button';modelOpacity.textContent='Edit model opacity';
   modelOpacity.addEventListener('click',()=>{
-    openProfile();
+    openTransparency();
     controls.find(([name])=>name==='opacityWhole')[1].focus();
   });
   parent.append(modelOpacity);
   parent=group('Outlines');
   parent.id=section.id+'-outlines';
   for(const [key,label] of opacityCategories)add('outline'+key,label,null,{checkbox:true});
+  add('outlineFollowShader','Use model shader for outlines',null,{checkbox:true});
   add('outlineWidth','Outline thickness',null,{min:0.25,max:5,step:0.25,unit:' px'});
   add('outlineColor','Outline color',null,{color:true});
   for(const [key,label] of opacityCategories)add('outlineOpacity'+key,label+' outline opacity',null,{min:0,max:100,unit:'%'});
@@ -259,7 +260,10 @@ export function createViewAppearancePage(id,openProfile){
   add('wireMergeSet','Merge overlapping outlines of the same set',null,{checkbox:true});
   add('wireMergeAcross','Merge overlapping outlines across sets',null,{checkbox:true,requires:'wireMergeSet'});
   parent=section;
-  const groups=new Map();
+  parent=group('Transparency');
+  parent.id=section.id+'/transparency';
+  for(const [key,label] of opacityCategories)add('opacity'+key,label+' model opacity',null,{min:0,max:100,unit:'%'});
+  const groups=new Map([['Transparency',parent]]);
   for(const [name,spec]of Object.entries(visualSpecs)){
     if(name.startsWith('extra')&&spec.color)continue;
     const category=spec.group|| (name.startsWith('light')?'Lighting':name.startsWith('solid')?'Balls & Solids':'transparency');

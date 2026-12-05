@@ -73,3 +73,17 @@
 .setting-default[hidden] { display:none; }
 .setting-default button { margin-inline-start:.75rem; }
 .setting-default { margin: .25rem .75rem; color: var(--ink); font-size: .875rem; }
+
+#settingsDialog::backdrop { background:transparent; backdrop-filter:none; }
+@media (min-width:900px) {
+  #settingsDialog.settings-paged, #settingsPanel .settings-content[data-paged] {
+    width:min(920px,76vw) !important;
+  }
+  #settingsDialog .settings-title, #settingsPanel .settings-heading {
+    cursor:grab; touch-action:none; user-select:none;
+  }
+  #settingsDialog .settings-title:active, #settingsPanel .settings-heading:active { cursor:grabbing; }
+  #settingsDialog[data-positioned], #settingsPanel .settings-content[data-positioned] {
+    position:fixed; inset:var(--settings-top) auto auto var(--settings-left); margin:0;
+  }
+}

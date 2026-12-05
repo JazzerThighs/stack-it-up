@@ -24,6 +24,12 @@ assert(!Object.hasOwn(JSON.parse(saved.get(key)).views,'stack'),'Reading Stack m
 assert.equal(store.getViewAppearance('stack').extraCenterColor,before.extraCenterColor);
 const extraReload=await import('../web/ui/view-appearance.js?extraReload');
 assert.equal(extraReload.getViewAppearance('active').extraCenterColor,'#123456');
+assert.equal(store.getViewAppearance('target').wireFollowShader,0);
+assert(store.setViewAppearance('active','outlineFollowShader',1));
+const lineReload=await import('../web/ui/view-appearance.js?lineReload');
+assert.equal(lineReload.getViewAppearance('active').outlineFollowShader,1);
+assert.equal(lineReload.getViewAppearance('active').wireFollowShader,0);
+assert.equal(lineReload.getViewAppearance('target').outlineFollowShader,0);
 assert(store.setViewAppearance('active','effect','ascii'));
 assert(store.setViewAppearance('active','whole','cubies'));
 assert(store.setViewAppearance('active','fragments','whole'));

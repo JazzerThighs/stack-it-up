@@ -665,9 +665,12 @@
           <label>Nominal cube width (mm) <input id="familyExportSize" type="number" min="0.1" max="10000" step="any" value="60"></label>
           <p>Width covers the three-cell grid; gaps and rounded surfaces may make the model slightly smaller.</p>
           <label>Layout <select id="familyExportLayout"><option value="assembled">Assembled cube</option><option value="print">Spread pieces on floor (3D printing)</option></select></label>
-          <label>Piece spacing (mm, spread layout) <input id="familyExportGap" type="number" min="0" max="1000" step="any" value="5"></label>
+          <label>Part spacing (mm, spread GLB or printable cube) <input id="familyExportGap" type="number" min="0" max="1000" step="any" value="5"></label>
           <p>Spread layout keeps each physical piece together, separates the pieces, and rotates each to maximize flat mesh contact with the floor. Rounded surfaces may still need supports or a brim in your slicer.</p>
-          <button id="familyExportModel" type="button">Download GLB</button>
+          <button id="familyExportModel" type="button">Download Family Explorer GLB</button>
+          <p>Print a turning copy of the current cube. The 3MF contains 27 separate parts colored by cubie, arranged on the bed using the spacing above. Choose a width of 54&ndash;90 mm. Assembly requires six M3 &times; 12 mm socket-head screws and tapped M3 pilot holes.</p>
+          <a href="https://link.springer.com/article/10.1186/s10033-018-0269-7#Fig9" target="_blank" rel="noopener">View the mechanism schematic</a>
+          <button id="printCurrentCube" type="button">Download printable cube (.3mf)</button>
           <p id="familyExportStatus" role="status" aria-live="polite"></p>
 </fieldset>
 <!-- explorer-pages:end -->

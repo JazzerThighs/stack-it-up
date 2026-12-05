@@ -1,6 +1,16 @@
-# Family explorer model export
+# 3D model export
 
-Open **Export 3D model** beneath the family cube, set the nominal three-cell grid width in millimetres (60 by default), then choose **Download GLB**. The assembled cube remains centered at the origin, with glTF's metre units. Rounded surfaces and gaps can make its actual bounds smaller than the nominal grid width.
+## Turning cube for printing
+
+Open **Settings → Family Explorer & Solver → Export 3D model**. In the standalone Explorer, open **Settings → Export 3D model**. Choose an assembled width from 54 to 90 mm and the spacing between parts, then select **Download printable cube (.3mf)**. The default width is 60 mm.
+
+Open the 3MF in a slicer. Its build plate contains one shaft core, six centers, twelve edges and eight corners. Each object carries the position and material color of the current cube in the active game, Family Explorer or selected Solver view. Empty game cells print as neutral cubies. The file includes an assembly map and hardware instructions in `Metadata/assembly.txt` and `Metadata/assembly.html`, accessible by opening the 3MF as a ZIP archive. Budget six M3 × 12 mm socket-head screws, an M3 tap, and removable supports for overhangs. Physical fit has yet to be tested on a printer.
+
+The bundled parametric mechanism adapts the center shaft and captured feet illustrated by Zeng et al. The source, license and local changes are documented alongside the dependency. [Published schematic](https://doi.org/10.1186/s10033-018-0269-7) · [Design attribution](../web/vendor/cube-mechanism/SOURCE.md)
+
+## Family Explorer display model
+
+Open **Export 3D model** in settings, set the nominal three-cell grid width in millimetres (60 by default), then choose **Download Family Explorer GLB**. The assembled cube remains centered at the origin, with glTF's metre units. Rounded surfaces and gaps can make its actual bounds smaller than the nominal grid width.
 
 The glTF 2.0 binary file contains triangle positions, normalized surface normals, linear vertex colors, an opaque nonmetallic material, and named objects grouped by physical piece ID. Extras are named by cell. Disconnected parts of one physical piece remain in that object's mesh as separate primitives. The file embeds family/line identifiers, cell identities and provenance, assembly mode, shape and appearance settings as metadata.
 

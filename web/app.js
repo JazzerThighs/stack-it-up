@@ -1,6 +1,7 @@
 import {viewport,bindViewportControls} from './ui/viewport-preferences.js';
 import {subscribeViewAppearance} from './ui/view-appearance.js';
 import {initializeTopbar} from './ui/topbar.js';
+import {gamePrintSnapshot} from './explorer/print-kit/snapshot.js';
 import {initializeSharedSettings,openSharedSettings} from './ui/shared-settings.js';
 import {bindBluetoothControls} from './ui/bluetooth-controls.js';
 import {catchUpRate} from './input/animation-timing.js';
@@ -584,7 +585,12 @@ bluetoothCube = bindBluetoothControls({
 });
 configureRenderer(context);
 initializeSettings(Object.create(context,{renderers:{get:()=>[...renderers,...freeRenderers]}}));
-initializeSharedSettings({loadExplorer:()=>mountExplorer($('explorer'),packingProgress)});
+initializeSharedSettings({loadExplorer:()=>mountExplorer($('explorer'),packingProgress),
+  captureGame(free){
+    if(!free && (busy || !state))throw Error('Finish the current game move before exporting.');
+    return gamePrintSnapshot(free?freeGame.printState():state,free?'Free Placement':'Stack It Up');
+  },
+});
 initializeTopbar();
 $('bluetoothOpen').onclick = () => {
   const source = $('gameInputSource');

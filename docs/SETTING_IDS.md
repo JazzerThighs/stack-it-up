@@ -33,9 +33,9 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | Composition and shape | `whole`, `fragments`, `extras`, `modelShape`, `effect` | All seven profiles |
 | Cube size | `size` | Reconstructed pieces use the Active viewport size |
 | Palette | `palette` and the four `extra*Color` fields | Preset and nine piece swatches edit one palette. Extra colors can be set individually. |
-| Model opacity | `opacity<category>` | The Wireframes shortcut returns to this editor |
-| Wireframes | `wire<category>`, `wireOpacity<category>`, `wireWidth`, `wireColor` | All profiles |
-| Outlines | `outline<category>`, `outlineOpacity<category>`, `outlineWidth`, `outlineColor`, `wireMergeWhole`, `wireMergeSet`, `wireMergeAcross` | Across-set merging requires same-set merging |
+| Transparency | `opacity<category>` | The Wireframes shortcut returns to this editor |
+| Wireframes | `wire<category>`, `wireOpacity<category>`, `wireWidth`, `wireColor`, `wireFollowShader` | All profiles |
+| Outlines | `outline<category>`, `outlineOpacity<category>`, `outlineWidth`, `outlineColor`, `outlineFollowShader`, `wireMergeWhole`, `wireMergeSet`, `wireMergeAcross` | Across-set merging requires same-set merging |
 | Material, lighting and model tuning | Keys listed under `appearance` in the SID table | Each profile accepts its own overrides |
 | Exploded scene | `explodeSpacing`, `explodeOuterGrids`, `explodeMenus` | Family Explorer owns scene layout. Family Explorer outer cubes owns the satellites' appearance. |
 | Reset and inheritance | **Reset this view**, **Use Active appearance** | Each profile has a reset. Reconstructed pieces also have the inheritance action. |
@@ -374,7 +374,7 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | game | Family Explorer & Solver / Packing color assignment | Preference | `canonicalColors`, `positionalColors` |
 | game | Family Explorer & Solver / Visible cubes | Preference | `showSolved`, `showScrambled` |
 | game | Family Explorer & Solver / Export 3D model | Session or command input | `familyExportSize`, `familyExportLayout`, `familyExportGap` |
-| game | Family Explorer & Solver / Export 3D model | Action | `familyExportModel` |
+| game | Family Explorer & Solver / Export 3D model | Action | `familyExportModel`, `printCurrentCube` |
 | game | Family Explorer & Solver / Export 3D model | Readout | `familyExportStatus` |
 | game | Family Explorer & Solver | Action | `openPackingPicker` |
 | game | Camera & input / Input | Session or command input | `gameInputSource`, `bluetoothShowAll`, `bluetoothMac` |
@@ -425,7 +425,7 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | explorer | Choose a family | Readout | `familyExploreProgress`, `familyExploreLetters`, `familyExploreMatches`, `familyLedgerStatus`, `familyPackingLedger` |
 | explorer | Explorer settings | Action | `closeSettings` |
 | explorer | Explorer settings / Export 3D model | Session or command input | `familyExportSize`, `familyExportLayout`, `familyExportGap` |
-| explorer | Explorer settings / Export 3D model | Action | `familyExportModel` |
+| explorer | Explorer settings / Export 3D model | Action | `familyExportModel`, `printCurrentCube` |
 | explorer | Explorer settings / Export 3D model | Readout | `familyExportStatus` |
 | explorer | Explorer settings / Explorer mode | View selection | `familyExploreMode`, `practiceMode` |
 | explorer | Explorer settings / Appearance & views / Packing color assignment | Preference | `canonicalColors`, `positionalColors` |

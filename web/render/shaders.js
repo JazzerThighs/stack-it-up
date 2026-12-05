@@ -12,7 +12,7 @@ void main(){int corner=gl_VertexID%3;triangleEdge=vec3(corner==0,corner==1,corne
 const FS = `#version 300 es
 precision highp float;
 uniform int outlineMode;uniform highp sampler2D outlineDepth,solidDepth;uniform float outlineRadius;
-in vec3 triangleEdge; uniform float wireWidth,wireAlpha,wireModelAlpha; uniform vec3 wireColor;
+in vec3 triangleEdge; uniform float wireWidth,wireAlpha,wireModelAlpha; uniform vec3 wireColor;uniform bool wireFollowShader;
 in vec3 viewPosition;in vec3 n;in vec3 rgb;uniform bool gameboyLighting;uniform int ditherSeed;flat in vec3 coverageAnchor;uniform bool screenDoor;uniform bool unlit;uniform float opacity;uniform int appearance;uniform float pixelRatio;
 uniform vec3 lightDirection;
 uniform float transparencyGrain, transparencyResponse;
@@ -26,6 +26,28 @@ float bayer(vec2 point) {
 }
 ${transparencyGLSL}
 ${gameboyLightingGLSL}
+vec3 shade(vec3 rgb){
+vec3 norm=normalize(n);
+float direct=gameboyLighting?gameboyLight(viewPosition,norm,lightDirection):max(0.,dot(norm,lightDirection));
+float light=clamp(direct*lightIntensity,0.,1.);
+float illumination=clamp(lightAmbient+(1.-lightAmbient)*light,0.,1.);
+float shine=pow(max(0.,dot(norm,normalize(lightDirection+vec3(0.,0.,1.001)))),28.)*.24*lightIntensity;
+// Game Boy's dark ink must not acquire an additive white specular highlight.
+vec3 shaded=gameboyLighting?rgb*illumination:rgb*illumination+shine;
+// Keep the same 4x4 steps, but let illumination reach both endpoints.
+if(appearance==1) {
+  float coverage=clamp((illumination-ditherMidpoint)*ditherContrast+.5,0.,1.);
+  coverage=floor(coverage*(ditherLevels-1.)+.5)/(ditherLevels-1.);
+  shaded=rgb*step(bayer(gl_FragCoord.xy/(mixedEffects?max(1.,round(ditherSize*pixelRatio)):1.)),coverage);
+}
+if(appearance==2) shaded=rgb*(lightAmbient+(1.-lightAmbient)*(.25+.75*light));
+if(appearance==3) shaded=rgb*(illumination<.4?.3:illumination<.7?.65:1.);
+if(appearance==5) shaded=rgb*illumination;
+if(appearance==4) shaded=clamp(rgb*(lightAmbient+.20+1.70*light),0.,1.);
+return unlit?rgb:shaded;
+}
+vec3 overlayColor(){return wireFollowShader?shade(wireColor):wireColor;}
+vec3 ownerWeights(){return vec3(viewOwner==1,viewOwner==2,viewOwner==3);}
 void main(){
 if(outlineMode==1){outColor=vec4(1.);ownerColor=vec4(0.);return;}
 if(outlineMode==2){
@@ -45,28 +67,11 @@ if(outlineMode==2){
       coverage=min(1.,outlineRadius);
   }
   if(coverage==0.)discard;
-  outColor=vec4(wireColor,coverage*wireAlpha*opacity);
-  ownerColor=vec4(viewOwner==1?1.:0.,viewOwner==2?1.:0.,viewOwner==3?1.:0.,outColor.a);
+  outColor=vec4(overlayColor(),coverage*wireAlpha*opacity);
+  ownerColor=vec4(wireFollowShader?ownerWeights():vec3(0.),outColor.a);
   return;
 }
-vec3 norm=normalize(n);
-float direct=gameboyLighting?gameboyLight(viewPosition,norm,lightDirection):max(0.,dot(norm,lightDirection));
-float light=clamp(direct*lightIntensity,0.,1.);
-float illumination=clamp(lightAmbient+(1.-lightAmbient)*light,0.,1.);
-float shine=pow(max(0.,dot(norm,normalize(lightDirection+vec3(0.,0.,1.001)))),28.)*.24*lightIntensity;
-// Game Boy's dark ink must not acquire an additive white specular highlight.
-vec3 shaded=gameboyLighting?rgb*illumination:rgb*illumination+shine;
-// Keep the same 4x4 steps, but let illumination reach both endpoints.
-if(appearance==1) {
-  float coverage=clamp((illumination-ditherMidpoint)*ditherContrast+.5,0.,1.);
-  coverage=floor(coverage*(ditherLevels-1.)+.5)/(ditherLevels-1.);
-  shaded=rgb*step(bayer(gl_FragCoord.xy/(mixedEffects?max(1.,ditherSize*pixelRatio):1.)),coverage);
-}
-if(appearance==2) shaded=rgb*(lightAmbient+(1.-lightAmbient)*(.25+.75*light));
-if(appearance==3) shaded=rgb*(illumination<.4?.3:illumination<.7?.65:1.);
-if(appearance==5) shaded=rgb*illumination;
-if(appearance==4) shaded=clamp(rgb*(lightAmbient+.20+1.70*light),0.,1.);
-vec3 surface=unlit?rgb:shaded;
+vec3 surface=shade(rgb);
 float line=0.;
 if(wireAlpha>0.){
   vec3 distancePx=triangleEdge/max(fwidth(triangleEdge),vec3(.000001));
@@ -76,7 +81,7 @@ if(wireAlpha>0.){
 }
 float coverage=line+(1.-line)*wireModelAlpha;
 if(coverage<=0.)discard;
-surface=mix(surface,wireColor,line/coverage);
+if(line>0.)surface=mix(surface,overlayColor(),line/coverage);
 float alpha=opacity*coverage;
 if(screenDoor && alpha<1.) {
   vec2 pixel=floor(gl_FragCoord.xy/(transparencyGrain*(appearance==1?1.:max(pixelRatio,1.))));
@@ -84,6 +89,6 @@ if(screenDoor && alpha<1.) {
   if(pow(alpha,transparencyResponse)<=threshold)discard;
 }
 outColor=vec4(surface,screenDoor?1.:alpha);
-ownerColor=vec4(viewOwner==1?1.:0.,viewOwner==2?1.:0.,viewOwner==3?1.:0.,outColor.a);}`;
+ownerColor=vec4(ownerWeights()*(wireFollowShader?1.:1.-line/coverage),outColor.a);}`;
 
 export { VS, FS };

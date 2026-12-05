@@ -1,0 +1,9 @@
+{
+  "name": "@stack-it-up/cube-mechanism",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./design.js",
+  "license": "CC-BY-4.0",
+  "homepage": "https://doi.org/10.1186/s10033-018-0269-7"
+}

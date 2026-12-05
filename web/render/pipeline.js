@@ -40,15 +40,22 @@ export function renderPackets(packets, context) {
   const ascii=this.appearance === 'ascii';
   if(this.canvas?.dataset && this.canvas.dataset.appearance !== this.appearance)
     this.canvas.dataset.appearance=this.appearance || 'jelly';
+  // Use the same screen pass for both line styles so switching a line's
+  // shader leaves the surrounding model pixels alone.
+  const maskSingle=!mixed && (ascii || this.appearance==='dither') &&
+    packets.some(p=>p.wire?.alpha>0);
   let screenPass=null;
-  if(mixed&&profiles.some(p=>['ascii','dither'].includes(p.effect))){screenPass=this.viewEffectsPass??=new ViewEffectsPass(gl);screenPass.profiles=profiles;}
+  if(maskSingle || (mixed&&profiles.some(p=>['ascii','dither'].includes(p.effect)))){
+    screenPass=this.viewEffectsPass??=new ViewEffectsPass(gl);
+    screenPass.profiles=profiles||[{...visualSettings,effect:this.appearance}];
+  }
   else if(!mixed&&ascii) screenPass=this.asciiPass ??= new AsciiPass(gl);
   else if(!mixed&&this.appearance==='dither') screenPass=this.ditherPass ??= new DitherPass(gl);
   if(screenPass) screenPass.begin(this.canvas.width,this.canvas.height);
   gl.useProgram(this.program);
   gl.uniform1i(this.uniforms.outlineDepth,3);
   gl.uniform1i(this.uniforms.solidDepth,4);
-  gl.uniform1i(this.uniforms.mixedEffects,mixed?1:0);
+  gl.uniform1i(this.uniforms.mixedEffects,mixed||maskSingle?1:0);
   gl.uniform1i(this.uniforms.appearance,appearanceIndex(this.appearance));
   gl.uniform1f(this.uniforms.pixelRatio,pixelRatio);
   gl.uniform3fv(this.uniforms.lightDirection,lightDirection());
@@ -60,7 +67,7 @@ export function renderPackets(packets, context) {
   const stippled=p=>(p.profile?.effect||this.appearance)==='dither' || !!(p.profile||visualSettings).ditherTransparency || p.id==='recent';
   const draw = (p) => {
     const settings=p.profile||visualSettings;
-    gl.uniform1i(this.uniforms.viewOwner,mixed?p.owner:0);
+    gl.uniform1i(this.uniforms.viewOwner,maskSingle?1:mixed?p.owner:0);
     gl.uniform1i(this.uniforms.appearance,appearanceIndex(p.profile?.effect||this.appearance));
     gl.uniform3fv(this.uniforms.lightDirection,lightDirection(settings));
     for(const key of ['transparencyGrain','transparencyResponse','lightIntensity','lightAmbient','ditherLevels','ditherSize','ditherContrast','ditherMidpoint'])gl.uniform1f(this.uniforms[key],settings[key]);
@@ -77,6 +84,7 @@ export function renderPackets(packets, context) {
     gl.uniform1f(this.uniforms.opacity, p.opacity);
     gl.uniform1f(this.uniforms.wireModelAlpha,p.wire?.modelAlpha??1);
     gl.uniform1f(this.uniforms.wireAlpha,p.wire?.alpha||0);
+    gl.uniform1i(this.uniforms.wireFollowShader,p.wire?.followShader?1:0);
     if(p.wire){gl.uniform3fv(this.uniforms.wireColor,p.wire.color);gl.uniform1f(this.uniforms.wireWidth,p.wire.width);}
     gl.bindVertexArray(p.target.vao);
     gl.drawArrays(p.type,p.first??0,p.count??p.target.count);
@@ -113,7 +121,11 @@ export function renderPackets(packets, context) {
       }
     primitives.sort((a, b) => a.depth - b.depth);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // The masked screen pass compares visible opacity to each owner's
+    // contribution. Accumulate alpha with the same coverage as the RGB mask.
+    if(screenPass && screenPass===this.viewEffectsPass)
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(!!custom);
     let run = null,
       vertices = [];

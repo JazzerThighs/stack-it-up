@@ -64,6 +64,6 @@ export async function captureFamilyModel(view,options={}) {
   return encodeModelGLB(result.exportParts,{...options,shape:request.shape,assembly:request.assembly,cells:request.cells,appearance:request.settings});
 }
 export function downloadModel(bytes,filename){
-  const url=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'})),link=document.createElement('a');
+  const url=URL.createObjectURL(bytes instanceof Blob?bytes:new Blob([bytes],{type:'model/gltf-binary'})),link=document.createElement('a');
   link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

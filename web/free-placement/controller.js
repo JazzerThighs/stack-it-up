@@ -224,5 +224,8 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     layout();
     start();
   }
-  return {show,layout,draw(){views.forEach(v=>v.draw());},animating:()=>Boolean(mask && !over)};
+  return {show,layout,printState(){
+    if(resolving || !state)throw Error('Finish the current Free Placement move before exporting.');
+    return state;
+  },draw(){views.forEach(v=>v.draw());},animating:()=>Boolean(mask && !over)};
 }

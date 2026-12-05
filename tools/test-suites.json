@@ -9,6 +9,7 @@
     "node tests/slice-pairing.mjs",
     "node tests/wide-turns.mjs",
     "node tests/model-export.mjs",
+    "node tests/printable-cube.mjs",
     "node tests/performance-metrics.mjs",
     "node tests/slice-mesh.mjs",
     "node tests/explorer-worker-smoke.mjs",
@@ -124,6 +125,7 @@
   ],
   "explorer": [
     "node tests/model-export.mjs",
+    "node tests/printable-cube.mjs",
     "node tests/explorer-worker-smoke.mjs",
     "node tests/geometry-worker.mjs",
     "node tests/explorer-mesh-cache.mjs",
@@ -195,6 +197,7 @@
   "geometry": [
     "node tests/extra-colors.mjs",
     "node tests/model-export.mjs",
+    "node tests/printable-cube.mjs",
     "node tests/slice-mesh.mjs",
     "node tests/geometry-worker.mjs",
     "node tests/explorer-worker-smoke.mjs",

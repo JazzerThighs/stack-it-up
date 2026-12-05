@@ -55,6 +55,13 @@ function gameStickers(state, currentStyle, rebuiltStyle, stack, slots, legacyAct
   });
 }
 
+export function gameCellStickers(state,slots=rebuildSlots(state)){
+  const active=getViewAppearance('active'),stack=getViewAppearance('stack');
+  const rebuilt=state.freePlacement?active:getViewAppearance('reconstructed');
+  return gameStickers(state,active,rebuilt,stack,slots,!hasViewAppearance('active'),
+    !hasViewAppearance('stack') && displaySettings.stackPieces!=='retained');
+}
+
 export function createGameFacemaps(hosts) {
   const grids=hosts.map(host => createStickerGrid(host));
   let prevState,prevMove,before,after,slots=new Map();
@@ -62,13 +69,9 @@ export function createGameFacemaps(hosts) {
     if (!state) return;
     const moving=animation?.kind==='turn';
     if (!moving || prevState!==state || animation.move!==prevMove) {
-      const active=getViewAppearance('active'), stack=getViewAppearance('stack');
       slots=rebuildSlots(state,slots);
-      const legacyActive=!hasViewAppearance('active');
-      const spatialStack=!hasViewAppearance('stack') && displaySettings.stackPieces!=='retained';
-      const rebuilt=state.freePlacement?active:getViewAppearance('reconstructed');
-      before=gameStickers(state,active,rebuilt,stack,slots,legacyActive,spatialStack);
-      after=moving?gameStickers(landedState(state,animation.move),active,rebuilt,stack,slots,legacyActive,spatialStack):before;
+      before=gameCellStickers(state,slots);
+      after=moving?gameCellStickers(landedState(state,animation.move),slots):before;
       prevState=state;prevMove=moving?animation.move:null;
     }
     for(const render of grids) render(state,before,after,moving?animation.t:0);

@@ -69,6 +69,7 @@ export class PackingCube extends Renderer {
     });
     view = this;
     this.host = host;
+    this.readOnly = readOnly;
     this.orbitOnly = readOnly;
     this.skipGameLocks = true;
     this.onChange = onChange;

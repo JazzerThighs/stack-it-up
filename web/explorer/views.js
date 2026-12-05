@@ -1,3 +1,5 @@
+import {bindPrintKit} from './print-kit/menu.js';
+import {explorerPrintSnapshot} from './print-kit/snapshot.js';
 import {startupDefaults} from '../ui/startup-defaults.js';
 import {controlSettings} from '../input/control-settings.js';
 import {createViewController} from './view-controller.js';
@@ -276,7 +278,27 @@ export function createExplorerViews({
     },
     refresh:()=>{for(const cube of cubes.values())cube.invalidate();},
   });
+  function capturePrintKit(){
+    const mode=viewController.mode;
+    let id, title,packing=selected;
+    if(mode==='practice'){
+      if(practicePlayback.busy)throw Error('Finish Solver playback before exporting.');
+      const target=$('navigationTarget').value==='target';
+      id=target?'practiceRight':'practiceLeft';
+      title=target?'Solver target':'Solver start';
+      packing=target?targetPacking:sourcePacking;
+    }else if(mode==='family'){
+      id='familyExploreCube';title='Family Explorer';
+    }else{
+      const active=$('cubeLayout').dataset.active;
+      id=active==='scrambled'?'scrambledCube':'solvedCube';
+      if($('cubeLayout').dataset.views==='0' || !cubes.has(id))throw Error('Show a catalog cube before exporting.');
+      title=active==='scrambled'?'Scrambled cube':'Target cube';
+    }
+    return explorerPrintSnapshot(cubes.get(id),title+(packing?.lineNumber?' line '+packing.lineNumber:''));
+  }
   if(!sharedSettings){
+    bindPrintKit(root,capturePrintKit);
     const button=$('familyExportModel');
     button.onclick=async()=>{button.disabled=true;try{await familyExplorer.exportModel(root);}finally{button.disabled=false;}};
   }
@@ -295,7 +317,7 @@ export function createExplorerViews({
     if (screen === 'solver' && viewController.mode === 'practice' && !practicePlayback.busy) return cubes.get(useTarget ? 'practiceRight' : 'practiceLeft');
     return null;
   }
-  return { get mode(){return viewController.mode;},selectMode(mode){if(mode!==viewController.mode)return selectMode(mode);},exportModel:familyExplorer.exportModel,physicalTurnTarget, showCube, showPieces, hide, navigate, refreshColors(){
+  return { get mode(){return viewController.mode;},selectMode(mode){if(mode!==viewController.mode)return selectMode(mode);},capturePrintKit,exportModel:familyExplorer.exportModel,physicalTurnTarget, showCube, showPieces, hide, navigate, refreshColors(){
     familyExplorer.refreshColors();
     if(sourcePacking&&targetPacking) {
       const pair=practicePair(data.presentation(sourcePacking).packing,data.presentation(targetPacking).packing);

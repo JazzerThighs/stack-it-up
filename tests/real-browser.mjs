@@ -54,6 +54,47 @@ function call(method,params={},session=sessionId){return new Promise((resolve,re
  browser.stdio[3].write(JSON.stringify({id:n,method,params,...(session?{sessionId:session}:{})})+'\0',error=>{if(error)failConnection(Error('CDP write failed: '+error.message));});
 });}
 async function evaluate(expression){const r=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
+async function checkPrintDownload(prefix,standalone=false){
+ const filename=await evaluate(`(async()=>{
+   const $=id=>document.getElementById(id);
+   if(${standalone})$('settingsPanel').open=true;else $('settingsOpen').click();
+   const root=$(${standalone}?'settingsPanel':'settingsDialog');
+   const search=root.querySelector('.settings-search input');
+   search.value='printable cube';search.dispatchEvent(new Event('input',{bubbles:true}));
+   const button=$('printCurrentCube');
+   if(!button.checkVisibility())throw Error('Printable cube action is hidden');
+   await button.onclick();
+   if(button.disabled)throw Error('Export action stayed disabled');
+   const status=$('familyExportStatus').textContent;
+   if(!status.startsWith('Downloaded '))throw Error(status);
+   if(${standalone})$('settingsPanel').open=false;else $('settingsClose').click();
+   return status.slice(11).split('.3mf')[0]+'.3mf';
+ })()`);
+ assert(filename.startsWith(prefix),filename);
+ const file=path.join(profile,filename);
+ await waitFor(()=>existsSync(file),prefix+' mechanical kit download');
+ const bytes=await readFile(file);
+ assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.equal(bytes.readUInt32LE(bytes.length-22),0x06054b50);
+ await rm(file);
+}
+async function checkSettingsDrag(standalone=false){
+ await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+ const selector=standalone?'#settingsPanel .settings-content':'#settingsDialog';
+ const handle=standalone?'.settings-heading':'.settings-title';
+ await evaluate(standalone?"document.getElementById('settingsPanel').open=true":"document.getElementById('settingsOpen').click()");
+ const rect=()=>evaluate(`(()=>{const panel=document.querySelector('${selector}'),r=panel.getBoundingClientRect(),h=panel.querySelector('${handle}').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,x:h.left+40,y:h.top+h.height/2};})()`);
+ if(!standalone)assert.equal(await evaluate("getComputedStyle(document.getElementById('settingsDialog'),'::backdrop').backdropFilter"),'none');
+ const before=await rect(),dx=before.left>50?-44:44;
+ await call('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,x:before.x,y:before.y,clickCount:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:before.x+dx,y:before.y});
+ await call('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',x:before.x+dx,y:before.y,clickCount:1});
+ const after=await rect();
+ assert(Math.abs(after.left-before.left-dx)<2,'Settings header moves the panel');
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await waitFor(()=>evaluate(`!document.querySelector('${selector}').hasAttribute('data-positioned')`),'settings returns to mobile layout');
+ await evaluate(standalone?"document.getElementById('settingsPanel').open=false":"document.getElementById('settingsClose').click()");
+ await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+}
 async function checkPaletteNavigation(rootExpression){
  assert(await evaluate(`(()=>{
    const root=${rootExpression};
@@ -67,6 +108,13 @@ async function checkPaletteNavigation(rootExpression){
    for(const [id,title] of [['active','Active (Game)'],['reconstructed','Reconstructed pieces (Game)'],['stack','Stack (Game)'],['family','Family Explorer'],['familyOuter','Family Explorer outer cubes'],['start','Start Cube (2 Packing)'],['target','Target Cube (2 Packing)']]){
      const button=category(title);require(button?.checkVisibility(),title+' category is not visible');button.click();
      const select=root.querySelector('#viewAppearance'+id+'-palettePreset');
+     const field=name=>root.querySelector('#viewAppearance'+id+'-'+name);
+     require(field('effect').labels[0].textContent==='Shader',title+' shader label');
+     require(!field('opacityWhole').checkVisibility(),title+' model opacity belongs in Transparency');
+     const sub=[...root.querySelectorAll('.settings-sidebar button')].find(b=>b.title==='Cube Appearances / '+title+' / Transparency');
+     require(sub?.checkVisibility(),title+' Transparency page');sub.click();
+     require(['Whole','Fragments','Extras'].every(k=>field('opacity'+k).checkVisibility()),title+' three opacity controls');
+     button.click();
      require(select?.checkVisibility(),title+' palette selector is not visible');
      require([...select.options].some(o=>o.value==='standard'),title+' lacks the Standard Tetris option');
    }
@@ -79,6 +127,7 @@ async function checkPaletteNavigation(rootExpression){
  console.log('PASS: Cube Appearances navigation, visible palette selectors for all seven appearance profiles and saved preset selection');
 }
 try{
+ await call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:profile},false);
  await call('Browser.getVersion');console.log('PASS: browser start and debugging pipe');
  const {targetId}=await call('Target.createTarget',{url:'about:blank'});
  ({sessionId}=await call('Target.attachToTarget',{targetId,flatten:true}));
@@ -120,6 +169,11 @@ try{
  })()`));
  console.log('PASS: Free Placement manual lock, layer views, settings and mode switching.');
  await waitFor(()=>evaluate("!document.querySelector('#setupDialog').open && !document.querySelector('#new').disabled"),'initial game setup complete');
+ await checkSettingsDrag();
+ await checkPrintDownload('stack-it-up');
+ await evaluate("document.getElementById('freeTab').click()");
+ await checkPrintDownload('free-placement');
+ await evaluate("document.getElementById('gameTab').click()");
  assert(await evaluate(`(()=>{
    const $=id=>document.getElementById(id);
    const live=['chooseNext','poolPiece1','gravityEnabled'];
@@ -318,6 +372,12 @@ try{
    ['familyLockShapes','familyLockColors']);
 
  await waitFor(()=>evaluate("document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas')?.dataset.geometrySource==='worker' && document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas').getAttribute('aria-busy')==='false'"),'worker geometry ready');
+ await checkPrintDownload('family-explorer');
+ await evaluate("document.getElementById('solverTab').onclick()");
+ await checkPrintDownload('solver-start');
+ await evaluate("(()=>{const select=document.querySelector('#explorer').shadowRoot.getElementById('navigationTarget');select.value='target';return select.onchange();})()");
+ await checkPrintDownload('solver-target');
+ await evaluate("document.getElementById('explorerTab').onclick()");
  const familyRoot = "document.querySelector('#explorer').shadowRoot";
  assert(await evaluate(`(async()=>{
    const host=document.getElementById('explorer'),cube=host.physicalTurnTarget('explorer');
@@ -389,6 +449,17 @@ try{
    wire.click();outline.click();
    adjust('opacityWhole',0);
    if(whole.checked || same.checked || across.checked || !across.disabled)throw Error('Outline merging must default to off');
+   const shader=settings.getElementById('viewAppearancefamily-effect'),originalShader=shader.value;
+   const setShader=value=>{shader.value=value;shader.dispatchEvent(new Event('change'));};
+   setShader('matte');
+   for(const layer of ['outline','wire']){
+     if(layer==='wire'){outline.click();wire.click();}
+     const follows=settings.getElementById('viewAppearancefamily-'+layer+'FollowShader');
+     const flat=pixels();follows.click();
+     const shaded=pixels();follows.click();
+     if(!shaded.some((v,i)=>Math.abs(v-flat[i])>3))throw Error(layer+' must respond to the model shader');
+   }
+   wire.click();outline.click();setShader(originalShader);
    const individual=ink();
    const fragments=[];
    view.explode.draw(fragments,view.canvas.getBoundingClientRect());
@@ -637,6 +708,59 @@ try{
      return pixel[0]>200 && pixel[2]>200;
    }
    if(edge(shapes) || !edge([...shapes,blocker]))throw Error('A solid between merged shapes must reveal the front border only where occluded');
+   // Read the actual silhouette. Checking only its total brightness misses
+   // glyphs and dither blocks that get clipped to the original thin line.
+   const {visualSettings}=await import(new URL('./render/visual-settings.js',entry));
+   const original=view.appearance,oldSize=[visualSettings.asciiSize,visualSettings.ditherSize];
+   visualSettings.asciiSize=2;visualSettings.ditherSize=6;
+   const sample=shapes[0],width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
+   const ratio=Math.min(devicePixelRatio,2);
+   const readPixels=()=>{
+     const pixels=new Uint8Array(width*height*4);
+     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+     return pixels;
+   };
+   function checkGrain(pixels,size,label){
+     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+       const i=(y*width+x)*4,corner=((y-y%size)*width+x-x%size)*4;
+       for(let c=0;c<3;c++)if(Math.abs(pixels[i+c]-pixels[corner+c])>1)
+         throw Error(label+' clipped a grain at '+[x,y]);
+     }
+   }
+   sample.wire.width=5;
+   for(const shader of ['ascii','dither']){
+     view.appearance=shader;
+     const grain=Math.round(ratio*(shader==='ascii'?2:6));
+     for(const outline of [true,false]){
+       sample.wire.outline=outline;sample.wire.alpha=outline ? 0.75 : 1;
+       const read=follow=>{
+         sample.wire.followShader=follow;
+         renderPackets.call(view,[sample],{customLayers:false,layerOrder:[]});
+         return readPixels();
+       };
+       const flat=read(false),matched=read(true);
+       checkGrain(matched,grain,shader+' '+(outline?'outline':'wireframe'));
+       let extended=0;
+       for(let i=0;i<matched.length;i+=4)if(matched[i]>8 && !flat[i])extended++;
+       if(!flat.some((value,i)=>i%4===0 && value>8))throw Error('Missing opt-out line');
+       if(!extended)throw Error(shader+' matching lines must occupy complete grains beyond the native stroke');
+     }
+   }
+   // Two visible shader profiles can share a grain across their common edge.
+   // Feed a known ownership boundary into the same post-processing framebuffer.
+   const pass=view.viewEffectsPass,coarse={...visualSettings,effect:'dither'};
+   const size=Math.round(ratio*coarse.ditherSize);
+   const seam=Math.floor(width/(2*size))*size+Math.floor(size/2);
+   pass.profiles=[coarse,coarse];pass.begin(width,height);
+   gl.clearBufferfv(gl.COLOR,0,[0,1,0,1]);gl.clearBufferfv(gl.COLOR,1,[0,1,0,1]);
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,seam,height);
+   gl.clearBufferfv(gl.COLOR,0,[1,0,0,1]);gl.clearBufferfv(gl.COLOR,1,[1,0,0,1]);
+   gl.disable(gl.SCISSOR_TEST);pass.finish(ratio);
+   const seamPixels=readPixels();
+   checkGrain(seamPixels,size,'Two dither profiles');
+   if(seamPixels[0]!==255 || seamPixels[(width-1)*4+1]!==255)throw Error('Lost a profile at the seam');
+   [visualSettings.asciiSize,visualSettings.ditherSize]=oldSize;
+   view.appearance=original;
    view.draw();
  })()`);
  console.log('PASS: independent outer geometry and occlusion-aware merged outlines');
@@ -653,6 +777,8 @@ try{
  assert(await evaluate("!document.querySelector('#gamePage').hidden && document.querySelector('#control')===window.__canvas"));
  await call('Page.navigate',{url:base+'/explorer/index.html'});
  await waitFor(()=>evaluate("!!document.querySelector('#settingsPanel .settings-search input')"),'standalone Explorer settings ready');
+ await checkSettingsDrag(true);
+ await checkPrintDownload('family-explorer',true);
  await evaluate(`(()=>{
    document.getElementById('settingsPanel').open=true;
    const spin=document.getElementById('familyDemoSpin');

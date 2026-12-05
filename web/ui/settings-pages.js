@@ -1,3 +1,4 @@
+import {bindSettingsDrag} from './settings-drag.js';
 import {installDefaultInspector} from './setting-default.js';
 import {createSettingsBrowser,matchesSettings} from './settings-browser.js';
 import {appearanceViews,createViewAppearancePage} from './view-appearance.js';
@@ -15,9 +16,10 @@ export function initializeSettingsPages() {
   if (!document.querySelectorAll('.settings-section').length) return;
   const dialog=document.getElementById('settingsDialog'),nav=dialog.querySelector('.settings-nav');
 
+  bindSettingsDrag(dialog,dialog.querySelector('.settings-title'));
   const appearances=document.createElement('fieldset');appearances.id='cubeAppearances';appearances.className='settings-section';
   const legend=document.createElement('legend');legend.textContent='Cube Appearances';appearances.append(legend);
-  for(const [id]of appearanceViews){const page=createViewAppearancePage(id,()=>openSettingsPage('viewAppearance'+id));page.classList.remove('settings-section');appearances.append(page);}
+  for(const [id]of appearanceViews){const page=createViewAppearancePage(id,()=>openSettingsPage('viewAppearance'+id+'/transparency'));page.classList.remove('settings-section');appearances.append(page);}
   dialog.append(appearances);
   const button=document.createElement('button');button.type='button';button.id='navcubeAppearances';button.textContent='Cube Appearances';nav.append(button);
   const roots=[...document.querySelectorAll('.settings-section')];

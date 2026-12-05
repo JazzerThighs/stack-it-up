@@ -71,7 +71,7 @@ for(const id of ['D','J','S','ExtraV','ExtraCore','Facebound']){assert(!doc.getE
 doc.getElementById('familyExploreMode').checked=true;
 
 go('Export 3D model');
-for(const id of ['familyExportModel','familyExportSize','familyExportStatus','familyExportLayout','familyExportGap']){
+for(const id of ['printCurrentCube','familyExportModel','familyExportSize','familyExportStatus','familyExportLayout','familyExportGap']){
  const page=doc.getElementById(id).closest('.explorer-settings-page');
  assert(page&&!page.hidden,`${id} is accessible in the export settings page`);
 }

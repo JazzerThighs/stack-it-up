@@ -50,7 +50,7 @@ export class OutlineMask {
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,scene);
       gl.bindTexture(gl.TEXTURE_2D,this.depth);
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      // Use the scene blend factors, including its coverage alpha.
       gl.uniform1i(u.outlineMode,2);
       for(const p of group){
         gl.uniform1f(u.outlineRadius,p.wire.width*pixelRatio*width/view.canvas.width);

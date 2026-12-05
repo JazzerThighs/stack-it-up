@@ -93,6 +93,7 @@ export function wireframePackets(view,packets){
       const key=id+layer+kind;
       if(!styles.has(key))styles.set(key,{
         color:rgb(profile[layer+'Color']),width:profile[layer+'Width'],alpha:profile[layer+'Opacity'+kind]/100,
+        followShader:!!profile[layer+'FollowShader'],
         outline:layer==='outline',merge:profile.wireMergeSet && profile.wireMergeAcross,
         modelAlpha:profile['opacity'+kind]/100
       });

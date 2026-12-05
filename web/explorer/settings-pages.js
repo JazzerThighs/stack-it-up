@@ -1,3 +1,4 @@
+import {bindSettingsDrag} from '../ui/settings-drag.js';
 import {installDefaultInspector} from '../ui/setting-default.js';
 import {explorerSettingsRoutes} from '../ui/explorer-settings-routes.js';
 import {createSettingsBrowser,matchesSettings} from '../ui/settings-browser.js';
@@ -9,6 +10,7 @@ export function initializeExplorerSettings(root) {
   content.dataset.paged='true';
   const $=id=>root.getElementById(id),find=s=>content.querySelector(s);
   const heading=find('.settings-heading');
+  bindSettingsDrag(content,heading);
   heading.querySelector('p')?.remove();
   const title=heading.querySelector('strong');title.tabIndex=-1;
   const pages=[],buttons=[];
@@ -34,10 +36,12 @@ export function initializeExplorerSettings(root) {
   }
   const appearances=page('Cube Appearances',home);appearances.collapsedChildren=true;
   for(const [id,title]of appearanceViews){
-    const viewPage=page(title,appearances),form=createViewAppearancePage(id,()=>show(viewPage));
-    for(const title of ['Wireframes','Outlines']){
-      const field=[...form.children].find(node=>node.id===form.id+'-'+title.toLowerCase());
-      if(field){unpack(page(title,viewPage),field);field.remove();}
+    const viewPage=page(title,appearances),transparency=page('Transparency',viewPage);
+    const form=createViewAppearancePage(id,()=>show(transparency));
+    for(const field of [...form.children].filter(node=>node.matches('fieldset'))){
+      const name=field.querySelector('legend').textContent;
+      if(!['Transparency','Wireframes','Outlines'].includes(name))continue;
+      unpack(name==='Transparency'?transparency:page(name,viewPage),field);field.remove();
     }
     unpack(viewPage,form);
   }

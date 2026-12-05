@@ -1,10 +1,17 @@
+import {bindPrintKit} from '../explorer/print-kit/menu.js';
 import {openSettingsPage,reopenSettingsPage} from './settings-pages.js';
 import {bindExplorerPreferences} from './explorer-preferences.js';
 
 let menu;
-export function initializeSharedSettings({loadExplorer}) {
+export function initializeSharedSettings({loadExplorer,captureGame}) {
   const dialog=document.getElementById('settingsDialog');
   bindExplorerPreferences(document);
+  bindPrintKit(document,async()=>{
+    if(!document.getElementById('gamePage').hidden)return captureGame(false);
+    if(!document.getElementById('freePage').hidden)return captureGame(true);
+    const explorer=await loadExplorer();
+    return explorer.views.capturePrintKit();
+  });
   for(const id of ['showSolved','showScrambled']){
     const input=document.getElementById(id);
     input.disabled=true;input.title='Available in standalone Explorer when browsing target and scrambled cubes.';
