@@ -1,3 +1,4 @@
+import {viewport} from '../ui/viewport-preferences.js';
 import {pieces} from '../engine/pieces.js';
 import {createRandomizer} from './randomizer.js';
 import {bindFreeRules} from './settings.js';
@@ -31,7 +32,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
 
   const {animate}=createAnimations(Object.create(scene,{renderers:{value:views}}));
   function dealQueue() {
-    drawPiece=createRandomizer(settings.pool(),$('freeRandomizer').value);
+    drawPiece=createRandomizer(settings.pool(),settings.values.randomizer);
     queue=Array.from({length:5},drawPiece);
     if (piece) refreshHud();
   }
@@ -103,7 +104,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   async function place() {
     if (resolving || over || mask & occupied) return;
     cancelGesture();
-    const result=context.engine.placeFreePiece(piece.id,mask,settings.rules(),$('freeSliceGravity').checked);
+    const result=context.engine.placeFreePiece(piece.id,mask,settings.rules(),settings.values.freeSliceGravity);
     if (!result) return;
     // Preserve each cubie's original mesh segment through clears and gravity.
     const before=state.stackShapes.slice(),source={mask};
@@ -154,7 +155,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   }
   function layout() {
     cancelGesture?.();
-    const combined=$('combined').checked, map=$('stageFaceMap').checked;
+    const combined=viewport.values.combined, map=viewport.values.stageFaceMap;
     $('freeViews').classList.toggle('combined',combined && !map);
     $('freeViews').classList.toggle('show-face-map',map);
     $('freeSplit').textContent=map?'Hide face map':combined?'Split Stack':'Combine cubes';
@@ -174,7 +175,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
       r.pickHit=()=>null; // Camera drags never initiate Rubik's turns in this mode.
       views.push(r);
     }
-    views[0].xray=$('xray').checked;
+    views[0].xray=viewport.values.xray;
     syncDisplay();
     for (const rotate of [false,true]) {
       for (const sign of [-1,1]) for (const [axis,letter] of ['X','Y','Z'].entries()) {
@@ -202,9 +203,8 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     bindOrbitToggle($('freeOrbitToggle'));
     $('freeResetView').onclick=()=>{views.forEach(r=>r.resetView());context.invalidate();};
     $('freeSplit').onclick=()=>{
-      if($('stageFaceMap').checked) $('stageFaceMap').checked=false;
-      else $('combined').checked=!$('combined').checked;
-      $('stageFaceMap').onchange();
+      if(viewport.values.stageFaceMap)viewport.set('stageFaceMap',false);
+      else viewport.set('combined',!viewport.values.combined);
     };
     $('freeMapToggle').onclick=()=> $('toggleFacemaps').click();
     document.addEventListener('keydown',e=>{

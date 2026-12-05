@@ -42,6 +42,7 @@ export function adaptTransport(w) {
     game_init: w.game_init,
     game_piece_pool: w.game_piece_pool,
     game_set_piece_pool: w.game_set_piece_pool,
+    game_choice_piece: w.game_choice_piece,
     game_choice_mask: w.game_choice_mask,
     game_rules: () => w.game_rules() >>> 0,
     game_configure_rules: w.game_configure_rules,

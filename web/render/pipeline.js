@@ -1,3 +1,4 @@
+import {viewport} from '../ui/viewport-preferences.js';
 import {OutlineMask} from './outline-mask.js';
 import {wireframePackets} from './wireframes.js';
 import {hoverIdentityPackets} from './hover-identities.js';
@@ -15,7 +16,6 @@ export function lightingMode(packet,shape,settings=visualSettings) {
   const mode=settings['light'+kind]??1;
   return mode===2 || (mode===0 && shape==='gameboy');
 }
-const $ = (id) => document.getElementById(id);
 export function renderPackets(packets, context) {
   const scopedGame=!this.session&&(hasViewAppearance('active')||hasViewAppearance('stack'));
   const own=this.isStack?'stack':'active';
@@ -23,7 +23,7 @@ export function renderPackets(packets, context) {
     this._packetAppearanceScope=true;try{return renderPackets.call(this,packets,context);}finally{this._packetAppearanceScope=false;}
   });
   const { layerOrder } = context;
-  const custom = context.customLayers ?? $("customLayers")?.checked;
+  const custom = context.customLayers ?? viewport.values.customLayers;
   const gl = this.gl;
   packets=wireframePackets(this,hoverIdentityPackets(this,packets));
   const rebuilding=packets.some(p=>p.appearanceId==='reconstructed');

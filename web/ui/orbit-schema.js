@@ -75,6 +75,10 @@ export const orbitSchema = {
       "checkbox": true
     },
     "orbitSettling": {
+      "controlIds": {
+        "game": null,
+        "explorer": null
+      },
       "value": true,
       "label": "XYZ touch orbit",
       "commit": "change",

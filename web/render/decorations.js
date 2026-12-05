@@ -1,3 +1,5 @@
+import {controlSettings} from '../input/control-settings.js';
+import {viewport} from '../ui/viewport-preferences.js';
 import {activeCubie} from './active-cubie.js';
 import {CAMERA_DISTANCE} from "./camera.js";
 import { S } from "../engine/snapshot.js";
@@ -17,9 +19,9 @@ import {
 } from "./geometry.js";
 import { CubeStack, formatMove } from "../engine/coordinates.js";
 import { stickerCenter, sliceCandidates } from "../input/drag.js";
-const $ = (id) => document.getElementById(id);
 export function sceneDecorations(add, unit, context) {
-  const $ = context.getControl || ((id) => document.getElementById(id));
+  const enabled=id=>context.getControl ? context.getControl(id).checked :
+    id==='placementGlow'?viewport.values.placementGlow:controlSettings[id];
   const { state, busy, engine, animations, layerOrder, attachedNodes } =
     context;
   const gl = this.gl,
@@ -138,7 +140,7 @@ export function sceneDecorations(add, unit, context) {
     !state[S.PENDING_FACES] &&
     !this.orbitDragging &&
     this.hover &&
-    $("hoverRings").checked
+    enabled("hoverRings")
   ) {
     const { hit, wide } = this.hover,
       center = stickerCenter(hit);
@@ -161,7 +163,7 @@ export function sceneDecorations(add, unit, context) {
           [0.72, 0.84, 0.93],
           2,
         );
-      if ($("ringLabels").checked) {
+      if (enabled("ringLabels")) {
         glyphs.M = [
           [-0.45, -0.5, -0.45, 0.5],
           [-0.45, 0.5, 0, -0.1],
@@ -234,7 +236,7 @@ export function sceneDecorations(add, unit, context) {
   }
   push("slices", slices, 0.65);
   push("dragArrows", arrows, 0.9);
-  if ($("showArrows").checked)
+  if (enabled("showArrows"))
     for (const node of attachedNodes) {
       if (!node.layout) continue;
       const p = node.tip3,
@@ -258,7 +260,7 @@ export function sceneDecorations(add, unit, context) {
           [0.85, 0.93, 0.96],
           5,
         );
-      if ($("arrowGuides").checked)
+      if (enabled("arrowGuides"))
         segment(stems, node.cubie, p, [0.7, 0.8, 0.85], 1);
     }
   push("arrows", buttons);
@@ -268,7 +270,7 @@ export function sceneDecorations(add, unit, context) {
     !state[S.OVER] &&
     !state[S.PENDING_FACES] &&
     !this.orbitDragging &&
-    $("placementGlow").checked
+    enabled("placementGlow")
   ) {
     let moves = [];
     if (this.arrowHover != null) moves = [this.arrowHover];
@@ -301,7 +303,7 @@ export function sceneDecorations(add, unit, context) {
     !state[S.OVER] &&
     !state[S.PENDING_FACES] &&
     !this.orbitDragging &&
-    $("hoverOutline").checked
+    enabled("hoverOutline")
   ) {
     let moves = [];
     if (this.arrowHover != null) moves = [this.arrowHover];

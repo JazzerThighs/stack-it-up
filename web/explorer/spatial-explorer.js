@@ -1,3 +1,4 @@
+import {explorerPreferences,bindExplorerPreferences} from '../ui/explorer-preferences.js';
 import {applyStartupDefaults} from '../ui/startup-defaults.js';
 import {createPackingSelection} from './packing-selection.js';
 import {createLatestRequest} from '../workers/latest-request.js';
@@ -26,8 +27,7 @@ export async function initializeSpatialExplorer(
   const client = await (dependencies.client ||
     createPackingClient({ onProgress: dependencies.onProgress }));
   const engine = await (dependencies.engine || createEngine());
-  $('positionalColors').closest('label').title =
-    'Assign a distinct color to each physical piece ID.';
+  if(!dependencies.sharedSettings)bindExplorerPreferences(root);
   if(dependencies.dataset) $('datasetSelect').value = dependencies.dataset;
   const info = client.info,
     families = new Map(info.families.map((f) => [f.id, f])),
@@ -50,8 +50,8 @@ export async function initializeSpatialExplorer(
   ];
   const types = countSpecs.map(([id]) => id);
   $('spatialFilters').hidden = false;
-  try{const saved=localStorage.getItem('stack-it-up.family-inspect');if(saved!==null)$('familyInspectFilters').checked=saved!=='false';}catch{}
-  $('familyInspectFilters').onchange=()=>{try{localStorage.setItem('stack-it-up.family-inspect',String($('familyInspectFilters').checked));}catch{}};
+  $('familyInspectFilters').checked=explorerPreferences.values.familyInspectFilters;
+  $('familyInspectFilters').onchange=()=>explorerPreferences.set('familyInspectFilters',$('familyInspectFilters').checked);
   let lockedFamily=null;
   function filters() {
     const f = Object.fromEntries(flags.map((id) => [id, $(id).checked]));
@@ -121,7 +121,7 @@ export async function initializeSpatialExplorer(
     root,
     mapCoordinates: engine.snapshot(),
     meshGenerator: (mask, cornerO) => engine.bandMesh(mask, cornerO),
-    data: provider,
+    data: provider,sharedSettings:dependencies.sharedSettings,
   });
   function options(select, items, label) {
     const value = select.value;
@@ -145,7 +145,7 @@ export async function initializeSpatialExplorer(
   );
   $('familyBag').disabled = false;
   function colorMode() {
-    return $('positionalColors').checked ? 'multicolor' : 'canonical';
+    return explorerPreferences.values.positionalColors ? 'multicolor' : 'canonical';
   }
   function displayPacking(p) {
     const shown = packingPresentation(p, colorMode());
@@ -165,7 +165,7 @@ export async function initializeSpatialExplorer(
       .map((c, i) => `${i + 1}: ${c}`)
       .join(' · ');
     $('colorStatus').textContent =
-      $('positionalColors').checked ? 'Distinct physical-piece colors' : 'Canonical shape colors';
+      explorerPreferences.values.positionalColors ? 'Distinct physical-piece colors' : 'Canonical shape colors';
     $('scrambleText').textContent = scramble.join(' ');
     $('solutionText').textContent = scramble
       .slice()
@@ -173,8 +173,8 @@ export async function initializeSpatialExplorer(
       .map((m) => (m.endsWith("'") ? m.slice(0, -1) : m + "'"))
       .join(' ');
     views.showPieces(current, palette);
-    const solved = $('showSolved').checked,
-      scrambled = $('showScrambled').checked;
+    const solved = explorerPreferences.values.showSolved,
+      scrambled = explorerPreferences.values.showScrambled;
     $('solvedPanel').hidden = !solved;
     $('scrambledPanel').hidden = !scrambled;
     $('cubeLayout').dataset.views = Number(solved) + Number(scrambled);
@@ -251,7 +251,7 @@ export async function initializeSpatialExplorer(
       }
       const {inspecting, retained, changed, navigate} = selection.accept(result, {
         action, refresh, apply,
-        inspect: $('familyExploreMode').checked && $('familyInspectFilters').checked,
+        inspect: views.mode==='family' && explorerPreferences.values.familyInspectFilters,
       });
       const {current, position, total, counts} = selection;
       const optionsList = info.families.filter(
@@ -396,16 +396,10 @@ export async function initializeSpatialExplorer(
       return query({ line: current.lineNumber }, true);
     }
   };
-  for (const id of ['canonicalColors', 'positionalColors'])
-    $(id).onchange = () => {
-      for (const other of [
-        'canonicalColors',
-        'positionalColors',
-      ])
-        $(other).checked = other === id;
-      paint();
-      views.refreshColors();
-    };
+  explorerPreferences.subscribe(key=>{
+    if(key==='positionalColors'){paint();views.refreshColors();}
+    if(key==='showSolved'||key==='showScrambled')paint();
+  });
   $('copyCode').onclick = async () => {
     const current = selection.current;
     try {
@@ -430,18 +424,17 @@ export async function initializeSpatialExplorer(
       active = value;
       paint();
     };
-  for (const id of ['showSolved', 'showScrambled']) $(id).onchange = paint;
+
   const picker=$('packingPicker');
   $('closePackingPicker').onclick=()=>{picker.open=false;picker.querySelector('summary')?.focus();};
   picker.addEventListener('keydown',e=>{if(e.key==='Escape'){picker.open=false;picker.querySelector('summary')?.focus();}});
-  picker.addEventListener('toggle',()=>{if(picker.open)$('settingsPanel').open=false;});
-  $('settingsPanel').addEventListener('toggle',()=>{if($('settingsPanel').open)picker.open=false;});
-  $('closeSettings').onclick = () => {
-    $('settingsPanel').open = false;
-  };
-  $('settingsPanel').addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') $('settingsPanel').open = false;
-  });
+  const settingsPanel=$('settingsPanel');
+  if(settingsPanel){
+    picker.addEventListener('toggle',()=>{if(picker.open)settingsPanel.open=false;});
+    settingsPanel.addEventListener('toggle',()=>{if(settingsPanel.open)picker.open=false;});
+    $('closeSettings').onclick=()=>{settingsPanel.open=false;};
+    settingsPanel.addEventListener('keydown',event=>{if(event.key==='Escape')settingsPanel.open=false;});
+  }
   await query({ line: dependencies.initialLine ?? 50152 });
   await views.startMode();
   return {

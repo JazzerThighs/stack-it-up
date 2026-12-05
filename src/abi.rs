@@ -89,10 +89,11 @@ impl App {
         v[s::AUTO_PLACEMENTS] = s.auto_placements;
         v[s::AUTO_TIERS] = s.auto_tiers;
         v[s::CLEAR_COUNT] = s.last_clears.len() as u32;
-        v[s::PENDING_FACES] = self.game.pending.iter().fold(0, |m, p| m | 1 << p.face);
-        for p in &self.game.pending {
-            if p.face < 6 && v[s::PENDING_MASKS + p.face] == 0 {
-                v[s::PENDING_MASKS + p.face] = p.mask;
+        v[s::PENDING_FACES] = 0;
+        for (id, hit) in self.game.pending_choices() {
+            v[s::PENDING_FACES] |= 1 << id.min(31);
+            if id < 6 {
+                v[s::PENDING_MASKS + id] = hit.mask;
             }
         }
         for f in 0..6 {
@@ -462,7 +463,12 @@ pub extern "C" fn game_piece_pool()->u32 {APP.with_borrow(|a|a.game.state.piece_
 #[unsafe(no_mangle)]
 pub extern "C" fn game_set_piece_pool(pool:u32,redeal:u32)->u32 {APP.with_borrow_mut(|a|a.game.set_piece_pool(pool,redeal!=0) as u32)}
 #[unsafe(no_mangle)]
-pub extern "C" fn game_choice_mask(choice:u32)->u32 {APP.with_borrow(|a|a.game.pending.iter().find(|p|p.face==choice as usize).map_or(0,|p|p.mask))}
+pub extern "C" fn game_choice_piece(choice:u32)->u32 {
+    APP.with_borrow(|a| a.game.pending_choices().find(|(id,_)|*id==choice as usize)
+        .map_or(0,|(_,p)|crate::engine::queue_color_on(a.game.state.queue[0],p.mask,(p.face<6).then_some(p.face)) as u32))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn game_choice_mask(choice:u32)->u32 {APP.with_borrow(|a|a.game.pending_choices().find(|(id,_)|*id==choice as usize).map_or(0,|(_,p)|p.mask))}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn game_can_undo()->u32 {APP.with_borrow(|a|a.game.can_undo() as u32)}

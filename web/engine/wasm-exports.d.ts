@@ -47,6 +47,7 @@ export interface WasmExports {
   game_debug_piece(held: number, piece: number): number;
   game_piece_pool(): number;
   game_set_piece_pool(pool: number, redeal: number): number;
+  game_choice_piece(choice: number): number;
   game_choice_mask(choice: number): number;
   game_can_undo(): number;
   group_requirement_at(cell: number): number;

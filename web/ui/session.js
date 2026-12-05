@@ -1,42 +1,64 @@
+import {viewport} from './viewport-preferences.js';
 import {openSettingsPage} from './settings-pages.js';
-import {refreshGameplay,validateGameplay} from './gameplay-settings.js';
-import {refreshSettingsAvailability} from './settings-availability.js';
-export function initializeSession({model, snapshot, update, newGame, clearAnimations, isBusy}) {
+import {gameplayIds,refreshGameplay,validateGameplay} from './gameplay-settings.js';
+import {nextGamePool,poolIds} from './queue-preferences.js';
+export function initializeSession({model, update, newGame, clearAnimations, isBusy, save}) {
   const $ = id => document.getElementById(id);
-  const rules = $("gameplaySettings"), home = $("gameplayHome");
-  function restoreRules() { home.append(rules); model.leaveSetup(); refreshSettingsAvailability(document, snapshot()); }
+  const draft=id=>$('setup-'+id);
+  const draftRoot={getElementById:draft};
+  const switches=[...gameplayIds,'sliceGravity'];
+  function showPool(){
+    for(const id of poolIds)$(id).checked=nextGamePool.values[id];
+  }
+  for(const id of poolIds)$(id).onchange=()=>nextGamePool.set(id,$(id).checked);
+  nextGamePool.subscribe(showPool);
+  showPool();
   function setup() {
     if (!model.beginSetup()) return;
-    $("setupCancel").hidden = !model.started;
-    $("setupRules").append(rules); rules.open = true;
-    for (const el of rules.querySelectorAll("input,select")) el.disabled = false;
-    refreshSettingsAvailability(document);
-    $("debugCurrent").value="0";$("debugHeld").value="0";
-    refreshGameplay(document,{starting:true});
+    $("setupCancel").hidden=!model.started;
+    for(const id of switches)draft(id).checked=$(id).checked;
+    for(const id of poolIds)draft(id).checked=nextGamePool.values[id];
+    draft('chooseNext').checked=model.chooseNext;
+    for(const id of ['debugCurrent','debugHeld'])draft(id).value='0';
+    draft('piecePoolNote').textContent=$('piecePoolNote').textContent;
+    draft('gameplayValidation').textContent='';
+    refreshGameplay(draftRoot,{starting:true});
     $("setupDialog").showModal();
     openSettingsPage("gameplaySettings",true);
   }
   $("setupDialog").addEventListener("cancel", e => { e.preventDefault(); if(model.started) $("setupCancel").onclick(); });
-  $("setupDialog").addEventListener("close", restoreRules);
-  $("setupCancel").onclick = () => { $("setupDialog").close(); restoreRules(); update(); };
+  $('setupRules').onchange=event=>{
+    validateGameplay(draftRoot,event.target.id.slice(6));
+    refreshGameplay(draftRoot,{starting:true});
+  };
+  $('setupDialog').addEventListener('close',()=>{if(!$('setupDialog').open)model.leaveSetup();});
+  $("setupCancel").onclick = () => {model.leaveSetup();$("setupDialog").close();};
   $("setupStart").onclick = async () => {
-    if(!Array.from({length:11},(_,i)=>$("poolPiece"+(i+1))).some(el=>el.checked)) {
-      $("piecePoolNote").textContent="Select at least one queue piece.";openSettingsPage("piecePoolOptions",true);return;
+    if(!model.starting)return;
+    if(!poolIds.some(id=>draft(id).checked)){
+      draft('piecePoolNote').textContent="Select at least one queue piece.";openSettingsPage("piecePoolOptions",true);return;
     }
-    validateGameplay(document);
-    $("setupDialog").close(); restoreRules(); model.resume();
-    await newGame();
+    validateGameplay(draftRoot);
+    const edited=poolIds.filter(id=>nextGamePool.values[id]!==draft(id).checked);
+    if(edited.length)nextGamePool.patch(Object.fromEntries(edited.map(id=>[id,draft(id).checked])));
+    model.setChooseNext(draft('chooseNext').checked);
+    syncTheory();
+    model.leaveSetup();model.resume();$("setupDialog").close();
+    await newGame(draft);
   };
   $("new").onclick = () => { $("settingsDialog").close(); setup(); };
-  $("overNew").onclick = () => {if($("topOutNewGame").checked)setup();};
-  const syncTheory = () => { $("nextPieceControls").hidden = !$("chooseNext").checked || !model.canChooseNext; };
-  $("chooseNext").onchange = syncTheory;
+  $("overNew").onclick = () => {if(viewport.values.topOutNewGame)setup();};
+  function syncTheory(){
+    $('chooseNext').checked=model.chooseNext;
+    $('nextPieceControls').hidden=!model.chooseNext || !model.canChooseNext;
+  }
+  $('chooseNext').onchange=()=>{model.setChooseNext($('chooseNext').checked);syncTheory();save();};
   $("setNextPiece").onclick = () => {
     if (model.setNext(Number($("nextPiece").value))) update("Next queued piece changed. Undo restores it.");
   };
   $("shareState").onclick = () => {
     if (isBusy()) return;
-    const text=model.share($("chooseNext").checked);if(text===null)return;
+    const text=model.share();if(text===null)return;
     $("stateText").value=text;
     $("stateStatus").textContent = "Copy this complete state, or paste a shared state to load. Loading can be undone.";
     $("stateDialog").showModal();
@@ -51,10 +73,10 @@ export function initializeSession({model, snapshot, update, newGame, clearAnimat
     try {
       const data=model.load($("stateText").value);if(!data)return;
       clearAnimations(); model.resume();
-      $("chooseNext").checked = data.chooseNext === true; syncTheory();
+      syncTheory();
       update("Shared state loaded. Undo returns to your previous puzzle.");
       $("stateDialog").close();
     } catch (e) { $("stateStatus").textContent = e.message; }
   };
-  return {setup, resume(chooseNext=false) { model.resume(); $('chooseNext').checked=chooseNext; syncTheory(); }, get starting() {return model.starting;}, get started() {return model.started;}, syncTheory};
+  return {setup, resume(chooseNext=false) { model.resume(); model.setChooseNext(chooseNext); syncTheory(); }, get starting() {return model.starting;}, get started() {return model.started;}, syncTheory};
 }

@@ -16,17 +16,4 @@ store.set('asciiSize',1.6);store.reset('dither');assert.equal(store.values.ascii
 memory.set(schema.storageKey,JSON.stringify({version:999,values:{cubieScale:50}}));store=createSettingsStore(schema,storage);assert.equal(store.values.cubieScale,defaults.cubieScale);const future=memory.get(schema.storageKey);store.set('cubieScale',60);assert.equal(memory.get(schema.storageKey),future,'Do not overwrite future formats');
 for(const broken of [null,'{bad','42','[]','"bad"']){memory.set(schema.storageKey,broken);assert.equal(createSettingsStore(schema,storage).values.cubieScale,defaults.cubieScale);}
 const denied=createSettingsStore(schema,{getItem(){throw Error('denied');},setItem(){throw Error('denied');}});assert(denied.set('cubieScale',70));assert.equal(denied.values.cubieScale,70);
-// A schema-declared control receives binding, output, visibility and persistence.
-const nodes=new Map(),root={getElementById(id){if(!nodes.has(id))nodes.set(id,{value:'',checked:false,hidden:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}});return nodes.get(id);}},el=id=>root.getElementById(id);
-globalThis.localStorage=storage;memory.delete(schema.storageKey);
-const {initializeVisualControls}=await import('../web/ui/visual-controls.js');
-const {visualSettings}=await import('../web/render/visual-settings.js');
-el('modelShape').value='jelly';el('pieceAppearance').value='ascii';
-let refreshes=0;const unsubscribe=initializeVisualControls(root,()=>refreshes++);
-assert(!el('asciiInline').hidden);assert(el('ditherInline').hidden);
-el('cubieScale').value='55';el('cubieScale').listeners.input();assert.equal(el('cubieScaleValue').textContent,'55%');assert.equal(visualSettings.cubieScale,defaults.cubieScale);
-el('cubieScale').listeners.change();assert.equal(visualSettings.cubieScale,55);assert.equal(JSON.parse(memory.get(schema.storageKey)).values.cubieScale,55);
-el('asciiSize').value='1.7';el('asciiSize').listeners.input();assert.equal(visualSettings.asciiSize,1.7);
-el('modelShape').value='angular';el('modelShape').listeners.change();assert(el('jellyProfileOptions').hidden);assert(!el('jellyShaping').hidden);
-const before=refreshes;unsubscribe();el('asciiSize').listeners.input();assert.equal(refreshes,before);
-console.log('PASS: legacy/versioned preference migration, invalid values, future formats, unavailable storage, resets, and schema-driven control integration.');
+console.log('PASS: legacy/versioned preference migration, invalid values, future formats, unavailable storage and scoped resets.');

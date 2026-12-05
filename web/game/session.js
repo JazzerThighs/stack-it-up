@@ -16,10 +16,12 @@ export function decodeSharedState(text) {
 }
 
 /** Session state and engine setup/import policy, independent of dialogs/rendering. */
-export function createGameSession({engine,isBusy}) {
-  let starting=false,started=false;
+export function createGameSession({engine,isBusy,initialChooseNext=false}) {
+  let starting=false,started=false,chooseNext=initialChooseNext;
   return {
     get starting(){return starting;},get started(){return started;},
+    get chooseNext(){return chooseNext;},
+    setChooseNext(value){chooseNext=value===true;},
     get canChooseNext(){const r=engine()?.game_rules();return r===0xffffffff||!!(r&1);},
     beginSetup(){if(isBusy())return false;starting=true;return true;},
     leaveSetup(){starting=false;},
@@ -41,13 +43,14 @@ export function createGameSession({engine,isBusy}) {
       return true;
     },
     setNext(piece){return !starting&&!isBusy()&&!!engine()?.game_set_next(piece);},
-    share(chooseNext=false){return isBusy()||!engine()?null:encodeSharedState(engine(),chooseNext);},
+    share(selection=chooseNext){return isBusy()||!engine()?null:encodeSharedState(engine(),selection);},
     load(text) {
       if(isBusy()||!engine())return null;
       const data=decodeSharedState(text);
       if(!engine().importState(data.words))throw Error('Invalid state. Your current game is unchanged.');
       started=true;
-      return {chooseNext:data.chooseNext};
+      chooseNext=data.chooseNext;
+      return {chooseNext};
     },
   };
 }

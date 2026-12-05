@@ -1,3 +1,4 @@
+import {viewport} from '../web/ui/viewport-preferences.js';
 import assert from 'node:assert/strict';
 import {createBrowserFixture} from './fixtures/browser.mjs';
 import {bindGameViewSwitching,bindApplicationTabs} from '../web/ui/view-switching.js';
@@ -5,14 +6,14 @@ const ids=['freeSettings','navfreeSettings','gameplayHome','navgameplaySettings'
 const f=createBrowserFixture(ids.map(id=>'<div id="'+id+'"></div>').join(''),{globals:{matchMedia:()=>({matches:false})}});
 f.install();
 try {
- const $=f.$;let refresh=0,invalid=0,maps=0,draws=0;
+ const $=f.$;let refresh=0,maps=0,draws=0;
  const cube={combined:true,state:[1],setState(s){assert.equal(s,this.state);},draw(){draws++;}};
- const animations={checked:true};$('combined').checked=true;
- bindGameViewSwitching({$,getRenderers:()=>[cube],animations,refreshSettings:()=>refresh++,invalidate:()=>invalid++,syncFaceMapLayout:()=>maps++});
- $('viewMode').onclick();assert(!$('combined').checked);$('viewMode').onclick();assert.equal(refresh,1);
- f.flush({time:performance.now()+500});assert(!cube.combined);assert(draws>0);assert.equal(invalid,1);
- animations.checked=false;$('viewMode').onclick();assert(cube.combined);assert($('combined').checked);
- $('stageFaceMap').checked=true;$('viewMode').onclick();assert.equal(maps,1);assert(!$('stageFaceMap').checked);
+ const animations={checked:true};viewport.patch({combined:true,stageFaceMap:false});
+ bindGameViewSwitching({$,getRenderers:()=>[cube],animations,refreshSettings:()=>refresh++,syncFaceMapLayout:()=>{maps++;cube.combined=viewport.values.combined||viewport.values.stageFaceMap;}});
+ $('viewMode').onclick();assert(!viewport.values.combined);$('viewMode').onclick();assert.equal(refresh,1);
+ f.flush({time:performance.now()+500});assert(!cube.combined);assert(draws>0);assert.equal(maps,1);
+ animations.checked=false;$('viewMode').onclick();assert(cube.combined);assert(viewport.values.combined);
+ viewport.set('stageFaceMap',true);$('viewMode').onclick();assert(!viewport.values.stageFaceMap);
  let mounts=0,setups=0;const choose=bindApplicationTabs({$,mountExplorer:async()=>{mounts++;$('explorer').explorerReady=true;},startupCheck(){},startupError:e=>{throw e;},invalidate(){},setupFreeGame(){},setupGame:()=>setups++});
  choose(true);await Promise.resolve();assert($('gamePage').hidden);assert(!$('explorerPage').hidden);assert.equal(mounts,1);
  choose(false);choose(true);assert.equal(mounts,1);assert.equal(setups,1);

@@ -1,6 +1,4 @@
 import {RULE_CHECKS as checks,RULE_RADIOS as radios,SHAPE_RULES_BIT} from '../engine/game-contract.js';
-import {assemblyUsesSolids} from '../render/assembly.js';
-import {displaySettings} from './display-settings.js';
 import {S} from '../engine/snapshot.js';
 export const gameplayIds = [...Object.keys(checks),...Object.entries(radios).flatMap(([key,[,n]])=>Array.from({length:n},(_,i)=>key+i))];
 export function readGameplay(root=document) {
@@ -40,23 +38,18 @@ export function refreshGameplay(root=document,{starting=false,busy=false,state=n
   for(const id of ['rebuildQueueShapes','rebuildOriginalShape'])$(id).disabled=locked||!freedom||!connected;
   $('gravityDependency').hidden=gravity;$('freedomDependency').hidden=freedom;
   $('scienceOptions').hidden=!(r&1);
-  $('nextPieceControls').hidden=!$('chooseNext').checked||!(r&1);
+  if(!starting)$('nextPieceControls').hidden=!$('chooseNext').checked||!(r&1);
   for(const id of ['applyCurrent','applyHeld']){$(id).hidden=starting;$(id).disabled=locked||!(r&1)||!!state?.[S.OVER];}
   $('applyCurrent').disabled ||= !+$('debugCurrent').value;
   $('debugEditNote').textContent=starting?'Random uses the queue. Empty clears the hold pocket.':'Press Set to apply. Replacing the current piece may auto-place it; Undo restores the puzzle.';
   $('freedomMethodNote').textContent=((r>>16)&3)===2?'All eligible groups are freed; selection is unused.':['Each eligible group has equal odds.','Pick one of 27 cells. Empty or ineligible cells miss; no retry.','Largest eligible group; random ties.','Smallest eligible group; random ties.'][(r>>18)&3];
   $('settingsRulesSummary').textContent=`${r&1?'For Science (Cheating)!':'Standard play'} · ${gravity?'Gravity on':'Gravity off'} · ${freedom?'Stack-piece release on':'Stack-piece release off'}`;
-  const rebuild=freedom||!!state?.[S.FLOATING];
-  $('activeSpheres').disabled=!rebuild||$('rebuildSolidIdentities').checked;
-  $('activeSpheres').title=$('rebuildSolidIdentities').checked?'Turn off distinct solids to change loose-fragment shapes.':'';
-  $('rebuildShapeOptions').disabled=!rebuild;$('rebuildShapeOptionsReason').hidden=rebuild;
-  $('solidOptions').disabled=!['activePieces','stackPieces'].some(k=>assemblyUsesSolids(displaySettings[k]));
-  $('solidOptionsReason').hidden=!$('solidOptions').disabled;
+
 }
 export function initializeGameplay(context) {
   const $=id=>document.getElementById(id);
   for(const id of gameplayIds)$(id).onchange=()=>{
-    // Native radio grouping also works in the two dialogs because they share one form subtree.
+    // Live rules and the setup draft have separate radio groups.
     for(const [key,[,n]] of Object.entries(radios))if(id.startsWith(key))for(let i=0;i<n;i++)$(key+i).checked=id===key+i;
     const rules=validateGameplay(document,id);
     if(context.settingUp){refreshGameplay(document,{starting:true});return;}

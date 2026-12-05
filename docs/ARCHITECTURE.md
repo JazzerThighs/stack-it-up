@@ -129,15 +129,15 @@ Both model-shape selectors expose Extruded text []. Shared composite/loose geome
 
 `web/render/cubie-size.js` owns the shared 40–100% cubie scale. Discrete text, Gameboy, sphere and identity-solid geometry shrinks about each cell center. Connected geometry is sized before tessellation: Tengen builds thinner beveled run volumes; native Jelly meshes thinner run occupancy fields with a bounded elbow blend. O rings scale tube thickness around their centerlines. Normals come from the sized surfaces. Size changes invalidate colored, native and retained geometry. Post-triangulation cell-local warping is intentionally avoided: it caused Tengen cracks and Jelly elbow fins. Camera framing remains a separate preference.
 
-`web/ui/style-tuning.js` owns conditional visibility inside the model/effect selector boxes in both applications. Shape settings stay inline through settings navigation: bevel and O-ring controls apply to Tengen/Jelly; profile and elbow smoothing apply only to Jelly; opening applies only with O rings. Dither and ASCII tuning follow the effect selector. Transparency grain and opacity response are shared shader uniforms, visible while pixel transparency is enabled or forced by Dither. Slider preferences persist through the existing visual settings store; geometry sliders rebuild on release.
+The seven profile editors in `web/ui/view-appearance.js` expose model, effect, material, lighting and transparency tuning. Geometry sliders preview while dragging and commit on release. The geometry, profile and uniform paths retain their respective update costs.
 
 ## Shared appearance settings
 
-`data/appearance-settings.json` is the authoring source for shared visual preferences: defaults, bounds, labels, update timing, persistence version, control groups and visibility rules. `npm run settings:generate` emits `web/ui/appearance-schema.js` and marked control blocks in both HTML files. Do not edit generated blocks or the browser schema manually. Add a range or checkbox to an existing group in the schema to receive controls in both apps, binding, validation and persistence; a new conditional wrapper also declares its visibility rule there. Custom select/color controls remain explicitly authored for this increment.
+`data/appearance-settings.json` defines shared visual defaults, bounds, labels, update timing and control groups. The settings generator emits `web/ui/appearance-schema.js`. The runtime editor reads its fields for each profile. The generator also maintains input and display markup, the New Game rule draft and the integrated Explorer route controls.
 
 `web/ui/settings-store.js` owns the DOM-free validation and versioned persistence mechanism. `web/render/visual-settings.js` preserves the public appearance API and rendering helpers. Existing unversioned `stack-it-up.visual` preferences load without loss; accepted updates write `{version:1, values:...}` to the same key. Unsupported future envelopes are never overwritten. Storage denial does not stop in-memory preferences. Settings schema/persistence versions are independent of engine ABI and game save versions.
 
-`web/ui/visual-controls.js` binds controls using schema commit timing. Geometry sliders update their output during dragging and commit on release; effect sliders remain live. `web/ui/style-tuning.js` evaluates schema availability rules. `web/ui/settings-components.css` owns shared tuning rows and selector boxes and is loaded by both entry points and the explorer shadow mount. Run `npm run test:settings` for schema freshness, migration, controls, navigation and appearance tests. Display/assembly, input preferences, gameplay rules and explorer filters have separate owners.
+`web/ui/view-appearance.js` binds profile editors and applies schema commit timing to their controls. `web/ui/settings-components.css` supplies shared component styles. Run `npm run test:settings` for schema freshness, migrations, navigation and appearance tests.
 
 ## Shared display settings
 
@@ -155,13 +155,13 @@ Display preferences use a separate version-1 envelope under the existing `stack-
 
 `web/ui/game-settings.css` and `web/ui/explorer-settings.css` own active navigation/page styles. The settings generator expands them into marked blocks in the original app stylesheets, preserving selector/declaration order and cascade position. Edit the component sources, not the generated blocks. Shared tuning and camera rules remain in `settings-components.css`, loaded in all app modes. General dialog/application shell rules live in their respective app stylesheets.
 
-`tests/settings-authoring.mjs` uses a disposable project fixture and makes one schema edit. It verifies generated labels/help/output associations and controls in both HTML entry points, then exercises the actual visual binder/store for visibility, numeric validation, persistence and reload. It also verifies that stale generated controls and CSS fail checking. The generator's `--root` option lets the test use the fixture without modifying the working project. `npm run test:settings` includes this completion gate.
+`tests/settings-authoring.mjs` makes a schema edit in a temporary fixture and verifies the generated profile schema. It checks that stale New Game controls and stale component CSS fail the build. The settings suite also exercises the profile editor, persistence and commit timing.
 
 ## Curated startup settings
 
 `web/ui/startup-defaults.js` is the hand-edited startup policy for shared preferences, palette, layer order and game/explorer controls. Preferences load over these values; shared store resets restore the curated defaults. DOM initialization is idempotent per control surface, including replacement root facades. See [SETTINGS_DEFAULTS.md](SETTINGS_DEFAULTS.md).
 
-`web/ui/shared-settings.js` owns the single application settings dialog and explorer portal. `web/explorer/mount.js` supplies a scoped lookup facade before controller binding, then moves the existing settings subtree into a shadow root within the dialog. This preserves listeners, IDs, styles and live state without restarting exploration. Standalone explorer keeps its single local surface.
+`web/ui/shared-settings.js` connects the integrated dialog to its preferences and actions. Explorer routes are available at startup. The integrated viewport omits the standalone settings panel and consumes the shared stores. Standalone Explorer binds its own controls to those stores. New Game uses a separate draft generated from the canonical rule form.
 
 ## Geometry preparation workers
 

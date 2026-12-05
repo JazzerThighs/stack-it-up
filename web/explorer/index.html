@@ -534,69 +534,11 @@
 <div class="count-row" id="rangeCardInventory1core2centers1edgeBranchJL"><div class="range-card-heading"><span>1 core + 2 centers + 1 edge · J / L</span><output id="rangeStateInventory1core2centers1edgeBranchJL">Any</output></div><label><span class="count-label">Minimum</span><input aria-label="1 core + 2 centers + 1 edge · J / L Minimum" id="countMinInventory1core2centers1edgeBranchJL" type="number" min="0" max="6" value="0"></label><label><span class="count-label">Maximum</span><input aria-label="1 core + 2 centers + 1 edge · J / L Maximum" id="countMaxInventory1core2centers1edgeBranchJL" type="number" min="0" max="6" value="6"></label><div class="range-strip" aria-hidden="true"><span id="rangeTickInventory1core2centers1edgeBranchJL0">0</span><span id="rangeTickInventory1core2centers1edgeBranchJL1">1</span><span id="rangeTickInventory1core2centers1edgeBranchJL2">2</span><span id="rangeTickInventory1core2centers1edgeBranchJL3">3</span><span id="rangeTickInventory1core2centers1edgeBranchJL4">4</span><span id="rangeTickInventory1core2centers1edgeBranchJL5">5</span><span id="rangeTickInventory1core2centers1edgeBranchJL6">6</span></div></div>
 <div class="count-row" id="rangeCardInventory1core3centersBranchT"><div class="range-card-heading"><span>1 core + 3 centers · T</span><output id="rangeStateInventory1core3centersBranchT">Any</output></div><label><span class="count-label">Minimum</span><input aria-label="1 core + 3 centers · T Minimum" id="countMinInventory1core3centersBranchT" type="number" min="0" max="6" value="0"></label><label><span class="count-label">Maximum</span><input aria-label="1 core + 3 centers · T Maximum" id="countMaxInventory1core3centersBranchT" type="number" min="0" max="6" value="6"></label><div class="range-strip" aria-hidden="true"><span id="rangeTickInventory1core3centersBranchT0">0</span><span id="rangeTickInventory1core3centersBranchT1">1</span><span id="rangeTickInventory1core3centersBranchT2">2</span><span id="rangeTickInventory1core3centersBranchT3">3</span><span id="rangeTickInventory1core3centersBranchT4">4</span><span id="rangeTickInventory1core3centersBranchT5">5</span><span id="rangeTickInventory1core3centersBranchT6">6</span></div></div>
 <div class="count-row" id="rangeCardInventory1core3centersBranchB"><div class="range-card-heading"><span>1 core + 3 centers · B</span><output id="rangeStateInventory1core3centersBranchB">Any</output></div><label><span class="count-label">Minimum</span><input aria-label="1 core + 3 centers · B Minimum" id="countMinInventory1core3centersBranchB" type="number" min="0" max="6" value="0"></label><label><span class="count-label">Maximum</span><input aria-label="1 core + 3 centers · B Maximum" id="countMaxInventory1core3centersBranchB" type="number" min="0" max="6" value="6"></label><div class="range-strip" aria-hidden="true"><span id="rangeTickInventory1core3centersBranchB0">0</span><span id="rangeTickInventory1core3centersBranchB1">1</span><span id="rangeTickInventory1core3centersBranchB2">2</span><span id="rangeTickInventory1core3centersBranchB3">3</span><span id="rangeTickInventory1core3centersBranchB4">4</span><span id="rangeTickInventory1core3centersBranchB5">5</span><span id="rangeTickInventory1core3centersBranchB6">6</span></div></div></div></details>
-<!-- transition-counts:end --></div></section></div></div>
-          </details>
-        <details class="family-explore-info">
-          <summary id="familyExploreProgress" role="status">
-            Choose a family
-          </summary>
-          <div class="packing-info">
-            <p>
-              Drag to turn. Joined pieces are sliced at the turning layer. Shape
-              detection follows each physical piece, regardless of its color or
-              original letter. Completed shapes use canonical colors; separated
-              cubies keep their assigned ID colors. Optional solid shapes
-              distinguish IDs in Settings.
-            </p>
-            <p id="familyExploreLetters"></p>
-            <div id="familyExploreMatches"></div>
-              <h3>Packings encountered</h3>
-              <p id="familyLedgerStatus" role="status"></p>
-              <ol id="familyPackingLedger"></ol>
-          </div>
-        </details>
-        </div>
-        <details class="settings" id="settingsPanel">
-          <summary>
-            <span class="settings-open-label">⚙ Settings</span
-            ><span class="settings-close-label">✕ Close settings</span>
-          </summary>
-          <div class="settings-content" aria-label="Packing explorer settings">
-            <div class="settings-heading">
-              <div>
-                <span class="settings-eyebrow">PACKING EXPLORER</span
-                ><strong>Settings</strong>
-                <p></p>
-              </div>
-              <button
-                type="button"
-                id="closeSettings"
-                aria-label="Close explorer settings"
-              >
-                Close
-              </button>
-            </div>
-        <details class="family-model-export">
-          <summary>Export 3D model</summary>
-          <p>GLB preserves the current geometry and piece colors. Prepare or convert it for printing in your 3D editor. Camera angle, lighting effects and transparency are not baked into the model.</p>
-          <label>Nominal cube width (mm) <input id="familyExportSize" type="number" min="0.1" max="10000" step="any" value="60"></label>
-          <p>Width covers the three-cell grid; gaps and rounded surfaces may make the model slightly smaller.</p>
-          <label>Layout <select id="familyExportLayout"><option value="assembled">Assembled cube</option><option value="print">Spread pieces on floor (3D printing)</option></select></label>
-          <label>Piece spacing (mm, spread layout) <input id="familyExportGap" type="number" min="0" max="1000" step="any" value="5"></label>
-          <p>Spread layout keeps each physical piece together, separates the pieces, and rotates each to maximize flat mesh contact with the floor. Rounded surfaces may still need supports or a brim in your slicer.</p>
-          <button id="familyExportModel" type="button">Download GLB</button>
-          <p id="familyExportStatus" role="status" aria-live="polite"></p>
-        </details>
-            <details class="explorer-setting-section" open>
-              <summary>
-                <span
-                  >Filter packings<small
-                    >Choose the shapes and families to explore</small
-                  ></span
-                >
-              </summary>
-              <div class="explorer-section-body">
-                <fieldset class="family-controls">
+<!-- transition-counts:end --></div></section>
+          <label><input id="familyInspectFilters" type="checkbox" checked /> Inspect current cube when filters change</label>
+<p class="muted">Family Explorer keeps your cube and turns. Filters change shape recognition; Random and navigation load matching packings.</p>
+<details class="picker-count-group"><summary>Collection and additional filters</summary>
+<fieldset class="family-controls">
                   <legend>Collection</legend>
                   <label
                     >Collection<select id="datasetSelect">
@@ -743,12 +685,62 @@
                   </div>
 
                 </fieldset>
+</details>
+</div></div></details>
+        <details class="family-explore-info">
+          <summary id="familyExploreProgress" role="status">
+            Choose a family
+          </summary>
+          <div class="packing-info">
+            <p>
+              Drag to turn. Joined pieces are sliced at the turning layer. Shape
+              detection follows each physical piece, regardless of its color or
+              original letter. Completed shapes use canonical colors; separated
+              cubies keep their assigned ID colors. Optional solid shapes
+              distinguish IDs in Settings.
+            </p>
+            <p id="familyExploreLetters"></p>
+            <div id="familyExploreMatches"></div>
+              <h3>Packings encountered</h3>
+              <p id="familyLedgerStatus" role="status"></p>
+              <ol id="familyPackingLedger"></ol>
+          </div>
+        </details>
+        </div>
+        <details class="settings" id="settingsPanel">
+          <summary>
+            <span class="settings-open-label">⚙ Settings</span
+            ><span class="settings-close-label">✕ Close settings</span>
+          </summary>
+          <div class="settings-content" aria-label="Packing explorer settings">
+            <div class="settings-heading">
+              <div>
+                <span class="settings-eyebrow">PACKING EXPLORER</span
+                ><strong>Settings</strong>
+                <p></p>
               </div>
-            </details>
+              <button
+                type="button"
+                id="closeSettings"
+                aria-label="Close explorer settings"
+              >
+                Close
+              </button>
+            </div>
+        <details class="family-model-export">
+          <summary>Export 3D model</summary>
+          <p>GLB preserves the current geometry and piece colors. Prepare or convert it for printing in your 3D editor. Camera angle, lighting effects and transparency are not baked into the model.</p>
+          <label>Nominal cube width (mm) <input id="familyExportSize" type="number" min="0.1" max="10000" step="any" value="60"></label>
+          <p>Width covers the three-cell grid; gaps and rounded surfaces may make the model slightly smaller.</p>
+          <label>Layout <select id="familyExportLayout"><option value="assembled">Assembled cube</option><option value="print">Spread pieces on floor (3D printing)</option></select></label>
+          <label>Piece spacing (mm, spread layout) <input id="familyExportGap" type="number" min="0" max="1000" step="any" value="5"></label>
+          <p>Spread layout keeps each physical piece together, separates the pieces, and rotates each to maximize flat mesh contact with the floor. Rounded surfaces may still need supports or a brim in your slicer.</p>
+          <button id="familyExportModel" type="button">Download GLB</button>
+          <p id="familyExportStatus" role="status" aria-live="polite"></p>
+        </details>
             <fieldset class="explorer-modes">
               <legend>Explorer mode</legend>
-<label><input id="familyInspectFilters" type="checkbox" checked /> Inspect current cube when filters change</label>
-<p class="muted">Family Explorer keeps your cube and turns. Filters change shape recognition; Random and navigation load matching packings.</p>
+
               <div class="practice-toggle">
                 <label
                   ><input id="familyExploreMode" type="checkbox" checked />
@@ -835,7 +827,7 @@
                   >
                   <fieldset id="settlingOrbitSettings">
 <legend>Orbit controls</legend>
-<input id="orbitSettling" type="checkbox" checked hidden>
+
 <label>Touch camera mode<select id="orbitMode">
 <option value="classic">Classic free orbit</option>
 
@@ -944,68 +936,6 @@
                   </label>
                   <button id="resetFamilyDemo" type="button">Reset demo settings</button>
                 </fieldset>
-                <fieldset class="target-display">
-                  <legend>Family exploration</legend>
-                  <label hidden><input
-                      id="familySolidIdentities"
-                      type="checkbox"
-                      checked
-                    />
-                    Use Balls & Platonic Solids</label
-                  >
-                  <label
-                    ><input id="solidUniform" type="checkbox" checked /> Single
-                    color <output id="solidUniformValue">On</output></label
-                  >
-                  <label
-                    >Shape color
-                    <input
-                      id="solidColor"
-                      type="color"
-                      value="#c8c8c8"
-                    /><output id="solidColorValue">#c8c8c8</output></label
-                  >
-                  <label
-                    ><input id="solidFixed" type="checkbox" /> Keep shapes
-                    upright during turns
-                    <output id="solidFixedValue">Off</output></label
-                  >
-                  <label
-                    ><input id="solidGray" type="checkbox" checked /> Gray
-                    shades <output id="solidGrayValue">On</output></label
-                  >
-                  <p class="settings-help">
-                    Incomplete pieces keep a distinct solid shape. Completed
-                    pieces join and follow the selected color scheme.
-                  </p>
-                </fieldset>
-                <details class="visual-tuning">
-                  <summary>Transparency</summary>
-                  <label
-                    ><input id="ditherTransparency" type="checkbox" checked />
-                    Dither-style transparency
-                    <output id="ditherTransparencyValue">On</output></label
-                  >
-                  <p>
-                    Pixel patterns reveal pieces behind a surface. Required by
-                    Dithered; turn off for smooth transparency in other styles.
-                  </p>
-
-                  <label for="targetTransparency"
-                    >All explorer cubes
-                    <output id="transparencyValue">0%</output></label
-                  >
-                  <input
-                    id="targetTransparency"
-                    type="range"
-                    min="0"
-                    max="100"
-                    value="0"
-                  />
-                  <p class="settings-help">
-                    All explorer views: 0% opaque, 100% invisible.
-                  </p>
-                </details>
                 <fieldset class="viewer-display">
                   <legend>Camera &amp; style</legend>
                   <label
@@ -1015,240 +945,17 @@
                       <option value="orthographic">Orthographic</option>
                     </select></label
                   >
-                  <div id="modelStyleBox" class="style-selector-box"><label
-                    >Model shape
-                    <select id="modelShape">
-                      <option value="angular" selected>Angular (Tengen)</option>
-                      <option value="jelly">Jelly</option>
-                      
-                      <option value="gameboy">Gameboy Tetronimos</option><option value="text">Extruded text []</option>
-                    </select></label
-                  ><!-- settings:cubie:start -->
-<div class="setting-row"><label for="cubieScale">Cubie size <output id="cubieScaleValue" for="cubieScale">100%</output></label><input id="cubieScale" type="range" min="40" max="100" step="1" value="100" aria-describedby="cubieScaleHelp"><p class="muted" id="cubieScaleHelp">Sizes individual cubies while keeping whole Tengen and Jelly pieces connected.</p></div>
-<!-- settings:cubie:end --><fieldset id="jellyShaping">
-                  <legend>Jelly shaping</legend><!-- settings:jelly:start -->
-<div class="setting-row"><label for="jellyCornerO"><input id="jellyCornerO" type="checkbox" aria-describedby="jellyCornerOHelp"> O rings (Jelly / Angular) <output id="jellyCornerOValue" for="jellyCornerO">Off</output></label><p class="muted" id="jellyCornerOHelp">Smooth beveled ring with a rounded-square opening. Cosmetic only.</p></div>
-<div class="setting-row"><label for="jellyBevel">Bevel width <output id="jellyBevelValue" for="jellyBevel">15</output></label><input id="jellyBevel" type="range" min="1" max="41" step="1" value="15" aria-describedby="jellyBevelHelp"><p class="muted" id="jellyBevelHelp">Higher: bevels start closer to the face centers.</p></div>
-<div id="jellyProfileOptions" class="setting-row"><label for="jellyProfile">Bevel profile <output id="jellyProfileValue" for="jellyProfile">2</output></label><input id="jellyProfile" type="range" min="1.05" max="6" step="0.05" value="2" aria-describedby="jellyProfileHelp"><p class="muted" id="jellyProfileHelp">Low: nearly straight chamfer. Middle: rounded. High: near-square corner. Width stays independent.</p></div>
-<div id="jellyElbowsOptions" class="setting-row"><label for="jellyElbows">Elbow smoothing <output id="jellyElbowsValue" for="jellyElbows">100%</output></label><input id="jellyElbows" type="range" min="0" max="100" step="5" value="100" aria-describedby="jellyElbowsHelp"><p class="muted" id="jellyElbowsHelp">Lower values keep inside corners sharper. Angular models use flat faces and straight bevels; width and O-ring controls apply.</p></div>
-<div id="jellyOpeningOptions" class="setting-row"><label for="jellyOpening">O opening <output id="jellyOpeningValue" for="jellyOpening">24</output></label><input id="jellyOpening" type="range" min="1" max="48" step="1" value="24" aria-describedby="jellyOpeningHelp"><p class="muted" id="jellyOpeningHelp">Opening size when rounded-square O rings are enabled.</p></div>
-<!-- settings:jelly:end --></fieldset></div><div id="effectStyleBox" class="style-selector-box"><label
-                    >Rendering effect
-                    <select id="pieceAppearance">
-                      <option value="jelly">None</option>
-                      <option value="dither">Dithered</option>
-                      <option value="matte">Matte</option>
-                      <option value="cel">Cel shaded</option>
-                      <option value="ascii">ASCII</option>
-                    </select></label
-                  ><div id="ditherInline" class="inline-tuning">
-                  
-                  <p class="muted">
-                    Pixel size controls resolution. Fewer levels give bolder
-                    shading.
-                  </p>
-                  <!-- settings:dither:start -->
-<div class="setting-row"><label for="ditherLevels">Shading levels <output id="ditherLevelsValue" for="ditherLevels">5</output></label><input id="ditherLevels" type="range" min="2" max="17" step="1" value="5"></div>
-<div class="setting-row"><label for="ditherSize">Pixel size <output id="ditherSizeValue" for="ditherSize">2px</output></label><input id="ditherSize" type="range" min="1" max="6" step="0.5" value="2"></div>
-<div class="setting-row"><label for="ditherContrast">Contrast <output id="ditherContrastValue" for="ditherContrast">2.5×</output></label><input id="ditherContrast" type="range" min="0.5" max="5" step="0.1" value="2.5"></div>
-<div class="setting-row"><label for="ditherMidpoint">Light / dark balance <output id="ditherMidpointValue" for="ditherMidpoint">0.6</output></label><input id="ditherMidpoint" type="range" min="0" max="1" step="0.05" value="0.6"></div>
-<!-- settings:dither:end --><button id="resetdither" type="button">Reset dither</button>
-                </div><div id="asciiInline" class="inline-tuning">
-                  
-                  <p class="muted">
-                    Lower edge coverage keeps more characters. Blending softens
-                    movement.
-                  </p>
-                  <!-- settings:ascii:start -->
-<div class="setting-row"><label for="asciiSize">Character size <output id="asciiSizeValue" for="asciiSize">1×</output></label><input id="asciiSize" type="range" min="0.5" max="2" step="0.1" value="1"></div>
-<div class="setting-row"><label for="asciiExposure">Brightness <output id="asciiExposureValue" for="asciiExposure">1×</output></label><input id="asciiExposure" type="range" min="0.5" max="3" step="0.1" value="1"></div>
-<div class="setting-row"><label for="asciiDensity">Character density <output id="asciiDensityValue" for="asciiDensity">1×</output></label><input id="asciiDensity" type="range" min="0.5" max="2" step="0.1" value="1"></div>
-<div class="setting-row"><label for="asciiCoverage">Edge coverage required <output id="asciiCoverageValue" for="asciiCoverage">0.16</output></label><input id="asciiCoverage" type="range" min="0.02" max="0.6" step="0.02" value="0.16"></div>
-<div class="setting-row"><label for="asciiBlend">Character blending <output id="asciiBlendValue" for="asciiBlend">1</output></label><input id="asciiBlend" type="range" min="0" max="1" step="0.1" value="1"></div>
-<!-- settings:ascii:end --><button id="resetascii" type="button">Reset ASCII</button>
-                </div><div id="transparencyTuning" class="inline-tuning"><strong>Pixel transparency</strong><!-- settings:transparency:start -->
-<div class="setting-row"><label for="transparencyGrain">Transparency grain <output id="transparencyGrainValue" for="transparencyGrain">1px</output></label><input id="transparencyGrain" type="range" min="1" max="6" step="0.5" value="1" aria-describedby="transparencyGrainHelp"><p class="muted" id="transparencyGrainHelp">Smaller grains make finer holes; larger grains make a coarser pattern.</p></div>
-<div class="setting-row"><label for="transparencyResponse">Opacity response <output id="transparencyResponseValue" for="transparencyResponse">1</output></label><input id="transparencyResponse" type="range" min="0.25" max="3" step="0.05" value="1" aria-describedby="transparencyResponseHelp"><p class="muted" id="transparencyResponseHelp">1 follows the opacity slider. Lower values keep more pixels; higher values reveal more of the scene behind the piece.</p></div>
-<!-- settings:transparency:end --></div>
-                </fieldset>
-                <details class="visual-tuning">
-                  <summary>Lighting</summary>
-                  <p class="muted">
-                    Light follows the camera. Shared with the game.
-                  </p>
-                  <label for="lightAzimuth"
-                    >Horizontal angle<output id="lightAzimuthValue"
-                      >-20°</output
-                    ></label
-                  ><input
-                    id="lightAzimuth"
-                    type="range"
-                    min="-180"
-                    max="180"
-                    step="1"
-                    value="-20"
-                  /><label for="lightElevation"
-                    >Vertical angle<output id="lightElevationValue"
-                      >25°</output
-                    ></label
-                  ><input
-                    id="lightElevation"
-                    type="range"
-                    min="-85"
-                    max="85"
-                    step="1"
-                    value="25"
-                  /><label for="lightIntensity"
-                    >Light strength<output id="lightIntensityValue"
-                      >1×</output
-                    ></label
-                  ><input
-                    id="lightIntensity"
-                    type="range"
-                    min="0"
-                    max="3"
-                    step="0.05"
-                    value="1"
-                  /><label for="lightAmbient"
-                    >Fill light<output id="lightAmbientValue"
-                      >0.35</output
-                    ></label
-                  ><input
-                    id="lightAmbient"
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    value="0.35"
-                  />
-                  <fieldset id="lightingClasses">
-                    <legend>Lighting by element</legend>
-                    <p class="muted">
-                      Model default uses positional light for Gameboy, surface
-                      light otherwise. Unlit guides stay unlit.
-                    </p>
-                    <label
-                      >Placed pieces & packing blocks<select id="lightPieces">
-                        <option value="0" selected>Model default</option>
-                        <option value="1">Surface angle</option>
-                        <option value="2">Light proximity</option>
-                      </select></label
-                    ><label
-                      >Active cubies & loose fragments<select id="lightCubies">
-                        <option value="0">Model default</option>
-                        <option value="1" selected>Surface angle</option>
-                        <option value="2">Light proximity</option>
-                      </select></label
-                    ><label
-                      >Balls &amp; Platonic Solids<select id="lightSolids">
-                        <option value="0">Model default</option>
-                        <option value="1" selected>Surface angle</option>
-                        <option value="2">Light proximity</option>
-                      </select></label
-                    ><label
-                      >Other lit elements<select id="lightOther">
-                        <option value="0">Model default</option>
-                        <option value="1" selected>Surface angle</option>
-                        <option value="2">Light proximity</option>
-                      </select></label
-                    >
                   </fieldset>
-                  <button id="faceLight" type="button">
-                    Light from camera
-                  </button>
-                  <button id="resetlight" type="button">Reset lighting</button>
-                </details>
-                <fieldset id="pieceAssemblySettings"><legend>Piece assembly</legend><!-- settings:assembly:start -->
-<div class="setting-row"><label for="familyPieces">Family Explorer<select id="familyPieces"><option value="cubies">Individual Cubies Only</option><option value="whole" selected>Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option></select></label></div>
-<div class="setting-row"><label for="practiceStartPieces">Start Cube (Two-Cube Practice)<select id="practiceStartPieces"><option value="cubies" selected>Individual Cubies Only</option><option value="whole">Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="retained">Whole Tetracubes - Keep Cut Pieces</option></select></label></div>
-<div class="setting-row"><label for="practiceTargetPieces">Target Cube (Two-Cube Practice)<select id="practiceTargetPieces"><option value="cubies">Individual Cubies Only</option><option value="whole" selected>Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option></select></label></div>
-<div class="setting-row"><label for="activePieces">Active Pieces<select id="activePieces"><option value="cubies">Individual Cubies Only</option><option value="whole">Whole Tetracubes + Individual Cubie Fragments</option><option value="solids" selected>Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option></select></label></div>
-<div class="setting-row"><label for="stackPieces">Stack<select id="stackPieces"><option value="cubies">Individual Cubies Only</option><option value="whole" selected>Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="retained">Placed Shapes - Keep Cut Pieces</option></select></label></div>
-<!-- settings:assembly:end --><p class="muted">Tetracubes are complete, valid groups of four. Fragments belong to incomplete or excluded groups; extra cubies stay cubes. Explorer detection follows the packing filters. Keep Cut Pieces preserves original surfaces through cuts and moves; stack colors still follow the game.</p></fieldset><fieldset id="cubeSizeSettings"><legend>Cube sizes</legend><!-- settings:viewSizes:start -->
-<div class="setting-row"><label for="gameActiveSize">Active Pieces <output id="gameActiveSizeValue" for="gameActiveSize">100%</output></label><input id="gameActiveSize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="gameStackSize">Stack <output id="gameStackSizeValue" for="gameStackSize">100%</output></label><input id="gameStackSize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="familySize">Family Explorer <output id="familySizeValue" for="familySize">100%</output></label><input id="familySize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="practiceStartSize">Start Cube (Two-Cube Practice) <output id="practiceStartSizeValue" for="practiceStartSize">100%</output></label><input id="practiceStartSize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="practiceTargetSize">Target Cube (Two-Cube Practice) <output id="practiceTargetSizeValue" for="practiceTargetSize">100%</output></label><input id="practiceTargetSize" type="range" min="50" max="160" step="1" value="100"></div>
-<!-- settings:viewSizes:end --><p class="muted">100% uses automatic fit. Active Pieces also sizes the combined game cube; Stack sizes the separate stack view. Larger sizes may crop corners.</p></fieldset><fieldset id="interfaceSettings"><legend>Interface theme</legend><!-- settings:theme:start -->
+<fieldset id="interfaceSettings"><legend>Interface theme</legend><!-- settings:theme:start -->
 <div class="setting-row"><label for="uiTheme">Color theme<select id="uiTheme"><option value="monochrome" selected>Black and White</option><option value="teal">Teal</option><option value="slate">Slate blue</option><option value="violet">Violet</option><option value="amber">Amber</option></select></label></div>
 <!-- settings:theme:end --><p class="muted">Shared by both apps. Piece colors are unchanged.</p></fieldset>
                 
                 
-                <fieldset class="piece-colors">
-                  <legend>Tetromino colors</legend>
-                  <p class="muted">
-                    Shared with the game and saved on this device.
-                  </p>
-                  <div class="piece-color-grid">
-                    <label for="pieceColorO"
-                      >O<input
-                        id="pieceColorO"
-                        type="color"
-                        aria-label="O piece color" /></label
-                    ><label for="pieceColorT"
-                      >T<input
-                        id="pieceColorT"
-                        type="color"
-                        aria-label="T piece color" /></label
-                    ><label for="pieceColorL"
-                      >L<input
-                        id="pieceColorL"
-                        type="color"
-                        aria-label="L piece color" /></label
-                    ><label for="pieceColorJ"
-                      >J<input
-                        id="pieceColorJ"
-                        type="color"
-                        aria-label="J piece color" /></label
-                    ><label for="pieceColorS"
-                      >S<input
-                        id="pieceColorS"
-                        type="color"
-                        aria-label="S piece color" /></label
-                    ><label for="pieceColorZ"
-                      >Z<input
-                        id="pieceColorZ"
-                        type="color"
-                        aria-label="Z piece color" /></label
-                    ><label for="pieceColorB"
-                      >B — Branch<input
-                        id="pieceColorB"
-                        type="color"
-                        aria-label="Branch piece color" /></label
-                    ><label for="pieceColorD"
-                      >D — Right screw<input
-                        id="pieceColorD"
-                        type="color"
-                        aria-label="Right screw piece color" /></label
-                    ><label for="pieceColorF"
-                      >F — Left screw<input
-                        id="pieceColorF"
-                        type="color"
-                        aria-label="Left screw piece color"
-                    /></label>
-                  </div>
-                  <button id="resetPieceColors" type="button">
-                    Reset colors
-                  </button>
-                </fieldset>
-                <fieldset class="target-display">
-                  <legend>Target cube display</legend>
-                  <label
-                    ><input id="targetComposite" type="checkbox" checked /> Join
-                    completed pieces</label
-                  >
-                </fieldset>
-              </div>
+                </div>
             </details>
 
           </div>
         </details>
-      </section>
-      <section class="loader" hidden>
-        <label for="packingData">Packing list</label
-        ><textarea id="packingData"></textarea
-        ><button id="loadPackings">Load packing list</button>
       </section>
       <section
         id="familyExplorePanel"

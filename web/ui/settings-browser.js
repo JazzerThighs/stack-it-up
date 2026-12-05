@@ -29,8 +29,10 @@ export function createSettingsBrowser({nodes, label, parent, select, search, sco
 }
 
 export function matchesSettings(element, path, query) {
-  const controls=[...element.querySelectorAll('input,select,textarea')];
+  const controls=[element,...element.querySelectorAll('input,select,textarea,button')];
   const terms=[...element.querySelectorAll('[data-search-terms]')].map(row=>row.dataset.searchTerms);
-  const text=[path,element.textContent,...terms,...controls.map(c=>`${c.id} ${c.getAttribute('aria-label')||''} ${c.title||''}`)].join(' ').toLowerCase();
+  const aliases={familyDemoSpeed:'demo speed turn duration',familyDemoSpin:'camera spin',
+    'viewAppearanceactive-palettePreset':'hold color queue color',openPackingPicker:'piece picker choose packing'};
+  const text=[path,element.dataset.searchTerms,element.textContent,...controls.map(c=>aliases[c.id]),...terms,...controls.map(c=>`${c.id} ${c.getAttribute('aria-label')||''} ${c.title||''}`)].join(' ').toLowerCase();
   return query.split(/\s+/).every(word=>text.includes(word));
 }

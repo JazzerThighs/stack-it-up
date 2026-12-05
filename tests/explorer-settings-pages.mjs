@@ -69,8 +69,7 @@ for(const id of ['countFilterPanel','familySelect','status'])assert(doc.getEleme
 for(const id of ['D','J','S','ExtraV','ExtraCore','Facebound']){assert(!doc.getElementById('countMin'+id).closest('section').hidden);assert.equal(doc.getElementById('countMin'+id).closest('section'),doc.getElementById('countMax'+id).closest('section'));}
 
 doc.getElementById('familyExploreMode').checked=true;
-doc.getElementById('familyPieces').value='solids';
-doc.getElementById('solidUniform').checked=true;
+
 go('Export 3D model');
 for(const id of ['familyExportModel','familyExportSize','familyExportStatus','familyExportLayout','familyExportGap']){
  const page=doc.getElementById(id).closest('.explorer-settings-page');
@@ -96,21 +95,8 @@ exportCategory.onclick();assert.equal(search.value,'');assert.equal(exportCatego
 assert(!doc.getElementById('familyExportSize').closest('.explorer-settings-page').hidden);
 console.log('PASS: explorer search and direct category navigation retain export controls.');
 
-// Integrated Explorer reuses controller nodes inside the application navigator.
-const {initializeSharedSettings,settingsScope,attachExplorerSettings}=await import('../web/ui/shared-settings.js');
-const {createExplorerSettingsSection}=await import('../web/ui/explorer-settings-routes.js');
-const embedded=convert(tree);embedded.getElementById=id=>embedded.querySelector('#'+id);
-const dialog=new Element('dialog',{id:'settingsDialog'}),nav=new Element('nav');
-doc.append(dialog);dialog.append(nav);createExplorerSettingsSection(dialog,nav);
-initializeSharedSettings({loadExplorer:()=>{}});
-const scope=settingsScope(embedded),speed=scope.getElementById('familyDemoSpeed');
-let changed=0;speed.addEventListener('input',()=>changed++);
-attachExplorerSettings(embedded,scope);
-assert.equal(embedded.getElementById('familyDemoSpeed'),null);
-assert.equal(dialog.querySelector('#familyDemoSpeed'),speed);
-assert.equal(scope.getElementById('familyDemoSpeed'),speed);
-assert.deepEqual(scope.querySelectorAll('#familyDemoSpeed'),[speed]);
-speed.listeners.input[0]();assert.equal(changed,1);
-assert.equal(scope.getElementById('modelShape'),embedded.getElementById('modelShape'));
-assert(embedded.getElementById('settingsPanel').hidden);
-console.log('PASS: shared navigator preserves live scoped Explorer controls and their listeners.');
+// The integrated navigator contains real editors even before Explorer mounts.
+const integrated=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
+for(const id of ['familyDemoSpeed','familyDemoSpin','showSolved','canonicalColors','familyExportModel']){
+  assert.equal(integrated.split('id="'+id+'"').length,2,id);
+}

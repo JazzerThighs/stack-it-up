@@ -1,16 +1,18 @@
+import {startupDefaults} from '../ui/startup-defaults.js';
+import {controlSettings} from '../input/control-settings.js';
 import {createViewController} from './view-controller.js';
 import {createPlaybackController} from './playback-controller.js';
 import {createWorkerTask} from '../workers/task.js';
 import {assemblyUsesSolids} from '../render/assembly.js';
-import {displaySettings,initializeDisplayControls,viewPreferences,setDisplaySetting} from '../ui/display-settings.js';
+import {displaySettings,initializeDisplayControls,viewPreferences} from '../ui/display-settings.js';
 import {jellyStyleKey} from '../render/visual-settings.js';
 import {bindControlSettings} from '../input/control-settings.js';
 import {solidStyleKey} from '../render/identity-solids.js';
 import {visualSettings} from '../render/visual-settings.js';
 import {createFamilyExplorer} from "./family-controller.js";
-import {initializePaletteControls} from '../ui/palette-controls.js';
+
 import {subscribePalette} from '../render/palette.js';
-import {initializeVisualControls} from "../ui/visual-controls.js";
+import {subscribeVisualSettings} from "../render/visual-settings.js";
 import { PackingCube } from "./cube-view.js";
 import {
   packingCells,
@@ -27,7 +29,7 @@ export function createExplorerViews({
   root = document,
   meshGenerator,
   mapCoordinates,
-  data,
+  data,sharedSettings=false,
 }) {
   const $ = id => root.getElementById(id);
   const cubes = new Map();
@@ -36,14 +38,14 @@ export function createExplorerViews({
   initializeDisplayControls(root,key=>{for(const [id,cube]of cubes){display(cube,id);if(key.endsWith('Pieces'))cube.setState(cube.cells,cube.currentAnimation);cube.invalidate();}});
   data.refreshDetection=()=>{for(const cube of cubes.values()){cube.detectionFilters=data.filters?.()||{};cube.setState(cube.cells,cube.currentAnimation);cube.onChange?.(cube);}};
   let cornerO=jellyStyleKey();
-  initializeVisualControls(root,()=>{
+  subscribeVisualSettings(()=>{
     if(cornerO!==jellyStyleKey()){cornerO=jellyStyleKey();for(const cube of cubes.values())cube.setState(cube.cells,cube.currentAnimation);}
     for(const cube of cubes.values()) {
       if(cube.solidStyle!==solidStyleKey()){cube.solidStyle=solidStyleKey();cube.explorationGray=!!visualSettings.solidGray;cube.setState(cube.cells,cube.currentAnimation);}
       cube.invalidate();
     }
   });
-  initializePaletteControls(root);
+
   subscribePalette(() => {
     for (const cube of cubes.values()) cube.setState(cube.cells, cube.currentAnimation);
   });
@@ -68,43 +70,26 @@ export function createExplorerViews({
     if (!cubes.has(id)) {
       const view = new PackingCube($(id), options);
       view.fitScale = id==='practiceLeft'||id==='practiceRight'?5.2:6.0;
-      view.appearance = $("pieceAppearance").value || "jelly";
-      view.modelShape = $("modelShape").value || "angular";
-      view.perspective = $("explorerCamera").value !== "orthographic";
+      view.appearance = startupDefaults.explorer.pieceAppearance;
+      view.modelShape = startupDefaults.explorer.modelShape;
+      view.perspective = controlSettings.perspectiveCamera;
       view.meshGenerator = meshGenerator;
       view.explorationGray=!!visualSettings.solidGray;
       view.solidStyle=solidStyleKey();
-      view.opacity=1-Number($("targetTransparency").value)/100;
-      view.connected = (id === "solvedCube" || id === "practiceRight") && $("targetComposite").checked;
+      view.opacity=1-Number(startupDefaults.explorer.targetTransparency)/100;
       display(view,id);
       if (id === 'familyExploreCube') view.onFrame = (...frame) => familyMaps(view, ...frame);
       cubes.set(id, view);
     }
     return cubes.get(id);
   };
-  function refreshTransparency() {
-    for(const cube of cubes.values()) {
-      cube.opacity=1-Number($("targetTransparency").value)/100;
-      cube.invalidate();
-    }
-    $("transparencyValue").textContent=$("targetTransparency").value+"%";
-  }
-  function refreshPieces() {
-    for(const id of ["solvedCube","practiceRight"]) {
-      const cube=cubes.get(id);if(!cube)continue;
-      cube.connected=$("targetComposite").checked;
-      cube.setState(cube.cells,cube.currentAnimation);
-    }
-    setDisplaySetting('practiceTargetPieces',$('targetComposite').checked?'whole':'cubies');
-    refreshTransparency();
-  }
   function showCube(id, packing, colors, moves = []) {
     if (id === "scrambledCube") {
       playback++;
       $("playSolution").disabled = false;
     }
     const cube = get(id, { readOnly: id === "solvedCube" });
-    cube.opacity=1-Number($("targetTransparency").value)/100;
+    cube.opacity=1-Number(startupDefaults.explorer.targetTransparency)/100;
     const cells = packingCells(packing, colors);
     cube.setCells(
       parseMoves(moves).reduce((state, move) => turn(state, move), cells),
@@ -123,17 +108,7 @@ export function createExplorerViews({
     if (id === "scrambledCube") playback++;
 
   }
-  for(const id of ["pieceAppearance","modelShape"]) $(id).addEventListener("change", () => {
-    for (const cube of cubes.values()) {
-      cube.appearance = $("pieceAppearance").value;
-      cube.modelShape = $("modelShape").value || "angular";
-      display(cube,cube.displayId);
-      cube.setState(cube.cells,cube.currentAnimation);
-    }
-  });
-  bindControlSettings(root,()=>{for(const cube of cubes.values())cube.syncControls();},{explorer:true});
-  $("targetComposite").addEventListener("change", refreshPieces);
-  $("targetTransparency").addEventListener("input", refreshTransparency);
+  if(!sharedSettings)bindControlSettings(root,()=>{},{explorer:true});
   $("playSolution").onclick = async () => {
     const cube = cubes.get("scrambledCube");
     if (!cube || cube.busy) return;
@@ -271,8 +246,8 @@ export function createExplorerViews({
   $('practiceViewStart').onclick=()=>selectPracticeView('start');
   $('practiceViewTarget').onclick=()=>selectPracticeView('target');
   async function navigate(p) {
-    if($('familyExploreMode').checked)await familyExplorer.load(p);
-    else if($('practiceMode').checked) {
+    if(viewController.mode==='family')await familyExplorer.load(p);
+    else if(viewController.mode==='practice') {
       if($('navigationTarget').value==='target')loadPair(sourcePacking||p,p);
       else loadPair(p,targetPacking||p);
     }
@@ -281,6 +256,10 @@ export function createExplorerViews({
     cancelPractice:()=>{if(practicePlayback.busy)cancelPractice();},
     leaveFamily:()=>familyExplorer.leave?.(),
     show:mode=>{
+      if(!sharedSettings){
+        $('familyExploreMode').checked=mode==='family';
+        $('practiceMode').checked=mode==='practice';
+      }
       const family=mode==='family',practice=mode==='practice';
       $("familyExplorePanel").hidden=!family;
       $("practicePanel").hidden=!practice;
@@ -297,24 +276,26 @@ export function createExplorerViews({
     },
     refresh:()=>{for(const cube of cubes.values())cube.invalidate();},
   });
-  function updateMode(){
-    return viewController.select($('familyExploreMode').checked?'family':$('practiceMode').checked?'practice':'catalog');
+  if(!sharedSettings){
+    const button=$('familyExportModel');
+    button.onclick=async()=>{button.disabled=true;try{await familyExplorer.exportModel(root);}finally{button.disabled=false;}};
   }
-  $("familyExploreMode").onchange=()=>{
-    if($("familyExploreMode").checked) $("practiceMode").checked=false;
-    return updateMode();
-  };
-  $("practiceMode").onchange=()=>{
-    if($("practiceMode").checked) $("familyExploreMode").checked=false;
-    return updateMode();
-  };
+  function selectMode(mode){
+    const menu=sharedSettings?document:root;
+    for(const id of ['showSolved','showScrambled'])menu.getElementById(id).disabled=mode!=='catalog';
+    return viewController.select(mode);
+  }
+  if(!sharedSettings){
+    $('familyExploreMode').onchange=()=>selectMode($('familyExploreMode').checked?'family':'catalog');
+    $('practiceMode').onchange=()=>selectMode($('practiceMode').checked?'practice':'catalog');
+  }
   function physicalTurnTarget(screen, useTarget = false) {
-    if ($('packingPicker').open || $('settingsPanel').open) return null;
+    if ($('packingPicker').open || $('settingsPanel')?.open) return null;
     if (screen === 'explorer' && viewController.mode === 'family') return cubes.get('familyExploreCube');
     if (screen === 'solver' && viewController.mode === 'practice' && !practicePlayback.busy) return cubes.get(useTarget ? 'practiceRight' : 'practiceLeft');
     return null;
   }
-  return { physicalTurnTarget, showCube, showPieces, hide, navigate, refreshColors(){
+  return { get mode(){return viewController.mode;},selectMode(mode){if(mode!==viewController.mode)return selectMode(mode);},exportModel:familyExplorer.exportModel,physicalTurnTarget, showCube, showPieces, hide, navigate, refreshColors(){
     familyExplorer.refreshColors();
     if(sourcePacking&&targetPacking) {
       const pair=practicePair(data.presentation(sourcePacking).packing,data.presentation(targetPacking).packing);
@@ -329,5 +310,5 @@ export function createExplorerViews({
       }
       targetCells=cubes.get('practiceRight').cells;updatePractice();
     }
-  }, startMode:updateMode, refreshFamily:()=>familyExplorer.refresh?.() };
+  }, startMode:()=>selectMode(startupDefaults.explorer.familyExploreMode?'family':startupDefaults.explorer.practiceMode?'practice':'catalog') };
 }

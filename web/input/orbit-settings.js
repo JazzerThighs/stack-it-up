@@ -32,12 +32,12 @@ export function pointerOrbitAction(e,s=orbitSettings){
 export function publishOrbitDebug(text){for(const fn of debugListeners)fn(text);}
 export function bindOrbitSettings(root){
  const $=id=>{try{return root.getElementById(id);}catch{return null;}};
- if(!$('orbitSettling'))return()=>{};
+ if(!$('orbitMode'))return()=>{};
  const refresh=()=>{
   const available=orbitAvailability();
   if($('orbitMode'))$('orbitMode').value=orbitSettings.orbitSettling?'confined':'classic';
   for(const [k,s]of Object.entries(orbitSpecs)){
-   const el=$(k);if(!el)continue;
+   const el=s.controlIds?.game===null&&s.controlIds?.explorer===null?null:$(k);if(!el)continue;
    if(typeof s.value==='boolean')el.checked=orbitSettings[k];else{el.value=orbitSettings[k];if($(k+'Value'))$(k+'Value').textContent=String(orbitSettings[k]);}
    el.disabled=!available[k];el.closest?.('label')?.classList?.toggle('camera-setting-disabled',!available[k]);
   }
@@ -47,7 +47,7 @@ export function bindOrbitSettings(root){
   if($('freeOrbit'))$('freeOrbit').disabled=!usedOrbitActions().includes('free');
  };
  if($('orbitMode'))$('orbitMode').addEventListener('change',()=>setOrbitMode($('orbitMode').value));
- for(const [k,s]of Object.entries(orbitSpecs)){const el=$(k);if(el){el.addEventListener('change',()=>setOrbitSetting(k,typeof s.value==='boolean'?el.checked:s.options?el.value:Number(el.value)));if(typeof s.value!=='boolean')el.addEventListener('input',()=>{if($(k+'Value'))$(k+'Value').textContent=el.value;});}}
+ for(const [k,s]of Object.entries(orbitSpecs)){const el=s.controlIds?.game===null&&s.controlIds?.explorer===null?null:$(k);if(el){el.addEventListener('change',()=>setOrbitSetting(k,typeof s.value==='boolean'?el.checked:s.options?el.value:Number(el.value)));if(typeof s.value!=='boolean')el.addEventListener('input',()=>{if($(k+'Value'))$(k+'Value').textContent=el.value;});}}
  if($('resetOrbitSettings'))$('resetOrbitSettings').onclick=()=>store.reset();
  const debug=text=>{if(orbitSettings.orbitDebug&&$('orbitDiagnostics'))$('orbitDiagnostics').textContent=text;};debugListeners.add(debug);
  const stop=subscribeOrbit(refresh);refresh();return()=>{stop();debugListeners.delete(debug);};

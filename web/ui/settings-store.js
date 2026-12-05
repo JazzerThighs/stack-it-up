@@ -6,6 +6,7 @@ export function createSettingsStore(schema,storage){
  let writable=true;
  const valid=(id,value)=>{
   const s=Object.hasOwn(specs,id)?specs[id]:null;if(!s)return null;
+  if(s.validate)return s.validate(value)?structuredClone(value):null;
   if(s.valueAliases&&Object.hasOwn(s.valueAliases,value))value=s.valueAliases[value];
   if(typeof s.value==='boolean')return typeof value==='boolean'?value:null;
   if(s.options)return s.options.includes(value)?value:null;
@@ -31,13 +32,16 @@ export function createSettingsStore(schema,storage){
   }
   for(const id of Object.keys(specs)){const v=valid(id,source?.[id]);if(v!==null)values[id]=v;}
  }catch{}
- const publish=key=>{
-  if(writable)try{storage?.setItem(schema.storageKey,JSON.stringify({version:schema.version,values}));}catch{}
+ const publish=(key,changed=key?[key]:Object.keys(specs))=>{
+  if(writable)try{
+   if(storage?.writeSettings)storage.writeSettings(schema.storageKey,values,changed);
+   else storage?.setItem(schema.storageKey,JSON.stringify({version:schema.version,values}));
+  }catch{}
   for(const fn of listeners)fn(key);
  };
  const set=(id,value)=>{const v=valid(id,value);if(v===null)return false;values[id]=v;publish(id);return true;};
- const patch=changes=>{const entries=Object.entries(changes).map(([id,v])=>[id,valid(id,v)]);if(entries.some(([,v])=>v===null))return false;for(const [id,v]of entries)values[id]=v;publish();return true;};
- const reset=(prefix='')=>{for(const [id,s]of Object.entries(specs))if(id.startsWith(prefix))values[id]=defaults[id];publish();};
+ const patch=changes=>{const entries=Object.entries(changes).map(([id,v])=>[id,valid(id,v)]);if(entries.some(([,v])=>v===null))return false;for(const [id,v]of entries)values[id]=v;publish(undefined,entries.map(([id])=>id));return true;};
+ const reset=(prefix='')=>{const keys=Object.keys(specs).filter(id=>id.startsWith(prefix));for(const id of keys)values[id]=defaults[id];publish(undefined,keys);};
  return {values,set,patch,reset,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}};
 }
 export function matchesSettingCondition(condition,read){

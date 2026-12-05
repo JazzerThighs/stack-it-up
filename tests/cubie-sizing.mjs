@@ -5,7 +5,6 @@ import {bracketCell} from '../web/render/text-mesh.js';
 import {gameboyCell} from '../web/render/gameboy-mesh.js';
 import {identitySolid} from '../web/render/identity-solids.js';
 import {angularPiece} from '../web/render/angular-mesh.js';
-import {refreshStyleTuning} from '../web/ui/style-tuning.js';
 for(const generate of [bracketCell,gameboyCell,(o,p,h,c)=>identitySolid(o,p,h,c,0)]){
  visualSettings.cubieScale=100;const full=[];generate(full,[1,0,-1],.465,[1,1,1]);
  visualSettings.cubieScale=40;const small=[];generate(small,[1,0,-1],.465,[1,1,1]);
@@ -22,13 +21,6 @@ for(const scale of [.4,.7,1]){
 
 }
 visualSettings.cubieScale=100;
-const nodes=new Map(),root={getElementById(id){if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);}},el=id=>root.getElementById(id);
-for(const shape of ['angular','jelly','text','gameboy'])for(const effect of ['jelly','dither','ascii']){
- el('modelShape').value=shape;el('pieceAppearance').value=effect;el('jellyCornerO').checked=false;el('ditherTransparency').checked=false;refreshStyleTuning(root);
- assert.equal(el('jellyShaping').hidden,!['angular','jelly'].includes(shape));assert.equal(el('jellyProfileOptions').hidden,shape!=='jelly');assert(el('jellyOpeningOptions').hidden);
- assert.equal(el('ditherInline').hidden,effect!=='dither');assert.equal(el('asciiInline').hidden,effect!=='ascii');assert.equal(el('transparencyTuning').hidden,effect!=='dither');
-}
-console.log('PASS: cubie scaling, connected bar dimensions and continuous seams, and conditional inline settings.');
 // Every emitted Tengen triangle must stay on its declared plane after sizing.
 for(const ring of [0,1])for(const scale of [40,65,100]){
  visualSettings.jellyCornerO=ring;visualSettings.cubieScale=scale;

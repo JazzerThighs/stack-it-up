@@ -526,13 +526,24 @@ export function createStartupDefaults() {
 export const startupDefaults = createStartupDefaults();
 
 // Only initialization calls this; opening Settings never resets live choices.
+// These published keys seed the native compatibility configuration or the
+// inherited appearance directly. They have no backing form element.
+const nonControlDefaults={
+  game:new Set(['sliceClearMode','gravityMode','gravityOneStep','fragmentPerk','bandagedFragments',
+    'randomCubies','rebuildMode','releaseTrigger','releaseBandaged','earlyLock','releaseSelection',
+    'releaseScattered','modelShape','pieceAppearance','activeSpheres','rebuildSolidIdentities',
+    'activeTransparency','centerTransparency','stackTransparency']),
+  explorer:new Set(['familyDemoSpeed','familyDemoSpin','canonicalColors','positionalColors','showSolved','showScrambled','modelShape','pieceAppearance','familySolidIdentities','targetComposite','targetTransparency']),
+};
+export const hasStartupControl=(scope,id)=>!nonControlDefaults[scope]?.has(id);
 const initialized = new WeakMap();
 export function applyStartupDefaults(root, scope) {
-  const surface=root.getElementById('modelShape')||root;
+  const surface=root.getElementById(scope==='game'?'scienceMode':'familySelect')||root;
   const scopes=initialized.get(surface)||new Set();
   if(scopes.has(scope))return;
   scopes.add(scope);initialized.set(surface,scopes);
   for (const [id, value] of Object.entries(startupDefaults[scope])) {
+    if (!hasStartupControl(scope,id)) continue;
     const control = root.getElementById(id);
     if (!control) continue;
     if (scope==='explorer' && ['familySelect','familyBag'].includes(id) && value && control.options && ![...control.options].some(option=>option.value===String(value))) {

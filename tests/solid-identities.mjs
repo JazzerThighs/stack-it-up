@@ -39,9 +39,8 @@ assert.equal(engine.game_undo(),1);
 assert.deepEqual(Array.from(engine.snapshot().rebuildIds),Array.from(state.rebuildIds));
 assert.deepEqual(engine.exportState(),fixture,'rendering has not changed reconstruction rules or transport');
 const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
-const menu=html.slice(html.indexOf('<summary>Transparency</summary>')).split('</details>')[0];
-for(const id of ['ditherTransparency','activeTransparency','centerTransparency','stackTransparency'])assert(menu.includes(`id="${id}"`));
-console.log('PASS: same-color freed IDs retain distinct solid/gray identities through turns and undo; all game opacity controls share one menu.');
+assert(!html.includes('id="activeTransparency"'),'The profile page owns surface opacity');
+console.log('PASS: same-color freed IDs retain distinct solid/gray identities through turns and undo.');
 
 const {IDENTITY,turnTransform,composeRotation}=await import('../web/render/transforms.js');
 const beforeRotation=engine.snapshot();

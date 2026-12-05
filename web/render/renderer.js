@@ -1,3 +1,4 @@
+import {controlSettings} from '../input/control-settings.js';
 import {getViewAppearance,hasViewAppearance,withViewAppearance,subscribeViewAppearance,appearanceViewFor} from '../ui/view-appearance.js';
 import {retainedStack} from './retained-stack.js';
 import {extraCubieColor} from './extra-colors.js';
@@ -43,7 +44,6 @@ import {
   sliceCandidates,
 } from "../input/drag.js";
 import { CubeStack, moveLabels } from "../engine/coordinates.js";
-const $ = (id) => document.getElementById(id);
 let context;
 export function configureRenderer(value) {
   context = value;
@@ -469,7 +469,7 @@ class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.useProgram(this.program);
     // Canvas bounds exclude the HUD and toolbar in both viewing modes.
-    const margin = document.getElementById("showArrows").checked ? 6.4 : 5.8;
+    const margin = controlSettings.showArrows ? 6.4 : 5.8;
     const verticalPadding = 24;
     const viewId=this.isStack?'stack':'active';
     const zoom=(hasViewAppearance(viewId)?getViewAppearance(viewId,this).size:displaySettings[this.isStack?'gameStackSize':'gameActiveSize'])/100;

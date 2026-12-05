@@ -6,7 +6,8 @@ fn shared_states_round_trip_and_continue_deterministically() {
     for m in [0, 6, 11, 18] {
         a.turn(m);
         if !a.pending.is_empty() {
-            a.choose(a.pending[0].face);
+            let (choice, _) = a.pending_choices().next().unwrap();
+            assert!(a.choose(choice));
         }
     }
     let words = a.export_state();

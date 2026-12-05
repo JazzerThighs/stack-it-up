@@ -1,4 +1,3 @@
-import {settingsScope,attachExplorerSettings} from '../ui/shared-settings.js';
 // A scoped DOM subtree, not an iframe: both apps keep their live state.
 export async function mountExplorer(host, onProgress) {
   if (host.explorerReady) return host.explorerReady;
@@ -21,17 +20,14 @@ export async function mountExplorer(host, onProgress) {
     root.replaceChildren(css, layout, settings, maps, app);
     host.textContent = '';
     const { initializeExplorer } = await import('./script.js');
-    const scope=settingsScope(root);
-    const explorer = await initializeExplorer(scope,{sharedSettings:true,onProgress,dataset:new URLSearchParams(globalThis.location?.search || "").get("packings")==="classic"?"classic":undefined});
+    root.getElementById('settingsPanel').remove();
+    const explorer = await initializeExplorer(root,{sharedSettings:true,onProgress,dataset:new URLSearchParams(globalThis.location?.search || "").get("packings")==="classic"?"classic":undefined});
     host.physicalTurnTarget = (screen, useTarget) => explorer.views.physicalTurnTarget(screen, useTarget);
     host.selectScreen=async screen=>{
-      const family=scope.getElementById('familyExploreMode'),practice=scope.getElementById('practiceMode');
-      const next=screen==='solver';
-      if(family.checked===!next&&practice.checked===next)return;
-      family.checked=!next;practice.checked=next;
-      await (next?practice:family).onchange();
+      const mode=screen==='solver'?'practice':'family';
+      await explorer.views.selectMode(mode);
     };
-    attachExplorerSettings(root,scope);
+    return explorer;
   })().catch(error => {
     host.explorerReady = null;
     if (host.shadowRoot) host.shadowRoot.textContent = error.message + ". Switch back to the game and retry.";

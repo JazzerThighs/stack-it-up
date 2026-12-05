@@ -1,10 +1,11 @@
+import {viewport,bindViewportControls} from './ui/viewport-preferences.js';
 import {subscribeViewAppearance} from './ui/view-appearance.js';
 import {initializeTopbar} from './ui/topbar.js';
 import {initializeSharedSettings,openSharedSettings} from './ui/shared-settings.js';
 import {bindBluetoothControls} from './ui/bluetooth-controls.js';
 import {catchUpRate} from './input/animation-timing.js';
 import {stopOrbitMotion} from './input/settling-orbit.js';
-import {applyStartupDefaults} from './ui/startup-defaults.js';
+import {applyStartupDefaults,startupDefaults} from './ui/startup-defaults.js';
 import {createPieceHud} from './ui/piece-hud.js';
 import {bindFreeGame} from './free-placement/controller.js';
 import {bindGameViewSwitching,bindApplicationTabs} from './ui/view-switching.js';
@@ -42,10 +43,11 @@ import {
   initializeSettings,
   refreshSettings,
   syncDisplaySettings,
-  layerOrder,
+  getLayerOrder,
 } from "./ui/settings.js";
 applyStartupDefaults(document, 'game');
 const $ = (id) => document.getElementById(id);
+bindViewportControls($);
 const names = ["", ...pieces.map(p=>p.letter)];
 
 const groups = {
@@ -65,17 +67,17 @@ let lockMode = false;
 let session;
 let commands;
 let bluetoothCube;
-const gameSession=createGameSession({engine:()=>engine,isBusy:()=>busy||!!commands?.running});
+const gameSession=createGameSession({engine:()=>engine,isBusy:()=>busy||!!commands?.running,initialChooseNext:startupDefaults.game.chooseNext});
 const localGame = createLocalGame({engine:()=>engine, started:()=>session?.started,
-  chooseNext:()=>$('chooseNext').checked});
+  chooseNext:()=>gameSession.chooseNext});
 function saveLocalGame() {
   if (session?.started && !localGame.save())
     $('graphicsStatus').textContent = 'Local saving is unavailable. Use Copy state in settings to keep your game.';
 }
 globalThis.addEventListener?.('pagehide', saveLocalGame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveLocalGame(); });
-const animations = $("animations");
-animations.checked &&= !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+const animations={get checked(){return viewport.values.animations && !reducedMotion.matches;}};
 const moveButtons = [];
 const {queueShapes,refresh:refreshHud}=createPieceHud($);
 $('holdPiece').onclick=holdPiece;
@@ -88,9 +90,8 @@ subscribeViewAppearance((id, field) => {
 const forecastReplay = createReplay({engine:()=>engine, refresh:()=>update(), isBusy:()=>busy || session?.starting,
   closeSettings:()=>$("settingsDialog").close(),
   act:step=>commands.replay(step)});
-const queueForecast = createForecast({enabled:$("queueForecast"), status:$("forecastStatus"),
+const queueForecast = createForecast({enabled:{get checked(){return viewport.values.queueForecast;}}, status:$("forecastStatus"),
   onWitness:forecastReplay.setWitness, targets:[$("target"), ...queueShapes.map(q=>q.item)]});
-$("queueForecast").onchange = () => { if (engine) queueForecast.update(engine); };
 const updateFaceMaps=createGameFacemaps([$('net'),$('stageNet')]);
 for (let m = 0; m < 30; m++) {
   const b = document.createElement("button");
@@ -164,34 +165,11 @@ function update(message) {
   saveLocalGame();
   state = snapshot();
   writeGameplay(engine.game_rules());
-  $("earlyLock").checked = !!engine.game_early_lock();
-  $("sliceClearMode").value = String(engine.game_slice_clear_mode());
-  $("gravityMode").value = String(state[S.GRAVITY_MODE]);
-  const gravityRules=engine.game_gravity_rules();
-  $("sliceGravity").checked=!!(gravityRules & 1);
-  $("gravityOneStep").checked=!!(gravityRules & 2);
-  $("fragmentPerk").checked = !!state[S.FRAGMENTS_ENABLED];
-  $("bandagedFragments").checked = !!state[S.BANDAGED];
-  $("randomCubies").checked = !!state[S.RANDOM_CUBIES];
-  $("rebuildMode").value = String(state[S.REBUILD_MODE]);
-  const releaseRules=engine.game_release_rules();
-  $('releaseTrigger').value=String(releaseRules&3);
-  $('releaseBandaged').checked=!!(releaseRules&4);
-  $('releaseScattered').checked=!!(releaseRules&8);
-  $('releaseSelection').value=String((releaseRules>>4)&7);
-  syncFragmentOptions();
+  $("sliceGravity").checked=!!(engine.game_gravity_rules() & 1);
   refreshSettings();
-  $("rebuildStatus").textContent = state[S.REBUILD_MASK] || state[S.REBUILD_PENDING]
-    ? state[S.REBUILD_PENDING]
-      ? `Freed reconstruction pieces must form complete tetrominos; randomly freed groups must reconnect. Same-colored reconstruction cubies can mix.`
-      : "Reconstructed pieces are ready to lock with the current piece."
-    : "";
   $("fragmentBadge").hidden = !state[S.FLOATING_COUNT];
   $("fragmentBadge").textContent =
     `${state[S.FLOATING_COUNT]} freed cubies${state[S.REBUILD_PENDING] ? " · rebuilding" : ""}`;
-  $("fragmentStatus").textContent = state[S.FLOATING_COUNT]
-    ? `Freed cubies lock with the current piece. ${state[S.FLOATING_OVERLAPS] ? "Move them off the stack first. " : ""}${state.slice(S.BAND_IDS,S.BAND_IDS+27).some(Boolean) ? "White connections cannot be split by a turn. " : ""}${state[S.FRAGMENT_TURNS] ? `${state[S.FRAGMENT_TURNS]} broken-fragment perk turns remain.` : ""}`
-    : "";
   const p = state[S.PIECE];
   refreshPiecePreviews();
   $("holdStatus").textContent = state[S.HOLD_USED]
@@ -245,7 +223,7 @@ function update(message) {
     b.querySelector("span").textContent = n ? `${n} ✓` : "";
   });
   $("hint").textContent = state[S.PENDING_FACES]
-    ? isSpatial(state[S.PIECE]) ? "Choose a spatial placement, or undo to keep turning." : "Choose a highlighted face, or undo to keep turning."
+    ? "Choose a placement, or undo to keep turning."
     : state[S.OVER]
       ? "Top out. Undo a turn or start a new game."
       : wins
@@ -284,19 +262,32 @@ function syncChoices() {
   syncCoreChoices();
   $("choice").hidden = !state[S.PENDING_FACES];
   $("moves").hidden = !!state[S.PENDING_FACES];
-  faceButtons.forEach(
-    (b, f) => (b.disabled = busy || !(state[S.PENDING_FACES] & (1 << f))),
-  );
-  spatialButtons.forEach((b,i)=>{
-    const id=i+6, mask=engine.game_choice_mask(id);
-    b.hidden=!mask;b.disabled=busy||!mask;
-    if(mask) {
-      const cells=Array.from({length:27},(_,i)=>i).filter(i=>mask&(1<<i)).map(i=>[Math.floor(i/9),Math.floor(i/3)%3,i%3]);
-      b.style.backgroundImage=spatialPreview(cells,colors[state[S.PIECE]]);
-      b.title=`Placement ${i+1}; cells ${cells.map(p=>p.join(',')).join(' / ')}`;
+  faceButtons.forEach((button, face) => {
+    button.hidden = !(state[S.PENDING_FACES] & (1 << face));
+    button.disabled = busy || button.hidden;
+    if (!button.hidden) {
+      const piece = names[engine.game_choice_piece(face)];
+      button.textContent = `${faceLabels[face]} · ${piece}`;
+      button.setAttribute('aria-label', `Place ${piece} on ${faceLabels[face]}`);
     }
   });
-  faceButtons.forEach(b=>b.hidden=isSpatial(state[S.PIECE]));
+  let count = 0;
+  if (state[S.PENDING_FACES]) {
+    for (let id = 6, mask; (mask = engine.game_choice_mask(id)); id++) {
+      const button = spatialButtons[count] ?? createPlacementButton(count);
+      const piece = engine.game_choice_piece(id);
+      const cells = Array.from({length:27}, (_,i)=>i).filter(i=>mask&(1<<i))
+        .map(i=>[Math.floor(i/9), Math.floor(i/3)%3, i%3]);
+      button.hidden = false;
+      button.disabled = busy;
+      button.style.backgroundImage = spatialPreview(cells, colors[piece]);
+      button.textContent = `${names[piece]} ${count+1}`;
+      button.title = `Place ${names[piece]} in position ${count+1}`;
+      button.setAttribute('aria-label', button.title);
+      count++;
+    }
+  }
+  for (const button of spatialButtons.slice(count)) button.hidden = button.disabled = true;
   if (state[S.PENDING_FACES]) selectMode("face");
 }
 const faceButtons = faceLabels.map((label, f) => {
@@ -305,7 +296,7 @@ const faceButtons = faceLabels.map((label, f) => {
   b.setAttribute("aria-label", `Place on ${label}`);
   b.onclick = () => choose(f);
   const preview = () => {
-    renderers[0].preview = state[152 + f];
+    renderers[0].preview = state[S.PENDING_MASKS + f];
     renderers[0].setState(state);
     invalidate();
   };
@@ -321,15 +312,15 @@ const faceButtons = faceLabels.map((label, f) => {
   $("faceChoices").append(b);
   return b;
 });
-const spatialButtons=Array.from({length:15},(_,i)=>{
+const spatialButtons=[];
+function createPlacementButton(i) {
   const b=document.createElement('button');b.textContent=`${i+1}`;b.className='spatial-choice';b.hidden=true;
-  b.setAttribute('aria-label',`Place spatial piece in position ${i+1}`);
   b.onclick=()=>choose(i+6);
   const preview=()=>{renderers[0].preview=engine.game_choice_mask(i+6);renderers[0].setState(state);invalidate();};
   const clear=()=>{renderers[0].preview=0;renderers[0].setState(state);invalidate();};
   b.onpointerenter=preview;b.onfocus=preview;b.onpointerleave=clear;b.onblur=clear;
-  $('faceChoices').append(b);return b;
-});
+  $('faceChoices').append(b);spatialButtons.push(b);return b;
+}
 
 function setBusy(value) {
   busy = value;
@@ -345,23 +336,20 @@ function setBusy(value) {
   );
   $("undo").disabled = value || !state[S.UNDO_COUNT] || !state.canUndo;
   $("new").disabled = value;
-  $("gravityMode").disabled = value || !!state[S.PENDING_FACES];
-  for (const id of ["bandagedFragments", "randomCubies", "rebuildMode", "releaseTrigger", "releaseBandaged", "releaseScattered", "releaseSelection"])
-    $(id).disabled = value || !!state[S.PENDING_FACES];
-  $("fragmentPerk").disabled = value || !!state[S.PENDING_FACES];
+
 }
 function play(move,fromT=0){return commands.play(move,fromT);}
-function lockBand(cell){return commands.lockBand(cell,$('earlyLock').checked);}
+function lockBand(cell){return commands.lockBand(cell,engine.game_early_lock());}
 function holdPiece(){return commands.hold();}
 function choose(face){return commands.choose(face);}
 function undo(){return commands.undo();}
-async function newGame() {
+async function newGame(readControl=$) {
   if (busy || session?.starting) return;
   bluetoothCube.suspend();
   animationController.clearGhost();
   renderers[0].ghost = null;
   renderers[0].preview = 0;
-  const config=readGameSetup($,crypto.getRandomValues(new Uint32Array(1))[0]);
+  const config=readGameSetup(readControl,crypto.getRandomValues(new Uint32Array(1))[0]);
   if(!gameSession.start(config))return;
   for (const renderer of renderers) renderer.resetView();
   setLockMode(false);
@@ -378,15 +366,8 @@ async function newGame() {
   }
 }
 $("undo").onclick = undo;
-$("new").onclick = () => {
-  if (state[S.UNDO_COUNT] || state[S.PIECES]) $("newDialog").showModal();
-  else newGame();
-};
-$("newDialog").addEventListener("close", () => {
-  if ($("newDialog").returnValue === "new") newGame();
-});
 function setLockMode(enabled) {
-  lockMode = enabled && !$("lockBands").hidden && $("earlyLock").checked;
+  lockMode = enabled && !$("lockBands").hidden && engine.game_early_lock();
   $("lockBands").textContent = lockMode ? "Resume turns" : "Lock white pieces";
   $("lockBands").setAttribute("aria-pressed", String(lockMode));
   renderers.forEach(r => { r.hover = null; r.arrowHover = null; r.canvas.style.cursor = lockMode ? "pointer" : ""; });
@@ -396,12 +377,6 @@ $("lockBands").onclick = () => {
   if (busy || session?.starting) return;
   setLockMode(!lockMode);
   $("message").textContent = lockMode ? "Click a white bandaged group to lock it. Right-drag to rotate the view." : "Drag a sticker to turn.";
-};
-$("earlyLock").onchange = () => {
-  if (session?.starting || busy) return;
-  if (engine) engine.game_set_early_lock($("earlyLock").checked);
-  if (!$("earlyLock").checked) setLockMode(false);
-  update();
 };
 $("turnWidth").onclick = () => {
   const wide = !renderers[0]?.wideTurns;
@@ -416,16 +391,11 @@ $("resetView").onclick = () => {
   for (const renderer of renderers) renderer.resetView();
   invalidate();
 };
-$("xray").onchange = () => {
-  for(const r of [renderers[0],freeRenderers[0]]) if(r) r.xray=$("xray").checked;
-  invalidate();
-};
 document.addEventListener("keydown", (e) => {
   if (
     !engine ||
     busy || session?.starting || $("stateDialog").open ||
     $("gamePage").hidden ||
-    $("newDialog").open ||
     $("settingsDialog").open || $("qrDialog").open ||
     e.target.matches("input,textarea,select,[contenteditable]")
   )
@@ -457,9 +427,9 @@ document.addEventListener("keydown", (e) => {
     play(notationMove(m + (e.shiftKey ? 15 : 0)));
   }
 });
-bindGameViewSwitching({$,getRenderers:()=>renderers,animations,refreshSettings,invalidate,syncFaceMapLayout});
+bindGameViewSwitching({$,getRenderers:()=>renderers,animations,refreshSettings,syncFaceMapLayout});
 const context = {
-  get lockMode() { return lockMode && $("earlyLock").checked; },
+  get lockMode() { return lockMode && engine.game_early_lock(); },
   lockBand,
   debugPiece:(held,piece)=>commands.debugPiece(held,piece),
   get state() {
@@ -479,7 +449,7 @@ const context = {
     return animations;
   },
   get layerOrder() {
-    return layerOrder;
+    return getLayerOrder();
   },
   get attachedNodes() {
     return attachedNodes;
@@ -515,11 +485,11 @@ const { overlayButtons, attachedNodes, layoutCubeControls } =
 function syncOverlayControls() {
   if (!state) return;
   const hasBands = state.slice(S.BAND_IDS, S.BAND_IDS + 27).some(Boolean);
-  $("lockBands").hidden = !hasBands || !$("earlyLock").checked;
+  $("lockBands").hidden = !hasBands || !engine.game_early_lock();
   if ($("lockBands").hidden && lockMode) setLockMode(false);
   $("shareState").disabled = busy;
   $("setNextPiece").disabled = busy || !!state[S.OVER] || !!state[S.PENDING_FACES];
-  $("lockBands").disabled = $("lockBands").hidden || busy || !!state[S.OVER] || !!state[S.PENDING_FACES] || !$("earlyLock").checked;
+  $("lockBands").disabled = $("lockBands").hidden || busy || !!state[S.OVER] || !!state[S.PENDING_FACES] || !engine.game_early_lock();
   if (!hasBands && lockMode) setLockMode(false);
   $("holdPiece").disabled =
     busy || !!state[S.OVER] || !!state[S.PENDING_FACES] || !!state[S.HOLD_USED];
@@ -538,83 +508,29 @@ function syncOverlayControls() {
   $("stageUndo").disabled = !canUndo;
   $("overUndo").disabled = !canUndo;
   $("gameOver").hidden = busy || !state[S.OVER];
-  $("overNew").hidden = !$("topOutNewGame").checked;
+  $("overNew").hidden = !viewport.values.topOutNewGame;
   if (renderers[0]) renderers[0].orbitOnly = !!state[S.OVER];
   $("controlViewport").classList.toggle("topped-out", !!state[S.OVER]);
   $("finalScore").textContent =
     `${state[S.SCORE].toLocaleString()} points · ${state[S.PIECES]} pieces`;
-  $("cubeMoves").hidden = !$("showArrows").checked;
-  $("sliceMoves").hidden = !$("showArrows").checked;
+  $("cubeMoves").hidden = !controlSettings.showArrows;
+  $("sliceMoves").hidden = !controlSettings.showArrows;
 }
-$("showArrows").onchange = () => {
-  syncOverlayControls();
-  invalidate();
-};
-$("classicControls").onchange = () => {
-  $("legacyControls").hidden = !$("classicControls").checked;
-  syncOverlayControls();
-  invalidate();
-};
-function syncFragmentOptions() {
-  $("fragmentOptions").open=$("fragmentPerk").checked;
-}
-$("fragmentOptions").addEventListener("toggle",()=>{
-  if (!$("fragmentPerk").checked && $("fragmentOptions").open) $("fragmentOptions").open=false;
-});
-$("fragmentPerk").onchange = () => {
-  syncFragmentOptions();
-  refreshSettings();
-  if (!engine || busy || session?.starting) return;
-  engine.game_set_fragments($("fragmentPerk").checked);
-  engine.game_set_modes(
-    $("bandagedFragments").checked,
-    $("fragmentPerk").checked && $("randomCubies").checked,
-    +$("rebuildMode").value,
-  );
-  update();
-};
-for (const id of ["bandagedFragments", "randomCubies", "rebuildMode"])
-  $(id).onchange = () => {
-    if (!engine || busy || session?.starting || state[S.PENDING_FACES]) return;
-    engine.game_set_modes(
-      $("bandagedFragments").checked,
-      $("fragmentPerk").checked && $("randomCubies").checked,
-      +$("rebuildMode").value,
-    );
-    update();
-  };
-for (const id of ['releaseTrigger','releaseBandaged','releaseScattered','releaseSelection']) $(id).onchange=()=>{
-  if(!engine || busy || session?.starting || state[S.PENDING_FACES])return;
-  engine.game_set_release_rules(+$('releaseTrigger').value,$('releaseBandaged').checked,$('releaseScattered').checked,+$('releaseSelection').value);
-  update();
-};
-$("sliceClearMode").onchange = () => {
-  if (!engine || busy || session?.starting) return;
-  engine.game_set_slice_clears(+$("sliceClearMode").value);
-  update();
-};
-for (const id of ["sliceGravity","gravityOneStep"]) $(id).onchange=()=>{
-  if (!engine || busy || session?.starting) return;
-  engine.game_set_gravity_rules($("sliceGravity").checked,$("gravityOneStep").checked);
-  update();
-};
-$("gravityMode").onchange = () => {
-  if (!engine || busy || session?.starting) return;
-  engine.game_set_gravity(+$("gravityMode").value);
+$("sliceGravity").onchange = () => {
+  if (!engine || busy || session?.starting || state[S.PENDING_FACES]) return;
+  engine.game_set_gravity_rules($("sliceGravity").checked, !!(engine.game_gravity_rules() & 2));
   update();
 };
 $("openHowToPlay").onclick = () => openSharedSettings("howToPlay");
 $("settingsOpen").onclick = () => openSharedSettings();
 $("settingsClose").onclick = () => $("settingsDialog").close();
-const requestNew = $("new").onclick;
-$("new").onclick = () => {
-  $("settingsDialog").close();
-  requestNew();
-};
 $("stageUndo").onclick = undo;
 $("overUndo").onclick = undo;
-try {const saved=localStorage.getItem('stack-it-up.topout-new');if(saved!=null)$("topOutNewGame").checked=saved==='true';}catch{}
-$("topOutNewGame").onchange=()=>{try{localStorage.setItem('stack-it-up.topout-new',String($("topOutNewGame").checked));}catch{}syncOverlayControls();};
+viewport.subscribe(key=>{
+  if(key==='topOutNewGame')syncOverlayControls();
+  if(key==='queueForecast' && engine)queueForecast.update(engine);
+  if(key==='placementGlow')invalidate();
+});
 document.addEventListener("visibilitychange", invalidate);
 // Wrap complete revolutions without changing the visible orientation.
 
@@ -622,7 +538,7 @@ function wrapOrbitAngle(angle) {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 function orbitCamera(dx, dy, orientation, targets=renderers) {
-  const free = $("freeOrbit").checked;
+  const free = controlSettings.freeOrbit;
   for (const r of targets) {
     if (orientation) { r.orientation=orientation.slice(); continue; }
     if (free) {
@@ -647,7 +563,7 @@ bluetoothCube = bindBluetoothControls({
   play: move => commands.play(move),
   explorerTurnTarget: selectedPackingCube,
   active: () => !!engine && !!state && !!renderers.length && !document.hidden &&
-    !$('gamePage').hidden && !$('qrDialog').open && !$('settingsDialog').open && !$('newDialog').open &&
+    !$('gamePage').hidden && !$('qrDialog').open && !$('settingsDialog').open &&
     !session?.starting,
   orientation: () => {
     const cube = selectedPackingCube();
@@ -665,14 +581,6 @@ bluetoothCube = bindBluetoothControls({
     if (start) { start.orientation = packingPose; start.invalidate(); }
     if (target && target !== start) { target.orientation = packingPose.slice(); target.invalidate(); }
   },
-});
-$("freeOrbit").addEventListener("change", () => {
-  if (!$("freeOrbit").checked)
-    for (const r of [...renderers,...freeRenderers]) {
-      r.pitch = Math.max(-1.4, Math.min(1.4, wrapOrbitAngle(r.pitch)));
-      r.resetOrientation();
-    }
-  invalidate();
 });
 configureRenderer(context);
 initializeSettings(Object.create(context,{renderers:{get:()=>[...renderers,...freeRenderers]}}));
@@ -742,7 +650,7 @@ async function start() {
     console.error(error);
   }
 }
-session = initializeSession({model:gameSession, snapshot, update, newGame,
+session = initializeSession({model:gameSession, update, newGame, save:saveLocalGame,
   clearAnimations:()=>{ animationController.clearGhost(); renderers[0].ghost=null; renderers[0].preview=0; setLockMode(false); meshRevision=-1; },
   isBusy:()=>busy});
 start();
@@ -756,12 +664,20 @@ const selectApplication=bindApplicationTabs({$,mountExplorer,packingProgress,sta
   setupGame:()=>{if(engine&&!busy&&!session.started&&!session.starting)session.setup();},
 });
 
+$('openPackingPicker').onclick=async()=>{
+  $('settingsDialog').close();
+  const screen=$('solverTab').getAttribute('aria-current')==='page'?'solver':'explorer';
+  await selectApplication(screen);
+  const picker=$('explorer').shadowRoot?.getElementById('packingPicker');
+  if(picker){picker.open=true;picker.querySelector('summary').focus();}
+};
+
 if (['#game','#free-placement'].includes(globalThis.location?.hash)) startupCheck('explorer','Packing explorer loads when opened',true);
 else startupCheck('explorer','Loading packing data, controls and cube views');
 selectApplication(globalThis.location?.hash==='#free-placement'?'free':globalThis.location?.hash==='#game'?'game':globalThis.location?.hash==='#solver'?'solver':'explorer');
 
 function syncFaceMapLayout() {
-  const enabled=$("stageFaceMap").checked,combined=$("combined").checked;
+  const enabled=viewport.values.stageFaceMap,combined=viewport.values.combined;
   const views=document.querySelector('.views');
   views.classList.toggle('show-face-map',enabled);
   views.classList.toggle('combined',!enabled && combined);
@@ -774,11 +690,7 @@ function syncFaceMapLayout() {
   $("viewMode").setAttribute('aria-pressed',String(enabled || !combined));
   invalidate();
 }
-$("stageFaceMap").onchange=syncFaceMapLayout;
-$("toggleFacemaps").onclick = () => {
-  $("stageFaceMap").checked = !$("stageFaceMap").checked;
-  syncFaceMapLayout();
-};
+$("toggleFacemaps").onclick = () => viewport.set('stageFaceMap',!viewport.values.stageFaceMap);
 
 // The control pool can occupy several rows when space is tight or debug controls appear.
 const stageTools = document.querySelector('.views > .stage-tools');

@@ -10,6 +10,7 @@ function graph(nodes,edges) {
  let current;
  return {importState(s){current=s;return true;},exportState(){return current.slice();},
  game_turn(m){const id=edges[current[2]]?.[m];if(id===undefined)return false;current=nodes[id];return true;},
+ game_choice_mask(m){return Number(edges[current[2]]?.[m]!==undefined);},
  game_choose(m){return this.game_turn(m);},game_lock_band(){return false;}};
 }
 function run(engine,s,h,limit) {const it=forecast(engine,s,h,limit);let r;do{r=it.next();}while(!r.done);return r.value;}

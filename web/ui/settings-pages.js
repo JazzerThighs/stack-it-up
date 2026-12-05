@@ -1,12 +1,12 @@
-import {createExplorerSettingsSection} from './explorer-settings-routes.js';
+import {installDefaultInspector} from './setting-default.js';
 import {createSettingsBrowser,matchesSettings} from './settings-browser.js';
 import {appearanceViews,createViewAppearancePage} from './view-appearance.js';
-// Keep the real controls in their fieldsets: disabled inheritance, IDs and handlers
-// survive navigation and the shared rules section moving into the new-game dialog.
+// Each dialog owns its controls. Navigation only changes page visibility.
 let pages;
 let lastLivePage=null;
 export function reopenSettingsPage(){openSettingsPage(lastLivePage);}
 export function openSettingsPage(id=null, setup=false) {
+  if(id==='appearanceSettings')id='interfaceSettings';
   if (pages) pages.open(id,setup);
   else if (id) {const section=document.getElementById(id);if(section)section.open=true;}
 }
@@ -14,19 +14,12 @@ export function refreshSettingsPages() { pages?.refresh(); }
 export function initializeSettingsPages() {
   if (!document.querySelectorAll('.settings-section').length) return;
   const dialog=document.getElementById('settingsDialog'),nav=dialog.querySelector('.settings-nav');
-  createExplorerSettingsSection(dialog,nav);
+
   const appearances=document.createElement('fieldset');appearances.id='cubeAppearances';appearances.className='settings-section';
   const legend=document.createElement('legend');legend.textContent='Cube Appearances';appearances.append(legend);
   for(const [id]of appearanceViews){const page=createViewAppearancePage(id,()=>openSettingsPage('viewAppearance'+id));page.classList.remove('settings-section');appearances.append(page);}
   dialog.append(appearances);
   const button=document.createElement('button');button.type='button';button.id='navcubeAppearances';button.textContent='Cube Appearances';nav.append(button);
-  // Retain IDs and bindings for legacy saved preferences, but author appearance
-  // exclusively on the per-view pages.
-  for(const id of ['modelStyleBox','effectStyleBox','pieceAssemblySettings','cubeSizeSettings']){const el=document.getElementById(id);if(el)el.hidden=true;}
-  for(const [id,tag]of [['solidOptions','fieldset'],['lightAzimuth','details'],['pieceColorO','fieldset'],['activeTransparency','details']]){
-    let el=document.getElementById(id);if(id==='solidOptions')el=el?.parentElement;while(el&&!el.matches(tag))el=el.parentElement;if(el)el.hidden=true;
-  }
-  document.getElementById('appearanceSettings').querySelector('summary').textContent='Interface & motion';
   const roots=[...document.querySelectorAll('.settings-section')];
   const nodes=new Map();let current=null, setup=false, scheduled=false;
   const containers=new Set();let query='';
@@ -35,7 +28,7 @@ export function initializeSettingsPages() {
     return heading?.childNodes[0]?.textContent.trim() || element.dataset.pageTitle ||
       document.getElementById(element.getAttribute('aria-describedby'))?.textContent.trim() || 'Options';
   };
-  const visible=element=>{for(let p=element;p&&!p.matches('dialog');p=p.parentElement)if(p.hidden||p.id==='legacyGameplay')return false;return true;};
+  const visible=element=>{for(let p=element;p&&!p.matches('dialog');p=p.parentElement)if(p.hidden)return false;return true;};
   const disabled=element=>{for(let p=element;p&&!p.matches('dialog');p=p.parentElement)if(p.matches('fieldset')&&p.disabled)return true;return false;};
   function unit(children) {
     const wrapper=document.createElement('div');wrapper.className='settings-page-unit';
@@ -53,11 +46,11 @@ export function initializeSettingsPages() {
       const children=[...container.children];
       for(let i=0;i<children.length;i++) {
         const child=children[i];
-        if(child.matches('legend,summary')||child.id==='legacyGameplay'||child.matches('input[hidden]'))continue;
+        if(child.matches('legend,summary')||child.matches('input[hidden]'))continue;
         if((child.classList.contains('bluetooth-page')||child.classList.contains('queue-piece-columns')||child.classList.contains('setting-row')||child.classList.contains('style-selector-box'))) {node.items.push({element:unit([child])});}
-        else if(child.matches('fieldset,details')||child.id==='scienceOptions'||child.id==='renderLayers') {
-          const titles={scienceOptions:'Choose current / held piece',renderLayers:'Layer order',arrowOptions:'Arrow guides',ringOptions:'Ring labels',rebuildShapeOptions:'Group identities',solidOptions:'Solid appearance',solidColorOptions:'Solid color',solidGrayOptions:'Gray shades',splitGridOptions:'Split-view grids',combinedGridOptions:'Combined-view grid',rearGridOptions:'Rear faces',layerOptions:'Customize layers',transparencyStyle:'Transparency method',ditherTuning:'Dither controls',asciiTuning:'ASCII controls'};
-          const sub=build(child,node,titles[child.id]||labelOf(child));
+        else if(child.matches('fieldset,details')||child.id.endsWith('scienceOptions')||child.id==='renderLayers') {
+          const titles={scienceOptions:'Choose current / held piece',renderLayers:'Layer order',arrowOptions:'Arrow guides',ringOptions:'Ring labels',splitGridOptions:'Split-view grids',combinedGridOptions:'Combined-view grid',rearGridOptions:'Rear faces',layerOptions:'Customize layers'};
+          const sub=build(child,node,titles[child.id.replace(/^setup-/,'')]||labelOf(child));
           const button=document.createElement('button');button.type='button';button.className='settings-page-link';button.textContent=sub.title+' ›';
           button.dataset.settingsTarget=sub.id;button.onclick=()=>navigate(sub);child.before(button);const wrapped=unit([button]);
           node.items.push({element:wrapped,sub,button});
@@ -79,16 +72,17 @@ export function initializeSettingsPages() {
     return node;
   }
   const categories=roots.map(root=>build(root));
-  // New game and live settings share the same nodes and control instances.
+  build(document.getElementById('setup-gameplaySettings'));
+
   function isSetupRule(node){
-    for(let page=node;page;page=page.parent)if(page.id==='gameplaySettings')return true;
+    for(let page=node;page;page=page.parent)if(page.id==='setup-gameplaySettings')return true;
     return false;
   }
   const shells=new Map();
   for(const id of ['settingsDialog','setupDialog']) {
     const dialog=document.getElementById(id);dialog.classList.add('settings-paged');
     const toolbar=document.createElement('div');toolbar.className='settings-page-toolbar';
-    const back=document.createElement('button');back.type='button';back.textContent='Back';back.onclick=()=>navigate(current?.parent || (setup?nodes.get('gameplaySettings'):null));
+    const back=document.createElement('button');back.type='button';back.textContent='Back';back.onclick=()=>navigate(current?.parent || (setup?nodes.get('setup-gameplaySettings'):null));
     const title=document.createElement('h3');title.tabIndex=-1;title.id=id+'PageTitle';
     toolbar.append(back,title);
     const body=document.createElement('div');body.className='settings-page-body';body.setAttribute('aria-labelledby',title.id);
@@ -103,19 +97,17 @@ export function initializeSettingsPages() {
       dialog.insertBefore(body,dialog.querySelector('.session-actions'));
     }
     const setupShell=id==='setupDialog';
-    const routes=[...nodes.values()].filter(node=>!setupShell || isSetupRule(node));
-    const browser=createSettingsBrowser({nodes:routes,label:n=>n.title,parent:n=>setupShell && n.id==='gameplaySettings'?null:n.parent,
+    const routes=[...nodes.values()].filter(node=>setupShell===isSetupRule(node));
+    const browser=createSettingsBrowser({nodes:routes,label:n=>n.title,parent:n=>setupShell && n.id==='setup-gameplaySettings'?null:n.parent,
       select:n=>navigate(n),search:value=>{query=value;render();},scope:id==='setupDialog'?'game rules':'all'});
     const layout=document.createElement('div');layout.className='settings-workbench';
     body.before(layout);layout.append(browser.nav,body);layout.before(browser.toolbar);
+    installDefaultInspector(dialog,'game');
     shells.set(id,{dialog,body,back,title,browser});
     dialog.addEventListener('input',schedule);dialog.addEventListener('change',schedule);
     new ResizeObserver(schedule).observe(body);
   }
   function navigate(node) {
-    if(node?.parent?.id==='explorerSettings' && node.element.querySelector('.explorer-load')){
-      dialog.dispatchEvent(new Event('loadexplorersettings'));
-    }
     if(!setup)lastLivePage=node?.id??null;
     current=node;query='';for(const shell of shells.values())shell.browser.input.value='';render(true);}
   function entries(node) {
@@ -143,9 +135,9 @@ export function initializeSettingsPages() {
     for(const el of document.querySelectorAll('[data-page-unit]'))el.classList.add('pager-hidden');
     const nav=document.querySelector('.pager-home');nav.hidden=!!current||setup;
     const actions=document.querySelector('#settingsDialog .settings-actions');actions.hidden=!!current;
-    shell.title.textContent=current?shell.browser.path(current):'Settings';shell.back.disabled=!current||setup&&current.id==='gameplaySettings';
+    shell.title.textContent=current?shell.browser.path(current):'Settings';shell.back.disabled=!current||setup&&current.id==='setup-gameplaySettings';
     shell.back.hidden=shell.back.disabled;
-    const available=node=>visible(node.element)&&(!setup||isSetupRule(node));
+    const available=node=>visible(node.element)&&setup===isSetupRule(node);
     shell.browser.update(current,null,available);
     for(const el of document.querySelectorAll('.settings-search-result'))el.classList.remove('settings-search-result');
     if(query) {
@@ -162,11 +154,13 @@ export function initializeSettingsPages() {
             link.setAttribute('aria-label','Open '+path);link.dataset.path=path;
             link.onclick=()=>{
               navigate(node);
-              const control=item.element.querySelector('input,select,textarea');
+              const candidates=[...item.element.querySelectorAll('input,select,textarea,button')].filter(e=>e!==link);
+              const control=candidates.find(e=>e.id && link.dataset.query?.includes(e.id.toLowerCase()))||candidates[0];
               if(control && !control.disabled)control.focus();
             };
             item.element.insertBefore(link,item.element.children[0]);
           }
+          link.dataset.query=query;
           item.element.classList.add('settings-search-result');
           item.element.classList.remove('pager-hidden');count++;
           for(let p=item.element.parentElement;p&&p!==shell.dialog;p=p.parentElement)if(containers.has(p))p.classList.add('pager-route');
@@ -189,5 +183,5 @@ export function initializeSettingsPages() {
   }
   function schedule() {if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;render();});}
   for(const node of categories)document.getElementById('nav'+node.id).onclick=()=>navigate(node);
-  pages={open(id,isSetup){setup=isSetup;navigate(id?nodes.get(id):null);schedule();},refresh:schedule};
+  pages={open(id,isSetup){setup=isSetup;navigate(id?nodes.get((isSetup?'setup-':'')+id):null);schedule();},refresh:schedule};
 }

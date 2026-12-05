@@ -108,3 +108,47 @@ fn animation_events_preserve_clear_before_gravity_and_cell_origins() {
     assert_eq!(previous_board, s.board);
     assert_eq!(previous_ids, s.ids);
 }
+#[test]
+fn same_face_choices_lock_the_selected_mask_and_letter() {
+    let mut game = Game::new(17);
+    for piece in [2, 3, 4, 10] {
+        let fits = &game.tables.placements[piece as usize - 1];
+        let (edges, corners) = game.tables.inventory[piece as usize - 1];
+        let color = |p: &Placement| queue_color_on(piece, p.mask, Some(p.face));
+        let (a, b) = fits.iter().find_map(|a| fits.iter().find_map(|b| {
+            let mask = a.mask | b.mask;
+            let fits_inventory = bits(mask & game.tables.edges).count() <= edges
+                && bits(mask & game.tables.corners).count() <= corners;
+            (a.face == b.face && a.mask != b.mask && fits_inventory
+                && (piece != 10 || color(a) != color(b))).then_some((*a,*b))
+        })).unwrap();
+        for target in [a, b] {
+            game.state = State::empty(17);
+            game.state.queue.extend([piece, 1, 2, 3, 4, 5, 6]);
+            game.state.active = game.tables.rotated(a.mask | b.mask, 15);
+            assert!(game.turn(0));
+            assert_eq!(game.state.pieces, 0);
+            assert!(!game.choose(target.face));
+            let id = game.pending_choices().find(|(_,p)| p.mask == target.mask).unwrap().0;
+            assert!(game.choose(id));
+            assert_eq!(game.state.occupied(), target.mask);
+            assert_eq!(game.lock, Some((target.face, color(&target))));
+            assert!(bits(target.mask).all(|i| game.state.board[i] == color(&target)));
+        }
+    }
+}
+
+#[test]
+fn four_cubie_free_zigzag_locks_the_only_matching_letter() {
+    let mut game = Game::new(11);
+    for letter in [5, 6] {
+        let target = game.tables.placements[letter-1][0];
+        game.state = State::empty(11);
+        game.state.queue.extend([11, 1, 2, 3, 4, 5, 6]);
+        game.state.active = game.tables.rotated(target.mask, 15);
+        assert!(game.turn(0));
+        assert!(game.pending.is_empty());
+        assert_eq!(game.lock, Some((target.face, letter as u8)));
+        assert_eq!(game.state.occupied(), target.mask);
+    }
+}

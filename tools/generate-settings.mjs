@@ -1,3 +1,4 @@
+import {explorerSettingsRoutes} from '../web/ui/explorer-settings-routes.js';
 import {compositionSpecs,branchSpecs} from '../web/explorer/filter-counts.js';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
@@ -42,15 +43,18 @@ function control(id,s){
 }
 for(const file of ['web/index.html','web/explorer/index.html']){
  let html=outputs.get(file)||readFileSync(new URL(file,root),'utf8');
- for(const group of schema.groups){
+ // Profile fields are rendered directly from their schema by the profile editor.
+ const profileField = spec => name==='appearance' || ['assembly','viewSizes'].includes(spec.group);
+ const groups=schema.groups.filter(group=>Object.values(schema.fields).some(s=>s.group===group&&!profileField(s)));
+ for(const group of groups){
   const re=new RegExp(`<!-- settings:${group}:start -->[\\s\\S]*?<!-- settings:${group}:end -->`,'g');
   if([...html.matchAll(re)].length!==1)throw Error('Missing/duplicate slot '+file+':'+group);
   const controls=Object.entries(schema.fields).filter(([,s])=>s.group===group).sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([id,s])=>control(id,s)).join('\n');
   html=html.replace(re,`<!-- settings:${group}:start -->\n${controls}\n<!-- settings:${group}:end -->`);
  }
  const app=file==='web/index.html'?'game':'explorer';
- const ids=Object.entries(schema.fields).map(([id,s])=>s.controlIds&&Object.hasOwn(s.controlIds,app)?s.controlIds[app]:id).filter(Boolean);
- for(const id of [...ids,...dependencyIds,...Object.keys(schema.availability)])if([...html.matchAll(new RegExp(`\\bid="${id}"`,'g'))].length!==1)throw Error('Missing/duplicate control '+file+':'+id);
+ const ids=Object.entries(schema.fields).filter(([,s])=>!profileField(s)).map(([id,s])=>s.controlIds&&Object.hasOwn(s.controlIds,app)?s.controlIds[app]:id).filter(Boolean);
+ for(const id of [...ids,...(name==='appearance'?[]:[...dependencyIds,...Object.keys(schema.availability)])])if([...html.matchAll(new RegExp(`\\bid="${id}"`,'g'))].length!==1)throw Error('Missing/duplicate control '+file+':'+id);
  outputs.set(file,html);
 }
 }
@@ -80,5 +84,29 @@ outputs.set(explorer,outputs.get(explorer).replace(transitionSlot,[
  rangeGroup('Piece-transition branches','Count sets that can form the listed letters through legal cube turns. Each set counts once, regardless of its current shape.',branchSpecs),
  '<!-- transition-counts:end -->'
 ].join('\n')));
+// Standalone and integrated Explorer use the same route content at build time.
+const pages=explorerSettingsRoutes.map(({id,title,source:selector})=>{
+ const tag=id==='familyModelExport'?'details':'fieldset';
+ const attribute=(selector.startsWith('#')?'id':'class')+'="'+selector.slice(1)+'"';
+ const source=outputs.get(explorer);
+ const start=source.indexOf('<'+tag+' '+attribute+'>');
+ if(start<0)throw Error('Missing Explorer settings source '+id);
+ const end=source.indexOf('</'+tag+'>',start);
+ const controls=source.slice(start,end).replace(/^[\s\S]*?<\/(?:legend|summary)>/,'');
+ return '<fieldset id="'+id+'"><legend>'+title+'</legend>'+controls.trimEnd()+'\n</fieldset>';
+});
+const routeSlot=/<!-- explorer-pages:start -->[\s\S]*?<!-- explorer-pages:end -->/;
+if(!routeSlot.test(outputs.get('web/index.html')))throw Error('Missing integrated Explorer settings slot');
+outputs.set('web/index.html',outputs.get('web/index.html').replace(routeSlot,
+ ['<!-- explorer-pages:start -->',...pages,'<!-- explorer-pages:end -->'].join('\n')));
+// A draft editor gets separate IDs and radio groups. Both editors use the
+// same rule markup, labels and descriptions.
+const game=outputs.get('web/index.html');
+const rules=game.match(/<details id="gameplaySettings"[\s\S]*?<\/details>/)?.[0];
+if(!rules)throw Error('Missing game rules editor');
+const draft=rules.replace(/ (id|for|name|aria-describedby)="([^"]+)"/g,(_,attr,id)=>
+ ' '+attr+'="setup-'+id+'"');
+outputs.set('web/index.html',game.replace(/<!-- setup-rules:start -->[\s\S]*?<!-- setup-rules:end -->/,
+ '<!-- setup-rules:start -->\n'+draft+'\n<!-- setup-rules:end -->'));
 let stale=false;for(const [file,content]of outputs){let previous;try{previous=readFileSync(new URL(file,root),'utf8');}catch{}if(previous?.replaceAll('\r\n','\n')===content.replaceAll('\r\n','\n'))continue;if(check){console.error('Stale generated settings: '+file);stale=true;}else writeFileSync(new URL(file,root),content);}
 if(stale)process.exitCode=1;else console.log('Verified shared settings schemas and generated controls');

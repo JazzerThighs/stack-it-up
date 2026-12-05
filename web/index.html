@@ -138,7 +138,7 @@
                 >
                   <strong>Choose where to place this piece</strong>
                   <p>
-                    Choose a highlighted face or spatial thumbnail. This places the piece without turning the
+                    Choose a face or a placement thumbnail. This places the piece without turning the
                     cube. Hover or focus to preview.
                   </p>
                   <div id="faceChoices"></div>
@@ -306,7 +306,135 @@
       </section>
     </main>
     <dialog id="setupDialog" class="settings-dialog">
-      <h2>Set up your game</h2><p>Choose the rules, then start.</p><div id="setupRules"></div>
+      <h2>Set up your game</h2><p>Choose the rules, then start.</p><div id="setupRules"><!-- setup-rules:start -->
+<details id="setup-gameplaySettings" open>
+<summary>Stack It Up rules<small>Debug, clears, gravity and piece freedom</small>
+</summary>
+<div class="settings-section-body">
+<p id="setup-rulesEditStatus" class="setting-reason" role="status" hidden>
+</p>
+<p id="setup-settingsRulesSummary" class="settings-summary">
+</p>
+<fieldset id="setup-piecePoolOptions">
+<legend>Queue pieces</legend>
+<p class="muted">Applies to the next game. B, D and F spawn and lock outside the core.</p>
+<div class="queue-piece-columns"><div class="queue-piece-column"><h4>O / T</h4><label><input type="checkbox" id="setup-poolPiece1" checked /> O</label><label><input type="checkbox" id="setup-poolPiece2" checked /> T</label></div><div class="queue-piece-column"><h4>J / L / S / Z</h4><label><input type="checkbox" id="setup-poolPiece4" checked /> J</label><label><input type="checkbox" id="setup-poolPiece3" checked /> L</label><label><input type="checkbox" id="setup-poolPiece5" checked /> S</label><label><input type="checkbox" id="setup-poolPiece6" checked /> Z</label></div><div class="queue-piece-column"><h4>Spatial</h4><label><input type="checkbox" id="setup-poolPiece7" checked /> Branch</label><label><input type="checkbox" id="setup-poolPiece8" checked /> Right screw</label><label><input type="checkbox" id="setup-poolPiece9" checked /> Left screw</label></div><div class="queue-piece-column"><h4>Free choices</h4><label><input type="checkbox" id="setup-poolPiece10" /> J/L</label><label><input type="checkbox" id="setup-poolPiece11" /> S/Z</label></div></div>
+<p id="setup-piecePoolNote" class="setting-reason">J/L and S/Z accept either shape, including when rebuilding to their original shape.</p>
+</fieldset>
+<p id="setup-legacyRuleNote" class="muted" hidden>Legacy save: editing rules adopts the current rules and removes movement bandages.</p>
+<p id="setup-gameplayValidation" role="status" class="setting-reason">
+</p>
+<fieldset>
+<legend>Debug mode</legend>
+<label><input id="setup-scienceMode" type="checkbox" checked /> For Science (Cheating)!</label>
+<p class="muted">Allows piece selection and undoing completed placements. Undo within the current turn is always available.</p>
+<div id="setup-scienceOptions"><label><input id="setup-chooseNext" type="checkbox" /> Choose the next queued tetromino</label>
+<label for="setup-debugCurrent">Current piece</label>
+<select id="setup-debugCurrent">
+<option value="0">Random / keep current</option>
+<option value="1">O</option>
+<option value="2">T</option>
+<option value="3">L</option>
+<option value="4">J</option>
+<option value="5">S</option>
+<option value="6">Z</option><option value="7">B — Branch</option><option value="8">D — Right screw</option><option value="9">F — Left screw</option><option value="10">J/L - Either shape</option><option value="11">S/Z - Either shape</option>
+</select>
+<button id="setup-applyCurrent" type="button">Set current piece</button>
+<label for="setup-debugHeld">Hold pocket</label>
+<select id="setup-debugHeld">
+<option value="0">Empty</option>
+<option value="1">O</option>
+<option value="2">T</option>
+<option value="3">L</option>
+<option value="4">J</option>
+<option value="5">S</option>
+<option value="6">Z</option><option value="7">B — Branch</option><option value="8">D — Right screw</option><option value="9">F — Left screw</option><option value="10">J/L - Either shape</option><option value="11">S/Z - Either shape</option>
+</select>
+<button id="setup-applyHeld" type="button">Set hold pocket</button>
+<p id="setup-debugEditNote" class="muted">
+</p>
+</div>
+</fieldset>
+<fieldset>
+<legend>Clear types</legend>
+<label><input id="setup-clearFullFace" type="checkbox" checked /> Full face clears</label>
+<label><input id="setup-clearRingFace" type="checkbox" /> Ring face clears</label>
+<label><input id="setup-clearFullSlice" type="checkbox" checked /> Full slice clears</label>
+<label><input id="setup-clearRingSlice" type="checkbox" /> Ring slice clears</label>
+<p class="muted">Full: 9 cells. Ring: 8 perimeter cells. Both remove the whole plane. Faces are outer planes; slices are interior planes.</p>
+</fieldset>
+<fieldset>
+<legend>Gravity</legend>
+<label><input id="setup-gravityEnabled" type="checkbox" checked /> Enabled</label>
+<label><input id="setup-planeGravity" type="checkbox" checked /> Move whole layers</label>
+<p class="muted">Each layer moves into an empty layer, preserving its gaps. Off: connected fragments fall separately.</p>
+<label><input id="setup-sliceGravity" type="checkbox" /> Slice clears cause gravity</label>
+<p class="muted">Off: interior slice clears do not trigger gravity or change its direction. Face clears and every-turn gravity still apply.</p>
+<p id="setup-gravityDependency" class="setting-reason">Enable gravity to edit its options.</p>
+<fieldset id="setup-gravityDirectionOptions">
+<legend>Direction</legend>
+<label><input id="setup-gravityDirection0" name="setup-gravityDirection" type="radio" value="0" checked /> Toward last cleared plane</label>
+<label><input id="setup-gravityDirection1" name="setup-gravityDirection" type="radio" value="1" /> Away from last cleared plane</label>
+<label><input id="setup-gravityDirection2" name="setup-gravityDirection" type="radio" value="2" /> Toward D</label>
+<label><input id="setup-gravityDirection3" name="setup-gravityDirection" type="radio" value="3" /> Random face on placement</label>
+<p class="muted">Uses the last cleared plane. No direction exists before the first clear. Away from a middle slice pushes outward.</p>
+</fieldset>
+<fieldset id="setup-gravityOccurrenceOptions">
+<legend>Timing</legend>
+<label><input id="setup-gravityOccurrence0" name="setup-gravityOccurrence" type="radio" value="0" checked /> After a clear</label>
+<label><input id="setup-gravityOccurrence1" name="setup-gravityOccurrence" type="radio" value="1" /> After each turn / placement</label>
+<p class="muted">Every-turn gravity also runs after placement. Random direction changes only on placement.</p>
+</fieldset>
+<fieldset id="setup-gravityDistanceOptions">
+<legend>Fall distance</legend>
+
+<label><input id="setup-fallOneCell" type="checkbox" checked /> At most one cell per event</label>
+<p class="muted">Off: settle until blocked. Each cascade clear is a new gravity event.</p>
+</fieldset>
+</fieldset>
+<fieldset>
+<legend>Release stack pieces</legend>
+<label><input id="setup-freedomEnabled" type="checkbox" checked /> Enabled</label>
+<p id="setup-freedomDependency" class="setting-reason">Enable release to edit its options.</p>
+<fieldset id="setup-freedomSizeOptions">
+<legend>Eligible group sizes</legend>
+<label><input id="setup-freeSize4" type="checkbox" checked /> Whole tetracubes</label>
+<label><input id="setup-freeSize3" type="checkbox" checked /> 3-cubie fragments</label>
+<label><input id="setup-freeSize2" type="checkbox" checked /> 2-cubie fragments</label>
+<label><input id="setup-freeSize1" type="checkbox" checked /> Single cubies</label>
+<p class="muted">Eligible pieces are connected groups from the stack. Freed groups can split while moving.</p>
+</fieldset>
+<fieldset id="setup-freedomReconstructionOptions">
+<legend>Reconstruction</legend>
+<div class="setting-row"><label><input id="setup-fragmentsConnected" type="checkbox" checked /><span>Require connected groups at lock</span></label>
+<p class="setting-reason">Off: groups may lock scattered. Freed cubies lock with the sphere piece and must avoid the stack.</p></div>
+<div class="setting-dependency"><div id="setup-reconstructionShapeRules">
+<div class="setting-row"><label><input id="setup-rebuildQueueShapes" type="checkbox" checked /><span>Use queue-enabled shapes</span></label>
+<p class="setting-reason">Four-cubie groups must form a shape enabled in the queue.</p></div>
+<div class="setting-row"><label><input id="setup-rebuildOriginalShape" type="checkbox" /><span>Keep original shape choices</span></label>
+<p class="setting-reason">Whole pieces keep their original choices. Fragments keep their shape when freed, including V or bar. Both checked: both restrictions apply.</p></div>
+</div></div>
+</fieldset>
+<fieldset id="setup-freedomEventOptions">
+<legend>When to free pieces</legend>
+<label><input id="setup-freedomEvent0" name="setup-freedomEvent" type="radio" value="0" checked /> One attempt per cleared plane</label>
+<label><input id="setup-freedomEvent1" name="setup-freedomEvent" type="radio" value="1" /> One attempt per new piece</label>
+<label><input id="setup-freedomEvent2" name="setup-freedomEvent" type="radio" value="2" /> Free all eligible pieces after a clear</label>
+<p class="muted">Includes simultaneous clears and cascades. Per-piece release happens at the next turn start; hold does not repeat it.</p>
+</fieldset>
+<fieldset id="setup-freedomMethodOptions">
+<legend>Selection</legend>
+<label><input id="setup-freedomMethod0" name="setup-freedomMethod" type="radio" value="0" checked /> Random eligible group</label>
+<label><input id="setup-freedomMethod1" name="setup-freedomMethod" type="radio" value="1" /> Random cell; empty cells miss</label>
+<label><input id="setup-freedomMethod2" name="setup-freedomMethod" type="radio" value="2" /> Largest groups first</label>
+<label><input id="setup-freedomMethod3" name="setup-freedomMethod" type="radio" value="3" /> Smallest groups first</label>
+<p id="setup-freedomMethodNote" class="muted">
+</p>
+</fieldset>
+</fieldset>
+</div>
+</details>
+<!-- setup-rules:end --></div>
       <div class="session-actions"><button id="setupCancel">Cancel</button><button id="setupStart" class="primary">Start game</button></div>
     </dialog>
     <dialog id="stateDialog" class="settings-dialog"><h2>Share or load a puzzle</h2>
@@ -322,12 +450,13 @@
       <div class="settings-actions"><button id="shareState">Share / load state</button>
         <button id="new" class="quiet" disabled>New game</button>
       </div>
-<input id="combined" type="checkbox" checked hidden />
+
 <p class="muted">Changes apply immediately unless you are setting up a new game. Unavailable options keep their values. Appearance preferences marked shared also affect the explorer.</p>
 <nav class="settings-nav" aria-label="Settings categories">
 <button type="button" id="navgameRules">Game rules</button>
 <button type="button" id="navcontrolSettings">Camera &amp; input</button>
 <button type="button" id="navviewportSettings">Viewport &amp; interface</button>
+<button type="button" id="navexplorerSettings">Family Explorer &amp; Solver</button>
 <button type="button" id="navinfoSettings">Session &amp; tools</button>
 </nav>
 <fieldset id="gameRules" class="settings-section"><legend>Game rules</legend>
@@ -487,178 +616,62 @@
 </p>
 </fieldset>
 </fieldset>
-<div id="legacyGameplay" hidden inert>
-
-
-<p class="muted">Release modes combine. Options below become available when their parent mode is enabled. Disabling a mode leaves already freed pieces playable until they lock.</p>
-          <fieldset>
-            <legend>Piece selection</legend>
-
-<p class="muted">Theorycrafting: set the next piece from the playfield. The current piece stays unchanged.</p>
-</fieldset>
-<fieldset>
-<legend>Clearing</legend>
-<label for="sliceClearMode">Faces and slices</label>
-<select id="sliceClearMode">
-<option value="1" selected>Full slice — interior required (default)</option>
-<option value="2">Surface ring — interior not required</option>
-</select>
-<p class="muted">A full middle slice needs all 9 cells, including the core. Surface-ring mode needs only its 8 surface cells. Either mode clears the entire slice. Each cleared face or slice grants the same score and perks.</p>
-</fieldset>
-<fieldset>
-<legend>Gravity</legend>
-            <label for="gravityMode">Mode</label
-            >
-<select id="gravityMode">
-              <option value="0">Clears only (default)</option>
-              <option value="1">Off completely</option>
-              <option value="2">Always on · random changes each move</option>
-            </select>
-            <div class="setting-dependency">
-<p class="setting-reason" id="gravityOptions0Reason">Enable gravity to use these options.</p>
-<fieldset id="gravityOptions0" aria-describedby="gravityOptions0Reason">
-
-</fieldset>
-</div>
-            <p class="muted">Off: clearing an interior ring or full slice causes no gravity. Face clears still follow the selected gravity mode.</p>
-            <div class="setting-dependency">
-<p class="setting-reason" id="gravityOptions1Reason">Enable gravity to use these options.</p>
-<fieldset id="gravityOptions1" aria-describedby="gravityOptions1Reason">
-<label><input id="gravityOneStep" type="checkbox" checked /> At most one cell per event</label>
-</fieldset>
-</div>
-            <p class="muted">Each separated piece moves at most one cell when gravity runs. Another cascade clear can trigger another step. Off: settle until blocked.</p>
-            <p class="muted">
-              Clears only: fall toward the most recently cleared face or slice for that
-              cascade, then stop. Always on: begins downward; each move has a
-              50% chance to keep its direction and a 50% chance to choose
-              another face. Undo restores the random result.
-            </p>
-          </fieldset>
-          <fieldset>
-            <legend>Floating fragments</legend>
-            <label
-              ><input id="fragmentPerk" type="checkbox" /> Free broken pieces</label
-            >
-            <details id="fragmentOptions">
-<summary>White cubie options</summary>
-
-            <p class="muted">
-              Each cleared face grants one completed-piece turn. Broken pieces
-              turn white and move with your active cubies, but do not count
-              toward the target. White cubies must be clear of the fixed stack
-              before they lock with your completed piece. Multi-clears and
-              cascades add turns. Switching this off lets existing white cubies
-              finish their current turn.
-            </p>
-            <div class="setting-dependency">
-<p class="setting-reason" id="brokenOptions0Reason">Enable Free broken pieces to use these options.</p>
-<fieldset id="brokenOptions0" aria-describedby="brokenOptions0Reason">
-<label
-              ><input id="bandagedFragments" type="checkbox" checked /> Bandage
-              connected white fragments</label
-            >
-</fieldset>
-</div>
-            <p class="muted">
-              Connected white cubies from the same original piece stay together.
-              Turns that split their bandage are blocked. White groups retain their connected shape.
-            </p>
-<div class="setting-dependency">
-<p class="setting-reason" id="brokenOptions1Reason">Enable Free broken pieces to use these options.</p>
-<fieldset id="brokenOptions1" aria-describedby="brokenOptions1Reason">
-<label
-              ><input id="randomCubies" type="checkbox" /> Free one random cubie
-              per cleared plane</label
-            >
-</fieldset>
-</div>
-            <p class="muted">
-              Each clear selects distinct cubies from the remaining stack. They
-              turn white and relock with your next completed piece. Can be
-              combined with broken fragments and reconstruction.
-            </p>
-            </details>
-</fieldset>
-<fieldset>
-<legend>Whole tetromino reconstruction</legend>
-            <label for="rebuildMode"
-              >Rebuild whole tetrominoes after clears</label
-            >
-            <select id="rebuildMode">
-              <option value="0">Off</option>
-              <option value="1">Free all still-whole pieces</option>
-              <option value="2" selected>
-                Free one random whole piece per cleared plane
-              </option>
-            </select>
-            <p class="muted">Released whole pieces keep their colors. Same-colored rebuilding cubies can mix; the current piece must use its own spheres. Rebuilding pieces are not bandaged.</p>
-<p id="rebuildRequirements" class="muted">
-</p>
-<details class="visual-tuning">
-<summary>How combined rewards are selected</summary>
-<p class="muted">Random stack groups are selected first, then whole pieces for reconstruction, broken fragments, and random individual cubies. A cubie is never selected twice. Disabling a release mode leaves existing freed cubies playable until they lock.</p>
-</details>
-            <p id="rebuildStatus" class="muted" role="status">
-</p>
-            <p id="fragmentStatus" class="muted" role="status">
-</p>
-          </fieldset>
-          <fieldset>
-<legend>Random stack piece</legend>
-            <label for="releaseTrigger">Free one connected stack group</label>
-            <select id="releaseTrigger">
-              <option value="0" selected>Off</option>
-              <option value="1">Once per cleared plane</option>
-              <option value="2">At the start of each new piece turn</option>
-            </select>
-            <div class="setting-dependency">
-<p class="setting-reason" id="randomReleaseOptions0Reason">Enable random stack release to configure its bandages.</p>
-<fieldset id="randomReleaseOptions0" aria-describedby="randomReleaseOptions0Reason">
-<label><input id="releaseBandaged" type="checkbox" checked /> Keep randomly freed groups bandaged while moving</label>
-</fieldset>
-</div>
-            <p class="muted">May select a lone cubie, a connected fragment, or a whole tetromino. Released groups are white and lock with the current sphere piece. A new piece turn begins after placement, including automatic placements; slice turns and hold swaps do not repeat the event.</p>
-          </fieldset>
-          <fieldset>
-<legend>Freed-piece selection and locking</legend>
-            <div class="setting-dependency">
-<p class="setting-reason" id="earlyLockOptions0Reason">Requires a mode that releases bandaged white groups, or a bandaged group already in play.</p>
-<fieldset id="earlyLockOptions0" aria-describedby="earlyLockOptions0Reason">
-<label><input id="earlyLock" type="checkbox" checked /> Allow early locking of white bandaged groups</label>
-</fieldset>
-</div>
-<p class="muted">Use Lock white pieces below the cube, then click a white group. Occupied stack cells block locking. Clears wait for normal piece placement; Undo restores the group.</p>
-
-            <label for="releaseSelection">Random selection method</label>
-            <p id="selectionOptions0Reason" class="setting-reason">Used by random release modes; free-all modes do not use a lottery.</p>
-<fieldset id="selectionOptions0" aria-describedby="selectionOptions0Reason">
-<select id="releaseSelection">
-              <option value="0" selected>Equal chances per eligible piece</option>
-              <option value="1">Weight by occupied cubies</option>
-              <option value="2">Try one random cell (empty cells miss)</option>
-              <option value="3">Prefer more connected segments</option>
-              <option value="4">Prefer fewer connected segments</option>
-            </select>
-</fieldset>
-            <p id="selectionExplanation" class="muted">
-</p>
-<p class="muted">Selection applies to enabled random-release modes. Free-all modes release every eligible piece. The random-single-cubie perk removes only one cubie from the chosen group.</p>
-            <div class="setting-dependency">
-<p class="setting-reason" id="scatteredOptions0Reason">Used by reconstruction and random stack groups.</p>
-<fieldset id="scatteredOptions0" aria-describedby="scatteredOptions0Reason">
-<label><input id="releaseScattered" type="checkbox" /> Let freed pieces lock scattered when the sphere piece succeeds</label>
-</fieldset>
-</div>
-            <p id="scatteredExplanation" class="muted">
-</p>
-<p class="muted">Loose white fragments can lock separately in either mode. Overlap with the stack is never allowed. To separate a rigid group while moving it, disable that group’s bandaging option too.</p>
-          </fieldset>
-
-        </div>
 </div>
 </details>
 </div>
+</fieldset>
+<fieldset id="explorerSettings" class="settings-section"><legend>Family Explorer &amp; Solver</legend>
+<!-- explorer-pages:start -->
+<fieldset id="familyDemoSettings"><legend>Family Explorer demo</legend>
+                  <label>Turn duration <output id="familyDemoSpeedValue" for="familyDemoSpeed">0.1 s</output>
+                    <input id="familyDemoSpeed" type="range" min="100" max="2000" step="10" value="100">
+                  </label>
+                  <label>Camera rotation <output id="familyDemoSpinValue" for="familyDemoSpin">6°/s</output>
+                    <input id="familyDemoSpin" type="range" min="0" max="360" step="1" value="6">
+                  </label>
+                  <button id="resetFamilyDemo" type="button">Reset demo settings</button>
+</fieldset>
+<fieldset id="packingColors"><legend>Packing color assignment</legend>
+                    <label
+                      ><input
+                        type="radio"
+                        name="colorMode"
+                        id="canonicalColors"
+                        checked
+                      />
+                      Canonical Colors</label
+                    >
+                    <label
+                      ><input
+                        type="radio"
+                        name="colorMode"
+                        id="positionalColors"
+                      />
+                      Multicolor</label
+                    >
+</fieldset>
+<fieldset id="explorerWindows"><legend>Visible cubes</legend>
+                    <label
+                      ><input type="checkbox" id="showSolved" checked /> Target
+                      cube</label
+                    >
+                    <label
+                      ><input type="checkbox" id="showScrambled" checked />
+                      Scrambled</label
+                    >
+</fieldset>
+<fieldset id="familyModelExport"><legend>Export 3D model</legend>
+          <p>GLB preserves the current geometry and piece colors. Prepare or convert it for printing in your 3D editor. Camera angle, lighting effects and transparency are not baked into the model.</p>
+          <label>Nominal cube width (mm) <input id="familyExportSize" type="number" min="0.1" max="10000" step="any" value="60"></label>
+          <p>Width covers the three-cell grid; gaps and rounded surfaces may make the model slightly smaller.</p>
+          <label>Layout <select id="familyExportLayout"><option value="assembled">Assembled cube</option><option value="print">Spread pieces on floor (3D printing)</option></select></label>
+          <label>Piece spacing (mm, spread layout) <input id="familyExportGap" type="number" min="0" max="1000" step="any" value="5"></label>
+          <p>Spread layout keeps each physical piece together, separates the pieces, and rotates each to maximize flat mesh contact with the floor. Rounded surfaces may still need supports or a brim in your slicer.</p>
+          <button id="familyExportModel" type="button">Download GLB</button>
+          <p id="familyExportStatus" role="status" aria-live="polite"></p>
+</fieldset>
+<!-- explorer-pages:end -->
+<button type="button" id="openPackingPicker">Choose packing</button>
 </fieldset>
 <details id="controlSettings" class="settings-section">
 <summary>Camera &amp; input<small>Input, orbit and projection</small>
@@ -765,7 +778,7 @@
             >
 <p class="muted">Free rotation allows upside-down views.</p><fieldset id="settlingOrbitSettings">
 <legend>Orbit controls</legend>
-<input id="orbitSettling" type="checkbox" checked hidden>
+
 <label>Touch camera mode<select id="orbitMode">
 <option value="classic">Classic free orbit</option>
 
@@ -901,198 +914,16 @@
 </fieldset>
 </div>
 </details>
-<details id="appearanceSettings">
-<summary>Appearance<small>Style, color, lighting and motion</small>
-</summary>
-<div class="settings-section-body">
-<fieldset>
-<legend>Rendering style</legend>
-<div id="modelStyleBox" class="style-selector-box"><label for="modelShape">Model shape</label><select id="modelShape"><option value="angular" selected>Angular (Tengen)</option><option value="jelly">Jelly</option><option value="gameboy">Gameboy Tetronimos</option><option value="text">Extruded text []</option></select><!-- settings:cubie:start -->
-<div class="setting-row"><label for="cubieScale">Cubie size <output id="cubieScaleValue" for="cubieScale">100%</output></label><input id="cubieScale" type="range" min="40" max="100" step="1" value="100" aria-describedby="cubieScaleHelp"><p class="muted" id="cubieScaleHelp">Sizes individual cubies while keeping whole Tengen and Jelly pieces connected.</p></div>
-<!-- settings:cubie:end --><fieldset id="jellyShaping"><legend>Jelly shaping</legend><!-- settings:jelly:start -->
-<div class="setting-row"><label for="jellyCornerO"><input id="jellyCornerO" type="checkbox" aria-describedby="jellyCornerOHelp"> O rings (Jelly / Angular) <output id="jellyCornerOValue" for="jellyCornerO">Off</output></label><p class="muted" id="jellyCornerOHelp">Smooth beveled ring with a rounded-square opening. Cosmetic only.</p></div>
-<div class="setting-row"><label for="jellyBevel">Bevel width <output id="jellyBevelValue" for="jellyBevel">15</output></label><input id="jellyBevel" type="range" min="1" max="41" step="1" value="15" aria-describedby="jellyBevelHelp"><p class="muted" id="jellyBevelHelp">Higher: bevels start closer to the face centers.</p></div>
-<div id="jellyProfileOptions" class="setting-row"><label for="jellyProfile">Bevel profile <output id="jellyProfileValue" for="jellyProfile">2</output></label><input id="jellyProfile" type="range" min="1.05" max="6" step="0.05" value="2" aria-describedby="jellyProfileHelp"><p class="muted" id="jellyProfileHelp">Low: nearly straight chamfer. Middle: rounded. High: near-square corner. Width stays independent.</p></div>
-<div id="jellyElbowsOptions" class="setting-row"><label for="jellyElbows">Elbow smoothing <output id="jellyElbowsValue" for="jellyElbows">100%</output></label><input id="jellyElbows" type="range" min="0" max="100" step="5" value="100" aria-describedby="jellyElbowsHelp"><p class="muted" id="jellyElbowsHelp">Lower values keep inside corners sharper. Angular models use flat faces and straight bevels; width and O-ring controls apply.</p></div>
-<div id="jellyOpeningOptions" class="setting-row"><label for="jellyOpening">O opening <output id="jellyOpeningValue" for="jellyOpening">24</output></label><input id="jellyOpening" type="range" min="1" max="48" step="1" value="24" aria-describedby="jellyOpeningHelp"><p class="muted" id="jellyOpeningHelp">Opening size when rounded-square O rings are enabled.</p></div>
-<!-- settings:jelly:end --></fieldset></div><div id="effectStyleBox" class="style-selector-box"><label for="pieceAppearance">Rendering effect</label><select id="pieceAppearance"><option value="jelly">None</option><option value="dither">Dithered</option><option value="matte">Matte</option><option value="cel">Cel shaded</option><option value="ascii">ASCII</option></select><div id="ditherInline" class="inline-tuning">
-
-<div class="setting-dependency">
-<p class="setting-reason" id="ditherTuningReason">Select this rendering style first.</p>
-<fieldset id="ditherTuning" aria-describedby="ditherTuningReason">
-<p class="muted">Pixel size sets view resolution. Fewer levels make stronger shading bands.</p>
-<!-- settings:dither:start -->
-<div class="setting-row"><label for="ditherLevels">Shading levels <output id="ditherLevelsValue" for="ditherLevels">5</output></label><input id="ditherLevels" type="range" min="2" max="17" step="1" value="5"></div>
-<div class="setting-row"><label for="ditherSize">Pixel size <output id="ditherSizeValue" for="ditherSize">2px</output></label><input id="ditherSize" type="range" min="1" max="6" step="0.5" value="2"></div>
-<div class="setting-row"><label for="ditherContrast">Contrast <output id="ditherContrastValue" for="ditherContrast">2.5×</output></label><input id="ditherContrast" type="range" min="0.5" max="5" step="0.1" value="2.5"></div>
-<div class="setting-row"><label for="ditherMidpoint">Light / dark balance <output id="ditherMidpointValue" for="ditherMidpoint">0.6</output></label><input id="ditherMidpoint" type="range" min="0" max="1" step="0.05" value="0.6"></div>
-<!-- settings:dither:end -->
-<button id="resetdither" type="button">Reset dither tuning</button>
-</fieldset>
-</div>
-</div><div id="asciiInline" class="inline-tuning">
-
-<div class="setting-dependency">
-<p class="setting-reason" id="asciiTuningReason">Select this rendering style first.</p>
-<fieldset id="asciiTuning" aria-describedby="asciiTuningReason">
-<p class="muted">Lower coverage keeps more edge characters. Blending reduces flicker.</p>
-<!-- settings:ascii:start -->
-<div class="setting-row"><label for="asciiSize">Character size <output id="asciiSizeValue" for="asciiSize">1×</output></label><input id="asciiSize" type="range" min="0.5" max="2" step="0.1" value="1"></div>
-<div class="setting-row"><label for="asciiExposure">Brightness <output id="asciiExposureValue" for="asciiExposure">1×</output></label><input id="asciiExposure" type="range" min="0.5" max="3" step="0.1" value="1"></div>
-<div class="setting-row"><label for="asciiDensity">Character density <output id="asciiDensityValue" for="asciiDensity">1×</output></label><input id="asciiDensity" type="range" min="0.5" max="2" step="0.1" value="1"></div>
-<div class="setting-row"><label for="asciiCoverage">Edge coverage required <output id="asciiCoverageValue" for="asciiCoverage">0.16</output></label><input id="asciiCoverage" type="range" min="0.02" max="0.6" step="0.02" value="0.16"></div>
-<div class="setting-row"><label for="asciiBlend">Character blending <output id="asciiBlendValue" for="asciiBlend">1</output></label><input id="asciiBlend" type="range" min="0" max="1" step="0.1" value="1"></div>
-<!-- settings:ascii:end -->
-<button id="resetascii" type="button">Reset ascii tuning</button>
-</fieldset>
-</div>
-</div><div id="transparencyTuning" class="inline-tuning"><strong>Pixel transparency</strong><!-- settings:transparency:start -->
-<div class="setting-row"><label for="transparencyGrain">Transparency grain <output id="transparencyGrainValue" for="transparencyGrain">1px</output></label><input id="transparencyGrain" type="range" min="1" max="6" step="0.5" value="1" aria-describedby="transparencyGrainHelp"><p class="muted" id="transparencyGrainHelp">Smaller grains make finer holes; larger grains make a coarser pattern.</p></div>
-<div class="setting-row"><label for="transparencyResponse">Opacity response <output id="transparencyResponseValue" for="transparencyResponse">1</output></label><input id="transparencyResponse" type="range" min="0.25" max="3" step="0.05" value="1" aria-describedby="transparencyResponseHelp"><p class="muted" id="transparencyResponseHelp">1 follows the opacity slider. Lower values keep more pixels; higher values reveal more of the scene behind the piece.</p></div>
-<!-- settings:transparency:end --></div>
-</fieldset>
-<fieldset>
-<legend>Freed-piece shapes</legend>
-<label hidden><input id="activeSpheres" type="checkbox" /> Loose fragment spheres</label
-            >
-<div class="setting-dependency" hidden>
-<p class="setting-reason" id="rebuildShapeOptionsReason">Available when release is enabled or freed cubies are in play.</p>
-<fieldset id="rebuildShapeOptions" aria-describedby="rebuildShapeOptionsReason">
-<label hidden><input id="rebuildSolidIdentities" type="checkbox" checked /> Distinct solids for freed groups</label>
-</fieldset>
-</div>
-<div class="setting-dependency">
-<p class="setting-reason" id="solidOptionsReason">Choose Balls &amp; Platonic Solids in Piece assembly.</p>
-<fieldset id="solidOptions" aria-describedby="solidOptionsReason">
-<label><input id="solidFixed" type="checkbox" /> Keep solids aligned during turns <output id="solidFixedValue">Off</output>
-</label>
-<label><input id="solidUniform" type="checkbox" checked /> One color for all solids <output id="solidUniformValue">On</output>
-</label>
-<div class="setting-dependency">
-<p class="setting-reason" id="solidColorOptionsReason">Enable one color to choose it.</p>
-<fieldset id="solidColorOptions" aria-describedby="solidColorOptionsReason">
-<label>Solid shape color <input id="solidColor" type="color" value="#c8c8c8" /><output id="solidColorValue">#c8c8c8</output>
-</label>
-</fieldset>
-</div>
-<div class="setting-dependency">
-<p class="setting-reason" id="solidGrayOptionsReason">Turn off one color to use gray shades.</p>
-<fieldset id="solidGrayOptions" aria-describedby="solidGrayOptionsReason">
-<label><input id="solidGray" type="checkbox" checked /> Otherwise use gray shades <output id="solidGrayValue">On</output>
-</label>
-</fieldset>
-</div>
-</fieldset>
-</div>
-<p class="muted">Solid appearance is shared with Family Explorer. Group identities override loose-fragment spheres.</p>
-</fieldset>
-<details class="visual-tuning">
-<summary>Lighting</summary>
-<p class="muted">Light direction is relative to the camera. Shared with the explorer.</p>
-<label for="lightAzimuth">Horizontal angle<output id="lightAzimuthValue">-20°</output>
-</label><input id="lightAzimuth" type="range" min="-180" max="180" step="1" value="-20" />
-<label for="lightElevation">Vertical angle<output id="lightElevationValue">25°</output>
-</label><input id="lightElevation" type="range" min="-85" max="85" step="1" value="25" />
-<label for="lightIntensity">Light strength<output id="lightIntensityValue">1×</output>
-</label><input id="lightIntensity" type="range" min="0" max="3" step="0.05" value="1" />
-<label for="lightAmbient">Fill light<output id="lightAmbientValue">0.35</output>
-</label><input id="lightAmbient" type="range" min="0" max="1" step="0.05" value="0.35" />
-<fieldset id="lightingClasses"><legend>Lighting by element</legend><p class="muted">Model default uses positional light for Gameboy, surface light otherwise. Unlit guides stay unlit.</p><label>Placed pieces & packing blocks<select id="lightPieces"><option value="0" selected>Model default</option><option value="1">Surface angle</option><option value="2">Light proximity</option></select></label><label>Active cubies & loose fragments<select id="lightCubies"><option value="0">Model default</option><option value="1" selected>Surface angle</option><option value="2">Light proximity</option></select></label><label>Balls &amp; Platonic Solids<select id="lightSolids"><option value="0">Model default</option><option value="1" selected>Surface angle</option><option value="2">Light proximity</option></select></label><label>Other lit elements<select id="lightOther"><option value="0">Model default</option><option value="1" selected>Surface angle</option><option value="2">Light proximity</option></select></label></fieldset><button id="faceLight" type="button">Light from camera</button> <button id="resetlight" type="button">Reset lighting</button>
-</details>
-<fieldset id="pieceAssemblySettings"><legend>Piece assembly</legend><!-- settings:assembly:start -->
-<div class="setting-row"><label for="familyPieces">Family Explorer<select id="familyPieces"><option value="cubies">Individual Cubies Only</option><option value="whole" selected>Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option></select></label></div>
-<div class="setting-row"><label for="practiceStartPieces">Start Cube (Two-Cube Practice)<select id="practiceStartPieces"><option value="cubies" selected>Individual Cubies Only</option><option value="whole">Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="retained">Whole Tetracubes - Keep Cut Pieces</option></select></label></div>
-<div class="setting-row"><label for="practiceTargetPieces">Target Cube (Two-Cube Practice)<select id="practiceTargetPieces"><option value="cubies">Individual Cubies Only</option><option value="whole" selected>Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option></select></label></div>
-<div class="setting-row"><label for="activePieces">Active Pieces<select id="activePieces"><option value="cubies">Individual Cubies Only</option><option value="whole">Whole Tetracubes + Individual Cubie Fragments</option><option value="solids" selected>Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option></select></label></div>
-<div class="setting-row"><label for="stackPieces">Stack<select id="stackPieces"><option value="cubies">Individual Cubies Only</option><option value="whole" selected>Whole Tetracubes + Individual Cubie Fragments</option><option value="solids">Balls &amp; Platonic Solids + Cubie Extras</option><option value="wholeSolids">Whole Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="cubiesSolids">Individual Cubie Tetracubes + Balls &amp; Platonic Solid Fragments + Cubie Extras</option><option value="retained">Placed Shapes - Keep Cut Pieces</option></select></label></div>
-<!-- settings:assembly:end --><p class="muted">Tetracubes are complete, valid groups of four. Fragments belong to incomplete or excluded groups; extra cubies stay cubes. Explorer detection follows the packing filters. Keep Cut Pieces preserves original surfaces through cuts and moves; stack colors still follow the game.</p></fieldset><fieldset id="cubeSizeSettings"><legend>Cube sizes</legend><!-- settings:viewSizes:start -->
-<div class="setting-row"><label for="gameActiveSize">Active Pieces <output id="gameActiveSizeValue" for="gameActiveSize">100%</output></label><input id="gameActiveSize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="gameStackSize">Stack <output id="gameStackSizeValue" for="gameStackSize">100%</output></label><input id="gameStackSize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="familySize">Family Explorer <output id="familySizeValue" for="familySize">100%</output></label><input id="familySize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="practiceStartSize">Start Cube (Two-Cube Practice) <output id="practiceStartSizeValue" for="practiceStartSize">100%</output></label><input id="practiceStartSize" type="range" min="50" max="160" step="1" value="100"></div>
-<div class="setting-row"><label for="practiceTargetSize">Target Cube (Two-Cube Practice) <output id="practiceTargetSizeValue" for="practiceTargetSize">100%</output></label><input id="practiceTargetSize" type="range" min="50" max="160" step="1" value="100"></div>
-<!-- settings:viewSizes:end --><p class="muted">100% uses automatic fit. Active Pieces also sizes the combined game cube; Stack sizes the separate stack view. Larger sizes may crop corners.</p></fieldset><fieldset id="interfaceSettings"><legend>Interface theme</legend><!-- settings:theme:start -->
+<fieldset id="interfaceSettings"><legend>Interface theme</legend><!-- settings:theme:start -->
 <div class="setting-row"><label for="uiTheme">Color theme<select id="uiTheme"><option value="monochrome" selected>Black and White</option><option value="teal">Teal</option><option value="slate">Slate blue</option><option value="violet">Violet</option><option value="amber">Amber</option></select></label></div>
 <!-- settings:theme:end --><p class="muted">Shared by both apps. Piece colors are unchanged.</p></fieldset>
-
-
-<fieldset class="piece-colors">
-<legend>Tetromino colors</legend>
-<p class="muted">Shared and saved on this device. J/L and S/Z use their constituent colors.</p>
-<div class="piece-color-grid">
-<label for="pieceColorO">O<input id="pieceColorO" type="color" aria-label="O piece color" />
-</label>
-<label for="pieceColorT">T<input id="pieceColorT" type="color" aria-label="T piece color" />
-</label>
-<label for="pieceColorL">L<input id="pieceColorL" type="color" aria-label="L piece color" />
-</label>
-<label for="pieceColorJ">J<input id="pieceColorJ" type="color" aria-label="J piece color" />
-</label>
-<label for="pieceColorS">S<input id="pieceColorS" type="color" aria-label="S piece color" />
-</label>
-<label for="pieceColorZ">Z<input id="pieceColorZ" type="color" aria-label="Z piece color" />
-</label><label for="pieceColorB">B — Branch<input id="pieceColorB" type="color" aria-label="Branch piece color" /></label><label for="pieceColorD">D — Right screw<input id="pieceColorD" type="color" aria-label="Right screw piece color" /></label><label for="pieceColorF">F — Left screw<input id="pieceColorF" type="color" aria-label="Left screw piece color" /></label>
-</div>
-<button id="resetPieceColors" type="button">Reset colors</button>
-</fieldset>
-</div>
-</details>
 <details id="visibilitySettings">
 <summary>Visibility and layers<small>Transparency, grids and depth</small>
 </summary>
 <div class="settings-section-body">
-<details class="visual-tuning transparency-settings">
-<summary>Transparency</summary>
-<div class="setting-dependency">
-<p class="setting-reason" id="transparencyStyleReason">Dither rendering always uses pixel-pattern transparency.</p>
-<fieldset id="transparencyStyle" aria-describedby="transparencyStyleReason">
-<label><input id="ditherTransparency" type="checkbox" checked /> Dither-style transparency <output id="ditherTransparencyValue">On</output>
-</label>
-</fieldset>
-</div>
-<p>Pixel patterns are faster. Off: smooth transparency, except in Dither style.</p>
-
-
-            <label for="activeTransparency"
-              >Active cubies
-              <output id="activeTransparencyValue">0%</output>
-</label
-            ><input
-              id="activeTransparency"
-              type="range"
-              min="0"
-              max="100"
-              value="0"
-              step="1"
-            />
-            <label for="centerTransparency"
-              >Active centers
-              <output id="centerTransparencyValue">0%</output>
-</label
-            ><input
-              id="centerTransparency"
-              type="range"
-              min="0"
-              max="100"
-              value="0"
-              step="1"
-            />
-            <label for="stackTransparency"
-              >Placed cubies
-              <output id="stackTransparencyValue">0%</output>
-</label
-            ><input
-              id="stackTransparency"
-              type="range"
-              min="0"
-              max="100"
-              value="0"
-              step="1"
-            />
-            <p class="muted">0% is fully opaque. 100% is invisible.</p>
-          </details>
 <fieldset>
 <legend>Grids and outlines</legend>
+<label><input id="combined" type="checkbox" checked /> Combine active cube and stack</label>
 <div class="setting-dependency">
 <p class="setting-reason" id="splitGridOptionsReason">Switch to split view using the button below the cube.</p>
 <fieldset id="splitGridOptions" aria-describedby="splitGridOptionsReason">
@@ -1223,14 +1054,6 @@
           </details>
         </div>
       </details>
-    </dialog>
-    <dialog id="newDialog">
-      <h2>Start a new game?</h2>
-      <p>Your current stack and undo history will be cleared.</p>
-      <form method="dialog">
-        <button value="cancel">Keep playing</button
-        ><button id="confirmNew" value="new" class="primary">New game</button>
-      </form>
     </dialog>
     <p id="graphicsStatus" class="graphics-status" role="status"></p>
     <noscript>This game requires JavaScript and WebGL 2.</noscript>

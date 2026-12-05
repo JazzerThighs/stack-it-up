@@ -1,4 +1,4 @@
-import {startupDefaults} from '../ui/startup-defaults.js';
+import {explorerPreferences} from '../ui/explorer-preferences.js';
 import {axisAngle,matrix,multiply,quaternion} from '../input/orbit-math.js';
 import {demoNeighbor,routeTo} from './explode/constraints.js';
 import {pieceMasks,shape} from './explode/model.js';
@@ -44,32 +44,12 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
   const lookup=masks=>session.lookup(family,masks);
   const path=(source,target)=>session.path(source,target);
   const button=$('familyLockShapes'),colorButton=$('familyLockColors');
-  const demo=$('familyDemo'),speed=$('familyDemoSpeed');
-  const spin=$('familyDemoSpin');
-  function bindSlider(input,output,key,format){
-    try{
-      const saved=localStorage.getItem(key);
-      if(saved!==null && Number.isFinite(Number(saved)) && Number(saved)>=Number(input.min) && Number(saved)<=Number(input.max))input.value=saved;
-    }catch{}
-    output.textContent=format(Number(input.value));
-    input.oninput=()=>{
-      output.textContent=format(Number(input.value));
-      try{localStorage.setItem(key,input.value);}catch{}
-    };
-  }
-  bindSlider(speed,$('familyDemoSpeedValue'),'stack-it-up.family-demo.turn-ms',ms=>(ms/1000).toFixed(2)+' s');
-  bindSlider(spin,$('familyDemoSpinValue'),'stack-it-up.family-demo.spin-degrees',v=>v?v+'°/s':'Off');
-  $('resetFamilyDemo').onclick=()=>{
-    for(const input of [speed,spin]){
-      input.value=String(startupDefaults.explorer[input.id]);
-      input.oninput();
-    }
-  };
+  const demo=$('familyDemo');
   function spinCamera(token){
     let last=performance.now();
     function frame(now){
       if(token!==run || !view.demoPlaying || !view.isVisible())return;
-      const angle=Number(spin.value)*Math.min(100,Math.max(0,now-last))*Math.PI/180000;
+      const angle=explorerPreferences.values.familyDemoSpin*Math.min(100,Math.max(0,now-last))*Math.PI/180000;
       last=now;
       if(angle && !view.orbitDragging){
         view.orientation=matrix(multiply(axisAngle([0,1,0],angle),quaternion(view.orientation)));
@@ -185,7 +165,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
           $('familyExploreProgress').textContent='Demo · Set '+(i+1)+' · '+shape(target[i])+' · '+(step+1)+'/6';
           for(const move of moves){
             if(token!==run || !view.isVisible())return;
-            if(!await view.performTurn(move,0,Number(speed.value)||500))return;
+            if(!await view.performTurn(move,0,explorerPreferences.values.familyDemoSpeed))return;
           }
           if(token!==run)return;
           if(step===5)$('familyExploreProgress').textContent='Demo · Complete packing · 6/6';
@@ -238,21 +218,20 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     if(!locked||token!==run)return;
     await data.lockFamily?.(family);syncButton();
   };
-  const exportButton=$('familyExportModel');
-  if(exportButton)exportButton.onclick=async()=>{
-    const status=$('familyExportStatus');exportButton.disabled=true;status.textContent='Preparing model…';
+  async function exportModel(root){
+    const input=id=>root.getElementById(id);
+    const status=input('familyExportStatus');
     try{
       if(busy||!source)throw Error('Wait for a family cube to finish loading or playing.');
-      const layout=$('familyExportLayout').value;
+      const layout=input('familyExportLayout').value;
       const filename='family-'+family+'-line-'+source.lineNumber+(layout==='print'?'-print-layout':'')+'.glb';
-      const bytes=await captureFamilyModel(view,{sizeMm:Number($('familyExportSize').value),layout,gapMm:Number($('familyExportGap').value),familyId:family,lineNumber:source.lineNumber});
+      const bytes=await captureFamilyModel(view,{sizeMm:Number(input('familyExportSize').value),layout,gapMm:Number(input('familyExportGap').value),familyId:family,lineNumber:source.lineNumber});
       downloadModel(bytes,filename);status.textContent='Downloaded '+filename;
-    }catch(error){status.textContent=error.message;}finally{exportButton.disabled=false;}
+    }catch(error){status.textContent=error.message;}
   };
   button.onclick=()=>lock('shapes');
   colorButton.onclick=()=>lock('colors');
   function enter(){if(!source||source.lineNumber!==getSelected()?.lineNumber)return load(getSelected());}
-  $('familySolidIdentities').onchange=()=>{if(view){view.setState(view.cells,view.currentAnimation);changed(view);}};
   syncButton();
-  return {enter,load,refreshColors,leave(){if(locked)unlock();else cancel();},refresh(){if($('familyExploreMode').checked)return load(getSelected());}};
+  return {exportModel,enter,load,refreshColors,leave(){if(locked)unlock();else cancel();}};
 }

@@ -59,7 +59,7 @@ assert(visibleUnits().some(e=>e.textContent.includes('Top out')));
 openSettingsPage('piecePoolOptions');
 assert.equal(doc.querySelectorAll('.settings-page-footer').length,0);
 assert(!main.querySelector('.settings-page-toolbar').children.some(e=>e.textContent==='Categories'));
-const columns=doc.querySelector('.queue-piece-columns').children;
+const columns=main.querySelector('.queue-piece-columns').children;
 assert.deepEqual(columns.map(c=>c.querySelectorAll('input').map(e=>e.id)),[
  ['poolPiece1','poolPiece2'],['poolPiece4','poolPiece3','poolPiece5','poolPiece6'],
  ['poolPiece7','poolPiece8','poolPiece9'],['poolPiece10','poolPiece11']]);
@@ -70,16 +70,16 @@ assert.equal(doc.getElementById('poolPiece10'),originalQueue);
 doc.getElementById('gravityDirectionOptions').disabled=true;
 openSettingsPage('gameplaySettings');
 const gravityLink=originalRules.querySelectorAll('.settings-page-link').find(b=>b.textContent==='Gravity ›');gravityLink.onclick();
-const direction=doc.querySelectorAll('.settings-page-link').find(b=>b.textContent==='Direction ›');assert(direction.disabled);
+const direction=main.querySelectorAll('.settings-page-link').find(b=>b.textContent==='Direction ›');assert(direction.disabled);
 // The same controls move into the setup dialog, then remain navigable there.
-main.open=false;setup.open=true;doc.getElementById('setupRules').append(originalRules);
-openSettingsPage('piecePoolOptions',true);assert.equal(doc.getElementById('poolPiece10'),originalQueue);
+main.open=false;setup.open=true;
+openSettingsPage('piecePoolOptions',true);assert(visibleUnits().some(e=>e.querySelector('#setup-poolPiece10')));assert.equal(doc.getElementById('poolPiece10'),originalQueue);
 assert.equal(visibleUnits().flatMap(e=>e.querySelectorAll('input')).length,11);
 // Smaller screens retain every control on the same scrollable page.
 budget=48;refreshSettingsPages();while(frames.length)frames.shift()();
 assert.equal(visibleUnits().flatMap(e=>e.querySelectorAll('input')).length,11);
 console.log('PASS: recursive routes, four queue columns, no category shortcut or paging footer, fieldset dependencies and shared setup controls.');
-setup.open=false;main.open=true;doc.getElementById('gameplayHome').append(originalRules);
+setup.open=false;main.open=true;
 openSettingsPage('renderLayers');assert.equal(visibleUnits().length,17);
 doc.getElementById('forecastWitness').hidden=false;
 doc.getElementById('forecastSequence').textContent=Array.from({length:200},(_,i)=>'Move'+i).join(' ');
@@ -101,12 +101,12 @@ assert.equal(main.querySelector('.settings-search').querySelector('span').textCo
 const category=main.querySelector('.settings-sidebar').children.find(b=>b.textContent==='Layer order');
 category.onclick();assert.equal(search.value,'');assert.equal(visibleUnits().length,17);
 assert.equal(category.getAttribute('aria-current'),'true');
-main.open=false;setup.open=true;doc.getElementById('setupRules').append(originalRules);
+main.open=false;setup.open=true;
 openSettingsPage('gameplaySettings',true);
 assert(!setup.querySelector('.settings-sidebar').children.some(b=>b.textContent==='Layer order'));
 console.log('PASS: settings search, empty state, category selection and setup scope preserve live controls.');
 
-setup.open=false;main.open=true;doc.getElementById('gameplayHome').append(originalRules);
+setup.open=false;main.open=true;
 openSettingsPage();
 const appearanceCategory=main.querySelector('.settings-sidebar').children.find(b=>b.textContent==='Cube Appearances');
 const activeCategory=main.querySelector('.settings-sidebar').children.find(b=>b.textContent==='Active (Game)');
@@ -124,3 +124,14 @@ for(const view of ['active','reconstructed','stack','family','familyOuter','star
  }
 }
 console.log('PASS: all seven appearance pages expose three independent composition selectors.');
+
+const {getViewAppearance}=await import('../web/ui/view-appearance.js');
+const gain=doc.getElementById('viewAppearancefamily-cubieScale');
+const before=getViewAppearance('family').cubieScale;
+gain.value=before===65?70:65;
+gain.listeners.input[0]();
+assert.equal(getViewAppearance('family').cubieScale,before,'Mesh changes wait for commit');
+gain.listeners.change[0]();
+assert.equal(getViewAppearance('family').cubieScale,Number(gain.value));
+main.listeners.focusin[0]({target:gain});
+assert.match(main.querySelector('.setting-default').textContent,/Published default/);

@@ -105,7 +105,7 @@ try{
    $('settingsOpen').click();
    $('navgameRules').click();
    $('settingsDialog').querySelector('[data-settings-target="freeSettings"]').click();
-   const ownSettings=$('settingsDialog').open && $('freeGravity').value==='off' && $('freeFullFace').checked && !$('freeRingSlice').checked && $('freePool9').checked && !$('gravityMode').checkVisibility();
+   const ownSettings=$('settingsDialog').open && $('freeGravity').value==='off' && $('freeFullFace').checked && !$('freeRingSlice').checked && $('freePool9').checked && !$('gravityEnabled').checkVisibility();
    $('settingsClose').click();
    $('freeSplit').click();
    $('freeMapToggle').click();
@@ -120,6 +120,26 @@ try{
  })()`));
  console.log('PASS: Free Placement manual lock, layer views, settings and mode switching.');
  await waitFor(()=>evaluate("!document.querySelector('#setupDialog').open && !document.querySelector('#new').disabled"),'initial game setup complete');
+ assert(await evaluate(`(()=>{
+   const $=id=>document.getElementById(id);
+   const live=['chooseNext','poolPiece1','gravityEnabled'];
+   const before=live.map(id=>$(id).checked);
+   $('new').click();
+   for(const id of live)$('setup-'+id).click();
+   $('setupCancel').click();
+   $('new').click();
+   const restored=live.every((id,i)=>$(id).checked===before[i] && $('setup-'+id).checked===before[i]);
+   $('setupCancel').click();
+   const pool=$('poolPiece1');
+   pool.click();
+   const choice=JSON.parse(localStorage.getItem('stack-it-up.next-game-pool')).values.poolPiece1;
+   pool.checked=before[1];
+   $('new').click();
+   const fromStore=$('setup-poolPiece1').checked===choice;
+   $('setupCancel').click();
+   pool.dispatchEvent(new Event('change',{bubbles:true}));
+   return restored && choice!==before[1] && fromStore;
+ })()`),'cancelling a New Game draft preserves live rules and queue choices');
  await evaluate("document.getElementById('freeTab').click(); document.getElementById('freeMapToggle').click()");
  for (const width of [320,390,1280]) {
    await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
@@ -248,6 +268,7 @@ try{
    root.querySelector('#turnAnimationSpeed').closest('.settings-search-result').querySelector('.settings-result-link').click();
    const speed=document.querySelector('#turnAnimationSpeed'),animations=document.querySelector('#animations');
    if(!speed.checkVisibility()||!animations.checkVisibility())throw Error('Turn animation controls hidden on mobile');
+
    const originalSpeed=speed.value;
    speed.value='2.5';speed.dispatchEvent(new Event('input'));
    if(document.querySelector('#turnAnimationSpeedValue').textContent!=='2.5x')throw Error('Turn speed label did not update');
@@ -277,9 +298,15 @@ try{
    document.getElementById('settingsOpen').click();
    const dialog=document.getElementById('settingsDialog');
    const search=dialog.querySelector('.settings-search input');search.value='turn duration';search.dispatchEvent(new Event('input'));
-   const load=dialog.querySelector('#familyDemoSettingsControls .explorer-load');
-   if(!load.checkVisibility())throw Error('Demo missing from search before Explorer startup');
-   load.click();
+   const speed=dialog.querySelector('#familyDemoSpeed');
+   if(!speed.checkVisibility()||document.querySelector('#explorer').shadowRoot)throw Error('Demo preferences should be available before mounting Explorer');
+   const spin=dialog.querySelector('#familyDemoSpin');
+   const previousSpin=spin.value, published=speed.value;
+   speed.value=published==='770'?'780':'770';
+   speed.dispatchEvent(new Event('input',{bubbles:true}));
+   speed.focus();
+   speed.dispatchEvent(new KeyboardEvent('keydown',{key:'Backspace',altKey:true,bubbles:true}));
+   if(speed.value!==published || spin.value!==previousSpin || document.activeElement!==speed)throw Error('Scoped keyboard reset changed a sibling or lost focus');
  })()`);
  await waitFor(()=>evaluate("document.getElementById('familyDemoSpeed')?.checkVisibility()"),'demo controls load from game settings search');
  await evaluate("document.getElementById('settingsClose').click()");
@@ -292,6 +319,19 @@ try{
 
  await waitFor(()=>evaluate("document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas')?.dataset.geometrySource==='worker' && document.querySelector('#explorer').shadowRoot.querySelector('#familyExploreCube canvas').getAttribute('aria-busy')==='false'"),'worker geometry ready');
  const familyRoot = "document.querySelector('#explorer').shadowRoot";
+ assert(await evaluate(`(async()=>{
+   const host=document.getElementById('explorer'),cube=host.physicalTurnTarget('explorer');
+   const cells=cube.cells,mesh=cube.geometry.base;
+   for(let i=0;i<3;i++){
+     document.getElementById('settingsOpen').click();
+     const search=document.querySelector('#settingsDialog .settings-search input');
+     search.value='opacity';search.dispatchEvent(new Event('input'));
+     document.getElementById('settingsClose').click();
+   }
+   await cube.geometry.ready();
+   return !host.shadowRoot.getElementById('settingsPanel') && cells===cube.cells && mesh===cube.geometry.base;
+ })()`),'search and repeated opening preserve Explorer cells and geometry');
+
  await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
  for(const width of [390,1280]){
    await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});

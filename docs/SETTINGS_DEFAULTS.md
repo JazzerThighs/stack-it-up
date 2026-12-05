@@ -53,8 +53,8 @@ startup choices. Keep startup-policy tests separate from this scenario fixture.
 
 ## One settings dialog
 
-The gear opens the same navigator in all four modes. Family Explorer & Solver contains demo playback, visible cubes, color assignment and model export. These pages can load their live controls from either game. Shared input, theme and appearance editors have one home. Standalone Explorer retains its own settings surface.
-New-game confirmation remains a separate action dialog and reuses the game-rule controls.
+The gear opens the same navigator in all four modes. Family Explorer & Solver contains demo playback, visible cubes, color assignment and model export. Both games can edit Explorer preferences before loading the packing data. Export and Choose Packing load the controller when needed. Shared input, theme and appearance editors have one home. Standalone Explorer retains its own settings surface.
+The Stack It Up queue pool is a device preference for the next game. The choose-next option travels with the saved game. New Game opens a separate draft of the game rules and queue choices. Cancel discards the draft. Start applies the selected rules once.
 
 ## Cube appearance palettes
 
@@ -81,7 +81,7 @@ direction rules, gyro tolerance, timing tradeoffs and physical validation.
 
 ## Stable setting IDs for menu design
 
-Every authored setting has an end-of-line `SID` comment in `startup-defaults.js`. Use these numbers to describe menu layouts; see [the complete setting ID index](SETTING_IDS.md). IDs in the 90000+ range are legacy-only or have no modern behavior. Hidden controls that still seed modern views retain normal IDs. Keep IDs stable when reordering settings or changing defaults.
+Every authored setting has an end-of-line `SID` comment in `startup-defaults.js`. Use these numbers to describe menu layouts; see [the complete setting ID index](SETTING_IDS.md). IDs in the 90000+ range are legacy-only or have no modern behavior. Shared defaults that seed modern views retain their IDs. The index also identifies superseded controls and native compatibility defaults. Keep IDs stable when reordering settings or changing defaults.
 
 Use Active appearance makes reconstructed pieces follow the current piece again, including future edits. Reset this view restores the authored appearance for that profile.
 
@@ -90,3 +90,9 @@ Free Placement rules can be edited before starting a Free Placement game. Reset 
 When adding a startup setting, assign its SID in the defaults function and run `node tools/generate-setting-ids.mjs`. The settings suite verifies the index against every authored key, including the Touch Camera Mode choice.
 
 Family Explorer outer cubes follow the center appearance until first customized. One outer profile styles all six satellites. Spacing, outer grid visibility, and physical controls belong to the exploded scene under Family Explorer.
+
+## Device preferences and resets
+
+The viewport store owns the integrated layout, facemaps, grid, hint, motion and layer settings. The Explorer preferences store owns demo timing, color assignment, visible cubes and filter inspection. Each store resolves valid saved fields over the authored defaults. The existing demo, inspect and top-out keys continue to work. Packing filters are interactive query inputs, and a restored game supplies its own session rules.
+
+Focus a settings control to see its published default. **Reset this setting** or **Alt+Backspace** applies that value through the same handler as an edit. A profile reset applies the published profile, while **Use Active appearance** makes reconstructed pieces follow future Active edits.

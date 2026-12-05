@@ -69,3 +69,7 @@
   }
   & :is(button,summary,select,input):focus-visible { outline-color: var(--accent); }
 }
+
+.setting-default[hidden] { display:none; }
+.setting-default button { margin-inline-start:.75rem; }
+.setting-default { margin: .25rem .75rem; color: var(--ink); font-size: .875rem; }

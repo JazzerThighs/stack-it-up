@@ -238,17 +238,32 @@ impl Game {
             return true;
         }
         self.pending = self.state.matches(&self.tables);
-        let faces = self.pending.iter().fold(0u32, |mask, p| mask | 1 << p.face);
-        if faces.count_ones() == 1 {
-            self.finish_choice(faces.trailing_zeros() as usize);
+        if self.pending.len() == 1 {
+            self.finish_choice(self.pending[0]);
         }
         self.revision += 1;
         true
     }
-    fn finish_choice(&mut self, face: usize) -> bool {
-        let Some(hit) = self.pending.iter().find(|p| p.face == face).copied() else {
-            return false;
-        };
+    /// A face shortcut is available only when it identifies exactly one placement.
+    pub fn pending_choices(&self) -> impl Iterator<Item = (usize, Placement)> + '_ {
+        let mut counts = [0; 6];
+        for hit in &self.pending {
+            if hit.face < 6 { counts[hit.face] += 1; }
+        }
+        let mut next = 6;
+        self.pending.iter().copied().map(move |hit| {
+            let id = if hit.face < 6 && counts[hit.face] == 1 {
+                hit.face
+            } else {
+                let id = next;
+                next += 1;
+                id
+            };
+            (id, hit)
+        })
+    }
+
+    fn finish_choice(&mut self, hit: Placement) {
         self.pending.clear();
         self.state.finish_rebuilds(&self.tables);
         let piece = self.state.lock_mask_on(hit.mask,(hit.face<6).then_some(hit.face));
@@ -257,14 +272,13 @@ impl Game {
         self.state.spawn(&self.tables);
         self.lock = (hit.face<6).then_some((hit.face, piece));
         self.lock_mask = hit.mask;
-        true
     }
-    pub fn choose(&mut self, face: usize) -> bool {
-        if !self.pending.iter().any(|p| p.face == face) {
+    pub fn choose(&mut self, choice: usize) -> bool {
+        let Some(hit) = self.pending_choices().find(|(id, _)| *id == choice).map(|(_, hit)| hit) else {
             return false;
-        }
+        };
         self.state.events.clear();
-        self.finish_choice(face);
+        self.finish_choice(hit);
         self.revision += 1;
         true
     }
@@ -299,7 +313,7 @@ impl Game {
         if place && (mask&self.state.floating_mask()!=0 || self.state.floating_blocked() || !self.state.rebuild_ready(&self.tables)){return false;}
         self.save_history();self.state.events.clear();self.state.active=mask;
         self.lock=None;self.lock_mask=0;
-        if place {self.pending=self.state.matches(&self.tables);if !self.finish_choice(6){return false;}}
+        if place {self.pending=self.state.matches(&self.tables);let Some(hit)=self.pending.first().copied() else {return false;};self.finish_choice(hit);}
         self.revision+=1;true
     }
 }

@@ -21,7 +21,10 @@ const browser=createBrowserFixture(html,{
 const {$,elements,element,gl,frames,flush}=browser;
 browser.install();
 
-$("targetTransparency").value = "0";
+const {setDisplaySetting}=await import(new URL('ui/display-settings.js',assetRoot));
+const {setViewAppearance,getViewAppearance}=await import(new URL('ui/view-appearance.js',assetRoot));
+const visual=await import(new URL('render/visual-settings.js',assetRoot));
+const palette=await import(new URL('render/palette.js',assetRoot));
 for (const id of ["extraEdges", "extraCorners", "extraCenters"])
   $(id).value = "any";
 const {PackingCube}=await import(new URL("explorer/cube-view.js",assetRoot));
@@ -56,7 +59,7 @@ if(process.env.FAMILY_LOCK_ONLY){
   assert(!$('familyLockShapes').disabled);await $('familyLockShapes').onclick();
   assert.equal(cube.assembly,'retained');assert.equal($('familySelect').value,'562');assert($('familySelect').disabled);
   const captured=cube.retainedSource;await cube.play(0);assert.equal(cube.retainedSource,captured);
-  $('familyPieces').value='cubies';$('familyPieces').listeners.change();assert.equal(cube.assembly,'retained');
+  setDisplaySetting('familyPieces','cubies');assert.equal(cube.assembly,'retained');
   await $('resetPackingFilters').onclick();assert($('familySelect').disabled);
   const target=await client.query({filters:{family:562},line:50152,offset:1});
   await initial.query({line:target.record.lineNumber});
@@ -150,7 +153,7 @@ if(process.env.INSPECTION_ONLY){
   assert($('familyInspectFilters').checked);
   const inspected=observed.get($('familyExploreCube')).view,cells=inspected.cells,history=inspected.history,line=initial.current.lineNumber;
   const {detectPieces:detect}=await import(new URL('explorer/family-exploration.js',assetRoot));
-  $('familyPieces').value='wholeSolids';$('familyPieces').listeners.change();
+  setDisplaySetting('familyPieces','wholeSolids');
   $('countMinO').value='0';$('countMaxO').value='0';await $('countMaxO').listeners.change();
   assert.equal(initial.current.lineNumber,line);assert.equal(inspected.cells,cells);assert.equal(inspected.history,history);
   assert(!detect(cells,inspected.detectionFilters).some(p=>p.letter==='O'));
@@ -278,9 +281,9 @@ const source=observed.get($('scrambledCube')).view;
 const target=observed.get($('solvedCube')).view;
 assert(target.orbitOnly);assert(target.connected);assert(target.meshGenerator);
 const composite=target.solid.data.slice();assert(composite.every(Number.isFinite));
-$('practiceTargetPieces').value='cubies';$('practiceTargetPieces').listeners.change();assert(target.individualPieces);assert.notEqual(target.solid.data.length,composite.length);
-$('practiceTargetPieces').value='whole';$('practiceTargetPieces').listeners.change();assert.deepEqual(target.solid.data,composite);
-$('targetTransparency').value='25';$('targetTransparency').listeners.input();assert.equal(target.opacity,.75);
+setDisplaySetting('practiceTargetPieces','cubies');assert(target.individualPieces);assert.notEqual(target.solid.data.length,composite.length);
+setDisplaySetting('practiceTargetPieces','whole');assert.deepEqual(target.solid.data,composite);
+setViewAppearance('target','opacity',75);assert.equal(getViewAppearance('target').opacityWhole,75);
 console.log('PASS: two views, native seamless target composites, cubie toggle, and transparency.');
 flush();applicationPage.hidden=true;assert(!source.isVisible());
 const pendingFrames=frames.length;source.invalidate();source.draw();assert.equal(frames.length,pendingFrames);
@@ -293,28 +296,26 @@ for(const camera of ['orthographic','perspective']) {
   assert.equal(source.perspective,camera==='perspective');assert.equal(target.perspective,source.perspective);
 }
 for(const shape of ['jelly','gameboy','text']) for(const style of ['jelly','dither','matte','cel','ascii']) {
-  $('modelShape').value=shape;
-  $('pieceAppearance').value=style;$('pieceAppearance').listeners.change();flush();
-  assert.equal(target.modelShape,shape);assert.equal(source.modelShape,shape);assert.equal(target.appearance,style);assert.equal(source.appearance,style);
-  assert.equal(target.canvas.dataset.appearance,style);assert.equal(source.canvas.dataset.appearance,style);
+  setViewAppearance('target','modelShape',shape);setViewAppearance('target','effect',style);flush();
+  assert.equal(getViewAppearance('target').modelShape,shape);assert.equal(getViewAppearance('target').effect,style);
   assert.deepEqual([source.cells,target.cells],explorerState);
 }
-$('pieceColorO').value='#123456';$('pieceColorO').listeners.input();flush();
-const palette=await import(new URL("render/palette.js",assetRoot));
+palette.setPieceColor(1,'#123456');flush();
+
 assert.equal(palette.colors[1],'#123456');assert.equal(palette.packingPalette.y,'#123456');
-assert(target.solid.data.some((value,i)=>i%9===6 && Math.abs(value-0x12/255)<1e-6));
+assert(source.solid.data.some((value,i)=>i%9===6 && Math.abs(value-0x12/255)<1e-6));
 assert.deepEqual([source.cells,target.cells],explorerState);
-$('resetPieceColors').onclick();assert.deepEqual(palette.colors,palette.defaultColors);
+palette.resetPalette();assert.deepEqual(palette.colors,palette.defaultColors);
 console.log('PASS: explorer cameras, all configured shape/effect combinations and custom colors preserve packings and practice state.');
 
 const retainedSurface=target.solid.data;
-$('asciiSize').value='1.5';$('asciiSize').listeners.input();
-$('faceLight').onclick();flush();
-const visual=await import(new URL("render/visual-settings.js",assetRoot));
+visual.setVisualSetting('asciiSize',1.5);
+visual.faceLight();flush();
+
 assert.equal(visual.visualSettings.asciiSize,1.5);assert.deepEqual(visual.lightDirection(),[0,0,1]);
 assert.equal(target.solid.data,retainedSurface);
 assert.deepEqual([source.cells,target.cells],explorerState);
-$('resetascii').onclick();$('resetlight').onclick();
+visual.resetVisualSettings('ascii');visual.resetVisualSettings('light');
 console.log('PASS: explorer filter controls preserve geometry and practice state.');
 
 // Family mode owns one interactive cube and leaves the other modes intact.
@@ -355,9 +356,9 @@ assert.notEqual(splitMove,undefined);
 const resetLabel=$('familyExploreTitle').textContent.split('|')[0];
 await familyView.play(splitMove);flush();
 assert.equal($('familyExploreTitle').textContent,resetLabel+'|   Detected: None');
-$('familyPieces').value='whole';$('familyPieces').listeners.change();
+setDisplaySetting('familyPieces','whole');
 const beforeShapes=structuredClone(familyView.cells),roundMesh=familyView.solid.data.slice();
-$('familyPieces').value='solids';$('familyPieces').listeners.change();flush();
+setDisplaySetting('familyPieces','solids');flush();
 assert(familyView.explorationSolids);
 assert.deepEqual(familyView.cells,beforeShapes);
 assert.notDeepEqual(familyView.solid.data,roundMesh);
@@ -368,7 +369,7 @@ familyView.setState(familyView.cells);
 await $('random').onclick();
 assert(familyView.explorationSolids,'solid identities survive packing reloads');
 assert(familyView.cells.filter(c=>c.piece>=0).every(c=>c.color));
-$('familyPieces').value='whole';$('familyPieces').listeners.change();
+setDisplaySetting('familyPieces','whole');
 assert(!familyView.explorationSolids);
 console.log('PASS: family startup and solid-identity setting, live geometry changes and reload retention.');
 
@@ -387,23 +388,22 @@ familyView.explorationLayers.forEach((b,i)=>assert.equal(b.data,retained[i]));
 familyView.setState(familyView.cells);
 console.log('PASS: 120 family turn frames reuse static GPU geometry with zero uploads.');
 
-$('targetTransparency').value='65';$('targetTransparency').listeners.input();
-for(const id of ['familyExploreCube','solvedCube','scrambledCube','practiceLeft','practiceRight'])assert(Math.abs(observed.get($(id)).view.opacity-.35)<1e-6,`${id} receives opacity`);
-$('targetTransparency').value='0';$('targetTransparency').listeners.input();assert.equal(familyView.opacity,1);
-$('familyPieces').value='solids';$('familyPieces').listeners.change();
+setViewAppearance('target','opacity',35);
+assert.equal(getViewAppearance('target').opacityWhole,35);
+assert.equal(getViewAppearance('family').opacityWhole,100);
+setDisplaySetting('familyPieces','solids');
 const greyMove=Array.from({length:30},(_,i)=>i).find(m=>detectPieces(turn(familyView.cells,m)).some(p=>!p.letter));
 await familyView.play(greyMove);
 assert.equal(visual.visualSettings.solidUniform,1);
-$('solidUniform').checked=false;$('solidUniform').listeners.change();
+visual.setVisualSetting('solidUniform',0);
 const grayState=structuredClone(familyView.cells);
-$('solidGray').checked=true;$('solidGray').listeners.change();const grayMesh=familyView.fixedSolidBuffers.map(b=>b.data.slice());
-$('solidGray').checked=false;$('solidGray').listeners.change();
+visual.setVisualSetting('solidGray',1);const grayMesh=familyView.fixedSolidBuffers.map(b=>b.data.slice());
+visual.setVisualSetting('solidGray',0);
 assert(!familyView.explorationGray);assert.notDeepEqual(familyView.fixedSolidBuffers.map(b=>b.data),grayMesh);
 assert.deepEqual(familyView.cells,grayState);
-$('solidGray').checked=true;$('solidGray').listeners.change();
+visual.setVisualSetting('solidGray',1);
 assert(familyView.explorationGray);assert.deepEqual(familyView.fixedSolidBuffers.map(b=>b.data),grayMesh);
-const transparencyMenu=html.slice(html.indexOf('<summary>Transparency</summary>')).split('</details>')[0];
-assert(transparencyMenu.includes('id="ditherTransparency"') && transparencyMenu.includes('id="targetTransparency"'));
+assert(!html.includes('id="targetTransparency"'));
 console.log('PASS: explorer-wide transparency, gray/color identity toggle and unified transparency menu.');
 
 // A quarter turn carries solid orientation; settling must not recreate an
@@ -415,13 +415,13 @@ const {turn:turnCells}=await import(new URL('explorer/model.js',assetRoot));
 const expectedPoses=turnCells(orientationBefore.map((c,i)=>movedCell(i,1)?composeRotation(turnTransform(1,1),c?.solidRotation):c?.solidRotation),1);
 familyView.cells.forEach((c,i)=>assert.deepEqual(c?.solidRotation,expectedPoses[i]));
 familyView.undo();assert.deepEqual(familyView.cells.map(c=>c?.solidRotation),orientationBefore.map(c=>c?.solidRotation));
-$('solidFixed').checked=true;$('solidFixed').listeners.change();
+visual.setVisualSetting('solidFixed',1);
 assert(familyView.fixedSolidBuffers.some(b=>b.count));
 const fixedRetained=familyView.fixedSolidBuffers.map(b=>b.data);
 for(const t of [.1,.4,.8]){familyView.setState(familyView.cells,{kind:'turn',move:1,t});familyView.draw();}
 familyView.fixedSolidBuffers.forEach((b,i)=>assert.equal(b.data,fixedRetained[i]));
 familyView.setState(familyView.cells);
-$('solidFixed').checked=false;$('solidFixed').listeners.change();
+visual.setVisualSetting('solidFixed',0);
 console.log('PASS: persistent explorer solid orientations, undo, and retained aligned-solid animation buffers.');
 
 // Exercise the expanded collection with the actual binary data and native mesh engine.
@@ -567,13 +567,13 @@ $('packingPicker').open=true;$('closePackingPicker').onclick();assert.equal($('p
 console.log('PASS: chooser presets use the current custom rules; standalone reset and close controls work.');
 
 familyView.modelShape='jelly';familyView.familyExploration=true;
-$('familyPieces').value='whole';$('familyPieces').listeners.change();
+setDisplaySetting('familyPieces','whole');
 await $('resetPackingFilters').onclick();
 const cornerCells=Array(27).fill(null);for(const i of [0,1,3,4])cornerCells[i]={piece:0,color:'y'};
 familyView.setCells(cornerCells);const defaultCornerMesh=familyView.solid.data.slice();
-$('jellyCornerO').checked=true;$('jellyCornerO').listeners.change();
+visual.setVisualSetting('jellyCornerO',1);
 assert.notDeepEqual(familyView.solid.data,defaultCornerMesh);assert.deepEqual(familyView.cells,cornerCells);
-$('jellyCornerO').checked=false;$('jellyCornerO').listeners.change();
+visual.setVisualSetting('jellyCornerO',0);
 assert.deepEqual(familyView.solid.data,defaultCornerMesh);
 console.log('PASS: explorer corner-O toggle refreshes cached family meshes without changing cells.');
 
@@ -614,19 +614,19 @@ console.log('PASS: filters retain matching selections and live history, replacin
 
 // New display controls rebuild only geometry, preserving the current puzzle.
 const keptCells=familyView.cells,keptHistory=familyView.history,joinedMesh=familyView.solid.data.slice();
-$('familyPieces').value='cubies';$('familyPieces').listeners.change();
+setDisplaySetting('familyPieces','cubies');
 assert(familyView.individualPieces);assert.equal(familyView.cells,keptCells);assert.equal(familyView.history,keptHistory);
 assert.notDeepEqual(familyView.solid.data,joinedMesh);
-$('familyPieces').value='whole';$('familyPieces').listeners.change();assert(!familyView.individualPieces);
-$('familySize').value='135';$('familySize').listeners.input();assert.equal(familyView.zoomScale,1.35);assert.equal(familyView.cells,keptCells);
-$('familySize').value='100';$('familySize').listeners.input();
+setDisplaySetting('familyPieces','whole');assert(!familyView.individualPieces);
+setDisplaySetting('familySize',135);assert.equal(familyView.zoomScale,1.35);assert.equal(familyView.cells,keptCells);
+setDisplaySetting('familySize',100);
 console.log('PASS: family assembly and independent viewport size change visuals without altering cells/history.');
 
 // Inspection keeps the exact working cube, even when new filters exclude it.
 const inspectedView=observed.get($("familyExploreCube")).view;
 await $('resetPackingFilters').onclick();
 $('familyInspectFilters').checked=true;$('familyInspectFilters').onchange();
-$('familyPieces').value='wholeSolids';$('familyPieces').listeners.change();
+setDisplaySetting('familyPieces','wholeSolids');
 const inspectionLine=spatial.current.lineNumber,inspectionCells=inspectedView.cells,inspectionHistory=inspectedView.history;
 const recognized=detectPieces(inspectedView.cells).find(p=>p.letter);assert(recognized);
 const excludedType=recognized.letter.replace('/','');

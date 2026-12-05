@@ -1,53 +1,47 @@
+import {viewport} from './viewport-preferences.js';
 // DOM adapters for game split animation and application tabs. Session state stays alive.
-export function bindGameViewSwitching({$,getRenderers,animations,refreshSettings,invalidate,syncFaceMapLayout}) {
-let viewTransition = 0;
-$("viewMode").onclick = () => {
-  if (viewTransition) return;
-  if ($("stageFaceMap").checked) { $("stageFaceMap").checked=false; syncFaceMapLayout(); return; }
-  const views = document.querySelector(".views"),
-    control = getRenderers()[0],
-    split = $("combined").checked;
-  $("combined").checked = !split;
-  $("viewMode").textContent = split ? "Combine cubes" : "Split Stack";
-  $("viewMode").setAttribute("aria-pressed", String(split));
-  $("viewMode").setAttribute(
-    "aria-label",
-    split ? "Combine active cube and stack" : "Separate active cube and stack",
-  );
-  refreshSettings();
-  // Both canvases start at the same camera, scale, and horizontal position.
-  // The stack is rendered once, on its own canvas throughout the transition.
-  control.combined = false;
-  control.setState(control.state, control.animation);
-  views.classList.add("view-moving");
-  void views.offsetWidth;
-  views.classList.toggle("combined", !split);
-  const reduced =
-    !animations.checked ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finish = () => {
-    control.combined = $("stageFaceMap").checked || !split;
+export function bindGameViewSwitching({$,getRenderers,animations,refreshSettings,syncFaceMapLayout}) {
+  let transitioning = false;
+  viewport.subscribe(key => {
+    if (key === 'stageFaceMap' || key === 'combined' && !transitioning) syncFaceMapLayout();
+  });
+  $('viewMode').onclick = () => {
+    if (transitioning) return;
+    if (viewport.values.stageFaceMap) {
+      viewport.set('stageFaceMap', false);
+      return;
+    }
+    const views = document.querySelector('.views');
+    const control = getRenderers()[0];
+    const combined = !viewport.values.combined;
+    transitioning = true;
+    viewport.set('combined', combined);
+    refreshSettings();
+    // Draw the stack on its own canvas until the layout transition finishes.
+    control.combined = false;
     control.setState(control.state, control.animation);
-    views.classList.remove("view-moving");
-    viewTransition = 0;
-    invalidate();
-  };
-  if (reduced) {
-    views.classList.add("view-instant");
+    const reduced = !animations.checked || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    views.classList.add(reduced ? 'view-instant' : 'view-moving');
     void views.offsetWidth;
-    finish();
-    requestAnimationFrame(() => views.classList.remove("view-instant"));
-    return;
-  }
-  const start = performance.now();
-  viewTransition = 1;
-  const frame = (now) => {
-    getRenderers().forEach((r) => r.draw());
-    if (now - start < 420) viewTransition = requestAnimationFrame(frame);
-    else finish();
+    views.classList.toggle('combined', combined);
+    const finish = () => {
+      transitioning = false;
+      views.classList.remove('view-moving');
+      syncFaceMapLayout();
+    };
+    if (reduced) {
+      finish();
+      requestAnimationFrame(() => views.classList.remove('view-instant'));
+      return;
+    }
+    const start = performance.now();
+    const frame = now => {
+      getRenderers().forEach(r => r.draw());
+      if (now - start < 420) requestAnimationFrame(frame);
+      else finish();
+    };
+    requestAnimationFrame(frame);
   };
-  viewTransition = requestAnimationFrame(frame);
-};
 }
 export function bindApplicationTabs({$,mountExplorer,packingProgress,startupCheck,startupError,invalidate,setupGame,setupFreeGame}) {
   let revision=0;

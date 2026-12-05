@@ -92,7 +92,7 @@ export function getViewAppearance(id,renderer){
     Object.defineProperty(overrides,'loaded',{value:true});
   }
   const profile={...(id==='reconstructed'?getViewAppearance('active'):id==='familyOuter'?getViewAppearance('family'):inherited),...overrides};
-  for(const field of opacityFields)for(const [category] of opacityCategories)profile[field+category]??=profile[field];
+  for(const field of opacityFields)for(const [category] of opacityCategories)profile[field+category]=overrides[field+category]??overrides[field]??profile[field+category]??profile[field];
   return profile;
 }
 export function hasViewAppearance(id){getViewAppearance(id);return !(id==='reconstructed' && inheritActive) && Object.keys(profiles[id]||{}).length>0;}
@@ -109,16 +109,31 @@ export function setViewAppearance(id,name,value){
   saveProfile(id);
   for(const listener of listeners)listener(id,name,activated);return true;
 }
-export function resetViewAppearance(id){
+export function defaultViewAppearance(id){
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return;
   const domain=['active','stack','reconstructed'].includes(id)?'game':'explorer';
-  if(id==='reconstructed')inheritActive=false;
-  profiles[id]={...wireDefaults,...(id==='family'?explodeDefaults:{}),...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
+  const parent=id==='reconstructed'?'active':id==='familyOuter'?'family':null;
+  const base=parent?defaultViewAppearance(parent):{
+    ...wireDefaults,...(id==='family'?explodeDefaults:{}),
+    ...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
     ...splitComposition(startupDefaults.display[entry[2]]),size:startupDefaults.display[entry[3]],
-    opacity:100-Number(startupDefaults[domain][domain==='game'?(id==='reconstructed'?'active':id)+'Transparency':'targetTransparency']),
-    modelShape:startupDefaults[domain].modelShape,effect:startupDefaults[domain].pieceAppearance,palette:defaultColors.slice(),...startupDefaults.viewAppearance?.[id]};
-  if(!profiles[id].wireMergeSet)profiles[id].wireMergeAcross=0;
-  Object.defineProperty(profiles[id],'loaded',{value:true});
+    opacity:100-Number(startupDefaults[domain][domain==='game'?id+'Transparency':'targetTransparency']),
+    modelShape:startupDefaults[domain].modelShape,effect:startupDefaults[domain].pieceAppearance,palette:defaultColors.slice(),
+  };
+  const overrides=startupDefaults.viewAppearance?.[id]??{};
+  const profile={...base,...overrides};
+  for(const field of opacityFields)for(const [category] of opacityCategories){
+    profile[field+category]=overrides[field+category]??overrides[field]??base[field+category]??base[field];
+  }
+  if(!profile.wireMergeSet)profile.wireMergeAcross=0;
+  return profile;
+}
+export function resetViewAppearance(id){
+  const profile=defaultViewAppearance(id);
+  if(!profile)return;
+  if(id==='reconstructed')inheritActive=false;
+  profiles[id]=profile;
+  Object.defineProperty(profile,'loaded',{value:true});
   saveProfile(id);
   for(const listener of listeners)listener(id);
 }
@@ -155,6 +170,7 @@ export function createViewAppearancePage(id,openProfile){
   const title=appearanceViews.find(v=>v[0]===id)[1],section=document.createElement('fieldset');
   section.id='viewAppearance'+id;section.className='settings-section';
   const legend=document.createElement('legend');legend.textContent=title;section.append(legend);
+  const defaults=defaultViewAppearance(id);
   const config=getViewAppearance(id),controls=[],paletteControls=[];
   // Keep the preset selector directly on each view page, above nested tuning pages.
   const presetRow=document.createElement('div');presetRow.className='setting-row';
@@ -163,8 +179,12 @@ export function createViewAppearancePage(id,openProfile){
   for(const preset of [...palettePresets,{id:'custom',label:'Custom'}]){
     const option=document.createElement('option');option.value=preset.id;option.textContent=preset.label;option.disabled=preset.id==='custom';presetSelect.append(option);
   }
+  presetSelect.dataset.defaultValue=palettePresets.find(p=>paletteLetters.every((l,i)=>p.colors[l].toLowerCase()===defaults.palette[i+1].toLowerCase()))?.id||'custom';
   presetSelect.value=viewPalettePreset(id);
-  presetSelect.addEventListener('change',()=>setViewPalettePreset(id,presetSelect.value));
+  presetSelect.addEventListener('change',()=>{
+    if(presetSelect.value==='custom')setViewAppearance(id,'palette',defaults.palette);
+    else setViewPalettePreset(id,presetSelect.value);
+  });
   presetRow.append(presetLabel,presetSelect);section.append(presetRow);
   if(id==='reconstructed'){
     const help=document.createElement('p');help.className='muted';
@@ -180,7 +200,6 @@ export function createViewAppearancePage(id,openProfile){
     help.textContent='This palette also colors the current piece, hold pocket, and upcoming queue.';
     presetRow.append(help);
   }
-  subscribeViewAppearance(changed=>{if(changed===id || (id==='familyOuter' && changed==='family' && !hasViewAppearance(id)) || (id==='reconstructed' && changed==='active' && !hasViewAppearance(id)))presetSelect.value=viewPalettePreset(id);});
   const palette=document.createElement('div'),paletteLegend=document.createElement('h3');palette.className='piece-color-swatches';paletteLegend.textContent='Piece colors';palette.append(paletteLegend);
   section.append(palette);
   let parent=section;
@@ -189,6 +208,7 @@ export function createViewAppearancePage(id,openProfile){
     if(spec.select)options=[[0,'Model default'],[1,'Surface angle'],[2,'Light proximity']];
     const row=document.createElement('div');row.className='setting-row';
     const caption=document.createElement('label'),input=document.createElement(options?'select':'input');
+    input.dataset.defaultValue=String(spec.checkbox?!!defaults[name]:defaults[name]);
     input.id=section.id+'-'+(spec.id||name);caption.setAttribute('for',input.id);caption.textContent=label;
     if(options)for(const [value,text]of options){const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option);}
     else {input.type=spec.color?'color':spec.checkbox?'checkbox':'range';input.min=spec.min;input.max=spec.max;input.step=spec.step||1;}
@@ -196,7 +216,9 @@ export function createViewAppearancePage(id,openProfile){
     if(spec.requires)input.disabled=!config[spec.requires];
     input.value=config[name];input.checked=!!config[name];output.textContent=spec.checkbox?'':String(config[name])+(spec.unit||'');
     const change=()=>{const value=spec.checkbox?Number(input.checked):spec.select?Number(input.value):options||spec.color?input.value:Number(input.value);setViewAppearance(id,name,value);};
-    input.addEventListener(spec.commit|| (options||spec.color||spec.checkbox?'change':'input'),change);
+    input.dataset.commit=spec.commit||(options||spec.color||spec.checkbox?'change':'input');
+    input.addEventListener(input.dataset.commit,change);
+    if(spec.commit==='change' && !options && !spec.checkbox && !spec.color)input.addEventListener('input',()=>{output.textContent=input.value+(spec.unit||'');});
     row.append(caption,input,output);if(spec.help){const help=document.createElement('p');help.textContent=spec.help;row.append(help);}parent.append(row);controls.push([name,input,output,spec]);
   }
   add('whole','Detected whole tetracubes',compositionOptions);
@@ -248,6 +270,7 @@ export function createViewAppearancePage(id,openProfile){
 
   for(const [i,letter]of ['O','T','L','J','S','Z','B','D','F'].entries()){
     const label=document.createElement('label'),input=document.createElement('input');input.type='color';input.value=config.palette[i+1];label.textContent=letter;
+    input.dataset.defaultValue=defaults.palette[i+1];
     input.setAttribute('aria-label',title+' '+letter+' color');input.addEventListener('change',()=>{const values=getViewAppearance(id).palette.slice();values[i+1]=input.value;setViewAppearance(id,'palette',values);});label.append(input);palette.append(label);paletteControls.push([i+1,input]);
   }
   const extraRow=document.createElement('div');extraRow.className='extra-color-swatches';parent=extraRow;
@@ -255,6 +278,6 @@ export function createViewAppearancePage(id,openProfile){
   palette.append(extraRow);
 
   const reset=document.createElement('button');reset.type='button';reset.textContent='Reset this view';reset.addEventListener('click',()=>resetViewAppearance(id));section.append(reset);
-  subscribeViewAppearance(changed=>{if(changed===id || (id==='familyOuter' && changed==='family' && !hasViewAppearance(id)) || (id==='reconstructed' && changed==='active' && !hasViewAppearance(id))){const latest=getViewAppearance(id);for(const [name,input,output,spec]of controls){if(spec.requires)input.disabled=!latest[spec.requires];input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
+  subscribeViewAppearance(changed=>{if(changed===id || (id==='familyOuter' && changed==='family' && !hasViewAppearance(id)) || (id==='reconstructed' && changed==='active' && !hasViewAppearance(id))){const latest=getViewAppearance(id);presetSelect.value=viewPalettePreset(id);for(const [name,input,output,spec]of controls){if(spec.requires)input.disabled=!latest[spec.requires];input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
   return section;
 }

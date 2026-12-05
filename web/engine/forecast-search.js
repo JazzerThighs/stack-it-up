@@ -38,9 +38,15 @@ export function* forecast(engine, initial, horizon, maxStates = 150000) {
     if (seen.size + stack.length >= maxStates) return {status:'unknown', longest, examined};
     seen.add(key); examined++;
     const next = [];
-    const actions = words[19] ? Array.from({length:21},(_,f)=>['game_choose',f]) :
+    const actions = words[19] ? [] :
       [...Array.from({length:30},(_,m)=>['game_turn',m]),
        ...Array.from({length:27},(_,c)=>['game_lock_band',c])];
+    if (words[19]) {
+      if (!engine.importState(words)) throw Error('Pending forecast state rejected');
+      for (let id = 0; id < 6 || engine.game_choice_mask(id); id++) {
+        if (engine.game_choice_mask(id)) actions.push(['game_choose',id]);
+      }
+    }
     if(!words[19] && (words[3]&(1<<13))){
       if(!engine.importState(words))throw Error('Core forecast state rejected');
       for(let i=0;i<144;i++){const mask=engine.game_core_option(i);if(!mask)break;actions.push(['game_place_core',mask]);}

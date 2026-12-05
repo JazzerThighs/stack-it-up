@@ -23,8 +23,11 @@ const text=session.share(true),data=JSON.parse(text);
 assert.equal(data.format,'StackItUp-state');assert.equal(data.version,1);assert.deepEqual(data.dimensions,[3,3,3]);
 assert.deepEqual(decodeSharedState(text),{words:before,chooseNext:true});
 assert.equal(text,encodeSharedState(reference,true));
+session.setChooseNext(true);assert.equal(session.share(),text);
+session.setChooseNext(false);
 engine.game_turn(0);const turned=engine.exportState();
 assert.deepEqual(session.load(text),{chooseNext:true});assert.deepEqual(engine.exportState(),before);
+assert.equal(session.chooseNext,true);
 assert(engine.game_undo());assert.deepEqual(engine.exportState(),turned,'shared-state load remains undoable');
 for(const bad of ['null','{}','x'.repeat(16001),JSON.stringify({...data,dimensions:[4,3,3]}),JSON.stringify({...data,words:['xyz']}),JSON.stringify({...data,words:['0']})]) {
  const saved=engine.exportState();assert.throws(()=>session.load(bad));assert.deepEqual(engine.exportState(),saved);

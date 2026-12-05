@@ -83,7 +83,7 @@ The scalar snapshot remains 226 words, version 4. Piece IDs now also include 7=B
 
 - `game_piece_pool()`: enabled queue types as a nine-bit mask (bit zero is O).
 - `game_set_piece_pool(mask, redeal)`: validates a nonempty subset of 511; redeal is permitted only before any placed pieces. Without redeal, keeps current and held pieces and replaces the future queue. Participates in undo.
-- `game_choice_mask(choice)`: returns the candidate mask or zero. Spatial choices use IDs 6..20; legacy faces use 0..5. Snapshot word 78 is now a choice bitset. The six masks at 152..157 remain face-only.
+- `game_choice_mask(choice)`: returns the candidate mask or zero. IDs 0..5 select a unique placement on a face. Spatial placements and same-face alternatives receive consecutive IDs starting at 6. Enumerate those until the first zero mask. `game_choice_piece(choice)` returns the resolved piece ID, including the letter of a free pair. Snapshot word 78 is now a choice bitset. The six masks at 152..157 remain face-only.
 - `game_choose(choice)`: accepts either kind of pending choice. Spatial locks leave LAST_FACE zero and carry LAST_MASK as normal.
 
 State transport v5 preserves existing header/variable sections, writes the v3 release extension and v4 rules/plane tail, and then appends `piece_pool`. In v5, rules `0xffffffff` means legacy mode. Classic states with the default classic pool retain legacy transport versions. Import validates v5 IDs, pool, and non-core spatial active inventory. Readers supporting only v1..v4 must reject v5 rather than reinterpret it.
