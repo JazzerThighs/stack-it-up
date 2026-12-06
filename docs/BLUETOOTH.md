@@ -51,6 +51,22 @@ pairing, firmware compatibility and gyro direction still require physical-cube t
 check all six faces and their inverses, rapid turns, yaw/pitch/roll in both
 views, recenter, disconnect/reconnect, and switching back to Manual.
 
+## Gyro and gesture monitor
+
+From the Bluetooth icon, choose **Open gyro & gesture monitor**. The input menu closes so the board can keep receiving turns during calibration and play. Drag the sphere or focus it and use the arrow keys to inspect it from another angle. Clear layer checkboxes to isolate a frame. A single visible layer expands to fill the diagram.
+
+| Layer | What it shows |
+| --- | --- |
+| Raw gyro | The device quaternion converted to game XYZ axes, before U/F/R calibration or grip alignment. The readings also show the original packet in device coordinates. |
+| Calibrated | The physical pose in the calibrated game frame, including the current face correction. |
+| Neutral zone | Face-axis projections of the configured angular radius around the nearest of 24 neutral orientations. Dots show the measured axes. The controller checks the complete pose, its speed and its steady-hold time. |
+| Gamefield | The actual orientation displayed on the active game or packing board, including any smoothing. |
+| Gesture zone | The expected core endpoint for the pending face or a recently classified turn. At rest the turn selector previews a quarter turn from the reference grip. Dots show the current core axes in that frame. |
+
+Each shell labels X, Y and Z in the shared game frame. Positive directions point toward L, U and B, respectively. Opposite faces point toward R, D and F. The packing camera is converted to this same frame for comparison.
+
+The Neutral hold meter fills as the steady-hold delay elapses. The Wide burst meter compares motion against the sensitivity threshold and marks a burst for the configured wide pairing window. Expand **Live readings and thresholds** to compare neutral error, speed, hold time, device velocity, pose-speed rise, pairing windows and presentation lag. A wide turn requires a face event and a speed burst. Slice pairing uses opposing face reports, with the angular tolerance guiding the visual return. With the cube disconnected, the panel offers reference zones and leaves sensor readings empty.
+
 ## Animation timing
 
 Turn animation speed (beside Animations in game settings) controls manual

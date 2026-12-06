@@ -9,7 +9,8 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./free-placement/game.css" />
   <link rel="stylesheet" href="./ui/settings-components.css" />
-    <link rel="stylesheet" href="./ui/topbar.css" />
+    <link rel="stylesheet" href="./ui/bluetooth-monitor.css" />
+  <link rel="stylesheet" href="./ui/topbar.css" />
   <link rel="stylesheet" href="./ui/sticker-grid.css" />
   </head>
   <body>
@@ -99,9 +100,12 @@
                 <div class="score-hud">
                   <span class="hud-caption">SCORE</span><strong id="score">0</strong>
                 </div>
+                <div class="hud-actions">
+                  <button id="gameHudToggle" type="button" aria-expanded="true" aria-controls="gameTools legacyControls">Compact HUD</button>
+                </div>
               </div>
               <div id="forecastReplayBar" class="forecast-replay" hidden><span id="forecastReplayStatus" role="status"></span><button id="forecastStep">Next action</button><button id="forecastRestore">Restore starting puzzle</button><button id="forecastExit">Exit replay</button></div>
-<div class="stage-tools">
+              <div id="gameTools" class="stage-tools">
                 <button id="openHowToPlay" type="button" aria-haspopup="dialog" aria-controls="settingsDialog">How to play</button>
                 <span id="nextPieceControls" hidden><label for="nextPiece">Next</label><select id="nextPiece"><option value="1">O</option><option value="2">T</option><option value="3">L</option><option value="4">J</option><option value="5">S</option><option value="6">Z</option><option value="7">B — Branch</option><option value="8">D — Right screw</option><option value="9">F — Left screw</option><option value="10">J/L - Either shape</option><option value="11">S/Z - Either shape</option></select><button id="setNextPiece">Set next</button></span><button id="lockBands" aria-pressed="false" title="Switch from turning to clicking white bandaged groups into the stack">Lock white pieces</button>
                 <button id="turnWidth" aria-pressed="false" title="Face turns: regular or two layers. Hold Shift while dragging for wide turns.">Regular turns</button>
@@ -276,7 +280,10 @@
                   <div id="freeQueue" class="queue"></div>
                 </div>
                 <div class="score-hud"><span class="hud-caption">PLACED</span><strong id="freeCount">0</strong><span id="freeScore"></span></div>
-                <button id="freePlace" class="primary">Place piece</button>
+                <div class="hud-actions">
+                  <button id="freePlace" class="primary">Place piece</button>
+                  <button id="freeHudToggle" type="button" aria-expanded="true" aria-controls="freeTools">Compact HUD</button>
+                </div>
               </div>
 
             <div class="viewport control-viewport"><canvas id="freeBoard" aria-label="Free placement cube"></canvas><canvas class="labels" id="freeLabels" aria-hidden="true"></canvas></div>
@@ -442,6 +449,29 @@
       <label for="stateText">Complete game state</label><textarea id="stateText" rows="8" spellcheck="false"></textarea>
       <p id="stateStatus" role="status"></p><div class="session-actions"><button id="copyState">Copy state</button><button id="loadState">Load state</button><button id="stateClose">Close</button></div>
     </dialog>
+    <aside id="bluetoothMonitor" aria-labelledby="gyroMonitorTitle" hidden>
+      <header><h2 id="gyroMonitorTitle">Gyro &amp; gesture monitor</h2><button type="button" data-close aria-label="Close gyro monitor">Close</button></header>
+      <p data-status></p>
+      <canvas tabindex="0" aria-label="Layered orientation spheres. Drag or use arrow keys to orbit the diagram."></canvas>
+      <p class="gyro-axis-key">+X / L &nbsp; +Y / U &nbsp; +Z / B <span>Opposite faces: R, D, F</span></p>
+      <p data-zones></p>
+      <div class="gyro-gates">
+        <label>Neutral hold <meter data-dwell min="0" max="1" value="0"></meter><span data-hold></span></label>
+        <label>Wide burst <meter data-rise min="0" max="1" value="0"></meter><span data-burst></span></label>
+      </div>
+      <fieldset class="gyro-layers"><legend>Sphere layers</legend>
+        <label><input type="checkbox" value="raw" checked>Raw gyro</label>
+        <label><input type="checkbox" value="calibrated" checked>Calibrated</label>
+        <label><input type="checkbox" value="neutral" checked>Neutral zone</label>
+        <label><input type="checkbox" value="displayed" checked>Gamefield</label>
+        <label><input type="checkbox" value="gesture" checked>Wide / slice zone</label>
+      </fieldset>
+      <div class="gyro-tools"><label>Preview turn <select data-face aria-label="Preview quarter turn"></select></label>
+        <button type="button" data-reset>Reset view</button></div>
+      <details><summary>Live readings and thresholds</summary><dl></dl>
+        <p>The raw sphere uses game axes for the device reading. Calibration adds the U/F/R face mapping and saved grip. Dots labeled x, y and z show the measured axes against each target. Drag the diagram to inspect it, or select a single layer to enlarge it. Rings project the angle limit around each face axis. Recognition checks the full 3D orientation, including roll. Neutral accepts 24 grips. Wide turns use a face event and a speed burst; paired faces identify slices.</p>
+      </details>
+    </aside>
     <dialog id="settingsDialog" class="settings-dialog">
       <div class="settings-title">
         <h2>Settings</h2>
@@ -690,6 +720,7 @@
 <button id="bluetoothDisconnect" type="button" disabled>Disconnect</button>
 <button id="bluetoothCalibrate" type="button" disabled>Calibrate cube</button>
 </div>
+<button id="bluetoothMonitorOpen" type="button" aria-controls="bluetoothMonitor">Open gyro &amp; gesture monitor</button>
 <p id="bluetoothStatus" role="status" aria-live="polite">Manual controls active.</p>
 <div id="bluetoothOptions" hidden>
 <label><input id="bluetoothShowAll" type="checkbox"> Show all Bluetooth devices (if your cube is missing)</label>

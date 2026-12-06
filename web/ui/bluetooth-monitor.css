@@ -1,0 +1,33 @@
+#bluetoothMonitor {
+  display:block; height:auto; position:fixed; z-index:35; right:12px; bottom:12px; box-sizing:border-box;
+  width:min(370px,calc(100vw - 20px)); max-height:calc(100dvh - 84px);
+  overflow:auto; overscroll-behavior:contain; padding:12px;
+  background:#142128; color:#edf3f6; border:1px solid #526a77; border-radius:12px;
+  box-shadow:0 5px 24px #0007; font:14px/1.4 system-ui,sans-serif;
+}
+#bluetoothMonitor[hidden]{display:none}
+#bluetoothMonitor header,.gyro-tools {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#bluetoothMonitor header {position:sticky;top:0;z-index:1;background:#142128}
+#bluetoothMonitor h2 {font-size:17px;margin:0}
+#bluetoothMonitor p {margin:6px 0;font-size:12px}
+#bluetoothMonitor canvas {display:block;width:100%;height:clamp(190px,29dvh,280px);touch-action:none;background:#0e171d;border-radius:6px;cursor:grab}
+#bluetoothMonitor canvas:active {cursor:grabbing}
+#bluetoothMonitor .gyro-axis-key {text-align:center;color:#d6e3eb}
+.gyro-axis-key span {display:block;color:#aebdc6}
+#bluetoothMonitor .gyro-layers {display:flex;flex-wrap:wrap;gap:2px 10px;margin:8px 0;padding:3px 8px 6px;border:1px solid #465b66}
+#bluetoothMonitor .gyro-layers label {display:inline-flex;align-items:center;gap:4px;color:var(--layer);min-height:28px}
+.gyro-layers input {accent-color:var(--layer);margin:0}
+#bluetoothMonitor details {margin-top:10px}
+#bluetoothMonitor summary {cursor:pointer}
+#bluetoothMonitor dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);margin:6px 0;font-size:12px}
+#bluetoothMonitor dt,#bluetoothMonitor dd {border-top:1px solid #334650;padding:5px 2px;margin:0}
+#bluetoothMonitor dd {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:600px) {
+  #bluetoothMonitor {max-height:53dvh;bottom:max(6px,env(safe-area-inset-bottom));right:6px}
+  #bluetoothMonitor canvas {height:175px}
+}
+
+
+#bluetoothMonitor .gyro-gates label {display:grid;grid-template-columns:6em minmax(36px,1fr) 6em;align-items:center;gap:6px;font-size:12px}
+.gyro-gates meter {width:100%;height:12px}
+.gyro-gates span {text-align:right;font-variant-numeric:tabular-nums}

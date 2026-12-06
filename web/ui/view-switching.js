@@ -1,6 +1,17 @@
 import {viewport} from './viewport-preferences.js';
 // DOM adapters for game split animation and application tabs. Session state stays alive.
 export function bindGameViewSwitching({$,getRenderers,animations,refreshSettings,syncFaceMapLayout}) {
+  // Each page keeps its layout across tab switches. Let the game continue
+  // managing conditional controls while the compact toolbar is showing.
+  for(const game of ['game','free']){
+    const page=$(game+'Page'),toggle=$(game+'HudToggle');
+    toggle.onclick=()=>{
+      const compact=page.dataset.hud!=='compact';
+      page.dataset.hud=compact?'compact':'full';
+      toggle.textContent=compact?'Full HUD':'Compact HUD';
+      toggle.setAttribute('aria-expanded',String(!compact));
+    };
+  }
   let transitioning = false;
   viewport.subscribe(key => {
     if (key === 'stageFaceMap' || key === 'combined' && !transitioning) syncFaceMapLayout();

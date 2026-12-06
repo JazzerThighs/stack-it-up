@@ -26,9 +26,11 @@ export function correctedFace(move,correction) {
 }
 
 export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensitivity=()=>3,gestureTolerance,now,setTimer=setTimeout,cancelTimer=clearTimeout}) {
-  let pending, timer, samples=[];
+  let pending, timer, lastBurstTime, samples=[];
+  const burstLevel=()=>6-wideSensitivity();
+  const degreesPerLevel=100;
   const resetPending = () => { cancelTimer(timer); timer=undefined; pending=undefined; };
-  const clear = () => { resetPending(); samples=[]; };
+  const clear = () => { resetPending(); samples=[];lastBurstTime=null; };
   const consumeGyro = () => { samples=samples.slice(-1); if(samples.length)samples[0].burst=null; };
   // Both gestures rotate the physical core opposite the reported face. Keep
   // samples from before MOVE delivery and use one clock for the whole gesture.
@@ -37,6 +39,9 @@ export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensiti
     if(!window || !end || now()-pending.received>window)return;
     return samples.find(start=>start.time<=pending.received && end.time>start.time &&
       now()-start.time<=window && sliceReturnAligned(pending.move,start.q,end.q,gestureTolerance?.()));
+  }
+  function sliceStart(turn,window=turn.slice){
+    return turn.sliceStart ?? samples.find(s=>s.time<=turn.received && turn.received-s.time<=window);
   }
   function observe() {
     pending.sliceStart ??= match(pending.slice);
@@ -71,11 +76,14 @@ export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensiti
     // GAN encodes coarse velocity levels without a physical unit. Other cubes
     // only report poses. Compare speeds within each channel, never across units.
     const rate=freshPose && previous?.freshPose && dt>0 ? distance(previous.q,q)*180/Math.PI*1000/Math.max(16,dt) : null;
-    const level=6-wideSensitivity();
-    const rawChange=raw!==null && raw-(previous?.raw ?? 0)>=level;
-    const poseChange=rate!==null && rate-(previous.rate ?? 0)>=level*100;
+    const level=burstLevel();
+    const rawRise=raw===null?null:raw-(previous?.raw ?? 0);
+    const rateRise=rate===null?null:rate-(previous.rate ?? 0);
+    const rawChange=rawRise!==null && rawRise>=level;
+    const poseChange=rateRise!==null && rateRise>=level*degreesPerLevel;
     const burst=rawChange || poseChange ? previous?.q ?? q : null;
-    samples.push({q,time,raw,rate,burst,freshPose});
+    if(burst)lastBurstTime=time;
+    samples.push({q,time,raw,rate,rawRise,rateRise,burst,freshPose});
     if(samples.length>256)samples.shift();
     if(pending)check();
   }
@@ -83,7 +91,7 @@ export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensiti
     const received=now(), window=Math.max(0,Math.min(150,Number(windowMs())||0));
     const wide=event.localTimestamp===null?0:Math.max(0,Math.min(500,Number(wideWindowMs())||0));
     const next={move:moves[0],received,cube:event.cubeTimestamp,local:event.localTimestamp,
-      slice:window,wide,wait:Math.max(window,wide)};
+      poseAtTurn:samples.at(-1)?.q,slice:window,wide,wait:Math.max(window,wide)};
     if(pending && moves.length===1 && window) {
       // Prefer device intervals, including batched delivery. Missing/recovered
       // timestamps never become an apparent simultaneous pair on arrival.
@@ -94,7 +102,7 @@ export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensiti
       if(dt>=0 && dt<=window && (device || dt>0) && received-pending.received<=window && pairedSlice(pending.move,next.move)) {
         observe();
         const old=pending;
-        const start=old.sliceStart ?? samples.find(s=>s.time<=old.received && old.received-s.time<=window);
+        const start=sliceStart(old,window);
         resetPending(); consumeGyro();
         emit({moves:[old.move,next.move],received:old.received,start:start?.q,window,confirmed:!!old.sliceStart});
         return;
@@ -109,5 +117,13 @@ export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensiti
     }
     pending=next; check();
   }
-  return {push,clear,gyro};
+  function diagnostics(){
+    const last=samples.at(-1);
+    const level=burstLevel();
+    return {levelThreshold:level,rateThreshold:level*degreesPerLevel,rate:last?.rate,velocityLevel:last?.raw,rawRise:last?.rawRise,rateRise:last?.rateRise,burstAge:lastBurstTime==null?null:now()-lastBurstTime,
+      pending:pending && {face:pending.move,start:pending.sliceStart?.q ?? pending.wideStart ?? sliceStart(pending)?.q ?? pending.poseAtTurn,
+        burst:!!pending.wideStart,aligned:!!pending.sliceStart,age:now()-pending.received,
+        sliceWindow:pending.slice,wideWindow:pending.wide}};
+  }
+  return {push,clear,gyro,diagnostics};
 }

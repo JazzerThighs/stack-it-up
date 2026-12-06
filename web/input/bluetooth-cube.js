@@ -1,10 +1,10 @@
 import {moveLabels,explorerMoveLabels} from '../engine/coordinates.js';
-import {multiply, quaternion, matrix} from './orbit-math.js';
+import {multiply, quaternion, matrix, distance, identity} from './orbit-math.js';
 import {calibrationFrame} from './cube-calibration.js';
 import {createSlicePairing, pairedSlice, correctedFace} from './slice-pairing.js';
 import {createGyroNeutral} from './gyro-neutral.js';
 import {createGyroSmoothing} from './gyro-smoothing.js';
-import {wideFromFace,sliceReturnAligned} from './wide-turns.js';
+import {wideFromFace,sliceReturnAligned,gestureEndpoint} from './wide-turns.js';
 
 export function faceMoves(notation, labels = moveLabels) {
   const match = /^([URFDLB])(['2]?)$/.exec(notation);
@@ -30,6 +30,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
   let correction = [0,0,0,1];
   let calibration = 'disconnected', faces = {}, capture = null, dragged = false, latestGyro, frame;
   let calibrationKind = 'full', calibrationStep = 0, awaitingUndo = false, savedNeutral;
+  let sensorPacket, sampleTime, lastTurn;
   const report = message => status({mode, connecting, connected:!!connection, message,
     calibration, calibrationKind, calibrationStep, awaitingUndo, faces:{...faces}, capture, dragged});
   const neutralOptions = {tolerance:neutralTolerance, delay:neutralDelay, speed:neutralSpeed, cutoff:neutralCutoff};
@@ -56,7 +57,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
     smooth.target(target);
     if(animationFrame===null)animationFrame=requestFrame(animateGyro);
   }
-  const recenter = () => { reference = base = null; neutral.reset(); stopSmoothing(); };
+  const recenter = () => { reference = base = smoothTarget = null; neutral.reset(); stopSmoothing(); };
   // Presentation follows recognition immediately, even while the engine is
   // animating. Logical mapping advances only after the engine accepts a move.
   let visualCorrection=correction, inFlightCorrection, landing;
@@ -66,9 +67,14 @@ export function createBluetoothCube({connect, availability, play, active, explor
   };
   function enqueue(command) {
     if (queue.length >= 64) { clear(); report('Too many pending turns. Queue cleared; turn more slowly.'); return; }
+    lastTurn={face:command.moves[0],received:command.received,kind:command.wide?'Wide':
+      command.moves.length===2 && !command.target?'Slice':'Face',start:command.start ?? (latestGyro && frame ? calibratedSample(latestGyro) : null),
+      correction:visualCorrection,mapped:null};
+    command.diagnosticTurn=lastTurn;
     if(command.wide || (!command.target && command.moves.length===2)){
       const face=command.moves[0];
       const start=command.start ?? calibratedSample(latestGyro);
+      lastTurn.start=start;
       const startDelta=multiply(inverse(calibratedSample(reference)),start);
       landing={face,start,wide:command.wide,waiting:command.confirmed===false,until:now()+command.window,
         pose:multiply(multiply(base,startDelta),visualCorrection)};
@@ -106,6 +112,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
     generation++; inFlightCorrection=null; connecting = false;
     subscription?.unsubscribe(); subscription = null;
     const old = connection; connection = null; clear(); recenter();
+    lastTurn=sensorPacket=sampleTime=null;
     calibrationKind='full';calibrationStep=0;awaitingUndo=false;savedNeutral=null;calibration = 'disconnected'; faces = {}; capture = null; latestGyro = frame = null; report(message);
     try { await old?.disconnect(); } catch { report('Connection closed.'); }
   }
@@ -114,12 +121,13 @@ export function createBluetoothCube({connect, availability, play, active, explor
     draining = true;
     try {
       while (queue.length && token === generation) {
-        const {moves,wide,target} = queue.shift();
+        const {moves,wide,target,diagnosticTurn} = queue.shift();
         if (target) {
           if (target !== explorerTurnTarget()) continue;
           playing = true;
           try {
             const logical=correctedFace(moves[0],correction);
+            diagnosticTurn.mapped=logical;
             const packingMove=explorerMoveLabels.indexOf(moveLabels[logical%15])+(logical>=15?15:0);
             if (!await target.performTurn(packingMove) && target === explorerTurnTarget()) {
               clear();
@@ -132,6 +140,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
         const mapped = moves.map(move=>correctedFace(move,correction));
         const pair = mapped.length===2 ? pairedSlice(...mapped) : wide ? wideFromFace(mapped[0]) : null;
         const move = pair ? pair.move : mapped[0];
+        diagnosticTurn.mapped=move;
         const commandFrame = frame;
         inFlightCorrection=pair ? multiply(correction,pair.rotation) : correction;
         let accepted;
@@ -198,7 +207,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
     if(!connection)return false;
     if(playing){report('Wait for the current turn to finish, then select reset again.');return false;}
     if(kind!=='full'&&(!frame||!savedNeutral))return false;
-    clear();stopSmoothing();neutral.pause();calibrationKind=kind;
+    lastTurn=smoothTarget=null;clear();stopSmoothing();neutral.pause();calibrationKind=kind;
     calibration='pending';calibrationStep=0;awaitingUndo=false;capture=null;dragged=false;
     if(kind!=='gyro')faces={};
     report('Close the connection panel to continue cube calibration.');
@@ -213,7 +222,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
   function event(e, token) {
     if (token !== generation || mode !== 'bluetooth') return;
     if (e.type === 'DISCONNECT') { void disconnect('Cube disconnected. Select Connect to reconnect.'); return; }
-    if (e.type === 'GYRO') {const sample=ganQuaternion(e.quaternion);if(sample)latestGyro=sample;
+    if (e.type === 'GYRO') {const sample=ganQuaternion(e.quaternion);if(sample){latestGyro=sample;sensorPacket=e.quaternion;sampleTime=now();}
       else {
         if(calibration==='ready' && active() && latestGyro && e.velocity)
           pairing.gyro(calibratedSample(latestGyro),e.velocity,false);
@@ -249,7 +258,39 @@ export function createBluetoothCube({connect, availability, play, active, explor
       updateGyro(true);
     }
   }
+  // Read-only projection of the same frames used by recognition and presentation.
+  // The UI requests this only while its monitor is visible.
+  function diagnostics(previewFace=0){
+    const tracking=calibration==='ready' && latestGyro && reference && base && frame;
+    const game=!!connection && active();
+    const board=game || (!!connection && !!explorerTurnTarget());
+    const gesture=pairing.diagnostics(),alignment=neutral.diagnostics();
+    const recent=lastTurn && now()-lastTurn.received<=2000 ? lastTurn : null;
+    const turn=gesture.pending || recent;
+    const sample=tracking ? calibratedSample(latestGyro) : null;
+    const start=turn?.start ?? (tracking?calibratedSample(reference):identity);
+    const face=turn?.face ?? previewFace;
+    const origin=tracking ? multiply(base,inverse(calibratedSample(reference))) : identity;
+    const faceCorrection=!tracking ? identity : gesture.pending ? visualCorrection : recent?.correction ?? visualCorrection;
+    const toField=q=>multiply(multiply(origin,q),faceCorrection);
+    const endpoint=gestureEndpoint(face,start);
+    const pose=tracking ? calibratedPose(visualCorrection) : null;
+    const aligned=pose && neutral.orient(pose);
+    const target=game ? smoothTarget : aligned;
+    return {mode,connected:!!connection,calibration,faces:{...faces},
+      board:!board?'Paused':game?'Game':'Packing',raw:latestGyro??null,
+      packet:latestGyro && sensorPacket,sampleAge:latestGyro ? now()-sampleTime : null,
+      calibrated:pose,neutral:alignment,aligned,
+      target:tracking && board ? target : null,
+      displayed:board ? quaternion(orientation()) : null,
+      gesture:{...gesture,face,source:gesture.pending?'Pending face':recent?'Last '+recent.kind.toLowerCase():'Grip preview',
+        endpoint:toField(endpoint),cursor:sample && toField(sample),
+        error:sample ? distance(sample,endpoint)*180/Math.PI : null,
+        landing:!!landing,settling:smoothStarted && now()<settleUntil},
+      lastTurn:lastTurn && {kind:lastTurn.kind,face:lastTurn.face,mapped:lastTurn.mapped,age:now()-lastTurn.received}};
+  }
   return {
+    diagnostics,
     get mode() { return mode; },
     get animationBacklog() { return {playing, pending:queue.length, oldestAge:queue.length ? Math.max(0,now()-queue[0].received) : 0}; },
     get calibrating() { return calibration === 'calibrating'; },

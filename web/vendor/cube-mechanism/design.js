@@ -10,15 +10,20 @@ export function mechanism(width) {
   if (!Number.isFinite(width) || width < 54 || width > 90) {
     throw Error('Choose a width from 54 to 90 mm for the M3 mechanism.');
   }
-  const pitch = width / 3, half = width / 2;
+  const pitchGap=1, pitch=(width+pitchGap)/3, half=width/2;
   const clearance = 0.45, postRadius = 3.8, postEnd = width * 0.25;
   const seat = postEnd + 4;
   const coreRadius = width * 0.172, innerRadius = coreRadius + clearance;
   // The cut position along each axis depends only on distance from the pivot.
   // Rotating a face about that axis therefore preserves its entire track.
-  function cut(r) {
-    const t = Math.max(0, Math.min(1, (r / pitch - 0.80) / 0.14));
-    return pitch * (0.24 + 0.26 * t*t*(3-2*t));
+  const start=1.10*pitch, end=1.245*pitch;
+  function track(r) {
+    const t=Math.max(0,Math.min(1,(r-start)/(end-start)));
+    const limit=pitch*(.31+.19*t*t*(3-2*t));
+    const slope=.19*pitch*6*t*(1-t)/(end-start);
+    // Blend the working clearance into the one-millimetre outer seams.
+    const margin=(clearance+(pitchGap-clearance)*t*t*(3-2*t))/2*Math.hypot(1,slope);
+    return {limit,margin};
   }
   function field(kind,x,y,z) {
     const r = Math.hypot(x,y,z);
@@ -31,11 +36,7 @@ export function mechanism(width) {
       }
       return Math.max(body,-holes);
     }
-    const limit = cut(r), gap = clearance/2;
-    // The normal gap through the steepest part of the track must survive
-    // faceting and a quarter turn. Widen it in proportion to the cut slope.
-    const u = Math.max(0,Math.min(1,(r/pitch-0.80)/0.14));
-    const margin = gap * (1 + (0.26/0.14)*6*u*(1-u));
+    const {limit,margin}=track(r);
     let body = Math.max(Math.abs(x)-half, Math.abs(y)-half, z-half,
       innerRadius-r, limit+margin-z,
       kind==='center' ? Math.abs(x)-limit+margin : limit+margin-x,
@@ -52,8 +53,8 @@ export function mechanism(width) {
   // Every actual surface lies strictly inside its sampling box.
   function bounds(kind) {
     if(kind==='core')return [[-postEnd,postEnd],[-postEnd,postEnd],[-postEnd,postEnd]];
-    const middle=[-pitch/2,pitch/2],outer=[0.24*pitch,half];
+    const middle=[-pitch/2,pitch/2],outer=[0.27*pitch,half];
     return [kind==='center'?middle:outer,kind==='corner'?outer:middle,outer];
   }
-  return {width,half,field,bounds,clearance,postEnd,seat};
+  return {width,half,field,bounds,clearance,postEnd,seat,postRadius,innerRadius,track,pitchGap,end,pitch};
 }

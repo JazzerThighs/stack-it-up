@@ -588,7 +588,8 @@ initializeSettings(Object.create(context,{renderers:{get:()=>[...renderers,...fr
 initializeSharedSettings({loadExplorer:()=>mountExplorer($('explorer'),packingProgress),
   captureGame(free){
     if(!free && (busy || !state))throw Error('Finish the current game move before exporting.');
-    return gamePrintSnapshot(free?freeGame.printState():state,free?'Free Placement':'Stack It Up');
+    return gamePrintSnapshot(free?freeGame.printState():state,free?'Free Placement':'Stack It Up',
+      (free?freeRenderers:renderers)[0]);
   },
 });
 initializeTopbar();
@@ -699,6 +700,13 @@ function syncFaceMapLayout() {
 $("toggleFacemaps").onclick = () => viewport.set('stageFaceMap',!viewport.values.stageFaceMap);
 
 // The control pool can occupy several rows when space is tight or debug controls appear.
+const hudObserver = new ResizeObserver(entries => {
+  for(const {target} of entries){
+    if(target.offsetHeight)target.parentElement.style.setProperty('--piece-hud-bottom',
+      (target.offsetTop + target.offsetHeight + 4) + 'px');
+  }
+});
+document.querySelectorAll('.views > .piece-hud').forEach(hud=>hudObserver.observe(hud));
 const stageTools = document.querySelector('.views > .stage-tools');
 new ResizeObserver(() => {
   if (stageTools.offsetHeight) {

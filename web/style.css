@@ -2475,13 +2475,13 @@ main.explorer-active > .topbar { padding:0 14px; }
 @media(max-width:700px) { #settingsOpen { top:80px; } }
 
 /* Reserve real canvas space for controls instead of drawing beneath them. */
-.views { --hud-space:150px; --tools-space:76px; }
+.views { --hud-space:max(150px,var(--piece-hud-bottom,0px)); --tools-space:76px; }
 .views .viewport, .views.combined .viewport { top:var(--hud-space); bottom:auto; height:calc(100% - var(--hud-space) - var(--tools-space)); }
 .views.vertical:not(.combined) .viewport { height:calc((100% - var(--hud-space) - var(--tools-space)) / 2); }
 .views.vertical:not(.combined) .control-viewport { top:var(--hud-space); }
 .views.vertical:not(.combined) .stack-viewport { top:calc(var(--hud-space) + (100% - var(--hud-space) - var(--tools-space)) / 2); }
 @media(max-width:700px) {
- .views { --hud-space:118px; --tools-space:60px; }
+ .views { --hud-space:max(118px,var(--piece-hud-bottom,0px)); --tools-space:60px; }
  .views > .piece-hud { max-width:calc(100% - 125px); }
  .upcoming { min-width:0; }
  .queue { display:flex; flex-wrap:wrap; gap:5px; }
@@ -2759,7 +2759,25 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
 }
 .piece-hud .score-hud .hud-caption { margin:0; }
 .piece-hud .score-hud strong { font-size:clamp(20px,2vw,30px); }
-.piece-hud #freePlace { grid-column:1/-1; justify-self:start; pointer-events:auto; }
+.piece-hud .hud-actions {
+  grid-column:1/-1; display:flex; align-items:center; gap:8px;
+}
+.hud-actions button { pointer-events:auto; }
+.hud-actions button:not(.primary) { font-size:14px; padding:6px 12px; min-height:40px; }
+
+/* Hide optional tools without resetting their state or the current view. */
+#gamePage[data-hud="compact"] #gameTools > :not(#openHowToPlay,#turnWidth,#stageUndo),
+#gamePage[data-hud="compact"] #legacyControls,
+#freePage[data-hud="compact"] #freeTools > :not(#freeDragMode,#freeStatus) {
+  display:none;
+}
+#gamePage[data-hud="compact"] #gameTools {
+  justify-content:center; grid-template-columns:1fr 1.15fr .85fr;
+}
+#freePage[data-hud="compact"] #freeDragMode { min-width:9em; }
+@media(max-width:400px) {
+  .hud-actions button { font-size:14px; padding:5px 10px; min-height:40px; }
+}
 @media(max-width:400px) {
   .views > .piece-hud {
     left:8px; right:8px; max-width:none; column-gap:4px;

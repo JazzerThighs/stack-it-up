@@ -13,8 +13,16 @@ const profile=await mkdtemp(path.join(tmpdir(),'stack-browser-'));
 // Serve explicit scenario preferences only from this test server; dist stays untouched.
 const behaviorDefaults=JSON.parse(await readFile(new URL('./fixtures/behavior-defaults.json',import.meta.url),'utf8'));
 const scenarioScript='\nObject.assign(startupDefaults, '+JSON.stringify(behaviorDefaults)+');\n';
+// Replay notifications through the actual connection UI without a physical cube.
+let replayBluetooth=false;
+const replayAdapter=`export async function connectSmartCube(){
+  return {deviceName:'Replay cube',async disconnect(){},events$:{subscribe(observer){
+    window.replayCubeEvent=e=>observer.next(e);
+    return {unsubscribe(){delete window.replayCubeEvent;}};
+  }}};
+}`;
 const mime={'.js':'text/javascript','.html':'text/html','.wasm':'application/wasm','.css':'text/css'};
-const server=createServer(async(req,res)=>{try{const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));if(!file.startsWith(root))throw Error('path');res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');const body=await readFile(file);res.end(p.endsWith('/ui/startup-defaults.js')?body.toString()+scenarioScript:body);}catch{res.writeHead(404);res.end();}});
+const server=createServer(async(req,res)=>{try{const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));if(!file.startsWith(root))throw Error('path');res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');if(replayBluetooth && p.endsWith('/vendor/smartcube.js')){res.end(replayAdapter);return;}const body=await readFile(file);res.end(p.endsWith('/ui/startup-defaults.js')?body.toString()+scenarioScript:body);}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
 // Keep software WebGL in Chrome's normal GPU subprocess. In-process GPU
@@ -77,6 +85,59 @@ async function checkPrintDownload(prefix,standalone=false){
  assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.equal(bytes.readUInt32LE(bytes.length-22),0x06054b50);
  await rm(file);
 }
+async function checkBluetoothMonitor(){
+ replayBluetooth=true;
+ try{
+   await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+   await evaluate("document.getElementById('bluetoothOpen').click()");
+   await waitFor(()=>evaluate("!document.getElementById('bluetoothConnect').disabled"),'Bluetooth replay adapter ready');
+   await evaluate("document.getElementById('bluetoothConnect').click()");
+   await waitFor(()=>evaluate("typeof window.replayCubeEvent==='function'"),'Bluetooth notifications subscribed');
+   await evaluate("document.getElementById('bluetoothMonitorOpen').click()");
+   await waitFor(()=>evaluate("!document.getElementById('cubeCalibration').hidden"),'monitor permits on-board calibration');
+   await evaluate(`(()=>{
+     const panel=document.getElementById('bluetoothMonitor');
+     panel.querySelector('details').open=true;
+     for(const face of ['U','F','R'])for(const move of [face,face+"'"])replayCubeEvent({type:'MOVE',move});
+     replayCubeEvent({type:'GYRO',quaternion:{x:0,y:0,z:0,w:1}});
+   })()`);
+   const point=await evaluate(`(()=>{
+     for(const canvas of document.querySelectorAll('#gamePage canvas')){
+       if(!canvas.checkVisibility())continue;
+       const r=canvas.getBoundingClientRect();
+       for(const fx of [.35,.55,.2,.7])for(const fy of [.4,.65,.25]){
+         const x=r.left+r.width*fx,y=r.top+r.height*fy;
+         if(r.width>60 && document.elementFromPoint(x,y)?.matches('#gamePage canvas') &&
+           document.elementFromPoint(x+16,y+8)?.matches('#gamePage canvas'))return {x,y};
+       }
+     }
+     throw Error('Calibration canvas missing: '+document.getElementById('cubeCalibrationStatus').textContent);
+   })()`);
+   await call('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,...point,clickCount:1});
+   await call('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:point.x+16,y:point.y+8});
+   await call('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',x:point.x+16,y:point.y+8,clickCount:1});
+   await evaluate("if(document.getElementById('calibrationConfirm').disabled)throw Error(document.getElementById('cubeCalibrationStatus').textContent);document.getElementById('calibrationConfirm').click()");
+   await waitFor(()=>evaluate("document.querySelector('#bluetoothMonitor [data-status]').textContent.includes('Game · calibrated')"),'live calibrated gyro monitor');
+   await evaluate(`(()=>{
+     const panel=document.getElementById('bluetoothMonitor');
+     for(const box of panel.querySelectorAll('.gyro-layers input'))if(box.value!=='raw')box.click();
+     window.beforeGyro=panel.querySelector('canvas').toDataURL();
+     replayCubeEvent({type:'GYRO',quaternion:{x:0,y:.6,z:0,w:.8},velocity:{x:0,y:1,z:0}});
+   })()`);
+   await waitFor(()=>evaluate("document.querySelector('#bluetoothMonitor dd').textContent.includes('y 0.600') && document.querySelector('#bluetoothMonitor canvas').toDataURL()!==window.beforeGyro"),'raw gyro rotates its sphere and updates the reading');
+   await evaluate("replayCubeEvent({type:'DISCONNECT'})");
+   await waitFor(()=>evaluate("document.querySelector('#bluetoothMonitor [data-status]').textContent.includes('waiting for a Bluetooth cube') && document.querySelector('#bluetoothMonitor dd').textContent==='Waiting for gyro'"),'disconnected monitor clears live samples');
+   await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});
+   const layout=await evaluate(`(async()=>{
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+     const p=document.getElementById('bluetoothMonitor'),r=p.getBoundingClientRect();
+     return {left:r.left,right:r.right,width:innerWidth,scroll:p.scrollWidth,client:p.clientWidth,
+       overflowing:[...p.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>r.right).map(e=>e.tagName)};
+   })()`);
+   assert(layout.left>=0 && layout.right<=layout.width && layout.scroll<=layout.client+1,JSON.stringify(layout));
+   await evaluate("document.querySelector('#bluetoothMonitor [data-close]').click(); const input=document.getElementById('gameInputSource');input.value='manual';input.dispatchEvent(new Event('change'));");
+ }finally{replayBluetooth=false;}
+}
 async function checkSettingsDrag(standalone=false){
  await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
  const selector=standalone?'#settingsPanel .settings-content':'#settingsDialog';
@@ -132,6 +193,7 @@ try{
  const {targetId}=await call('Target.createTarget',{url:'about:blank'});
  ({sessionId}=await call('Target.attachToTarget',{targetId,flatten:true}));
  await call('Runtime.enable');
+ await call('Page.addScriptToEvaluateOnNewDocument',{source:"if(!navigator.bluetooth)Object.defineProperty(navigator,'bluetooth',{value:{getAvailability:async()=>true}});"});
  await call('Page.navigate',{url:base+'/#game'});
  await waitFor(()=>evaluate("document.querySelector('#control')?.width>0 && document.querySelector('#engineStatus')?.textContent==='Ready'"),'game startup');
  // Fresh profiles first open the new-game dialog. Complete that user flow
@@ -169,6 +231,7 @@ try{
  })()`));
  console.log('PASS: Free Placement manual lock, layer views, settings and mode switching.');
  await waitFor(()=>evaluate("!document.querySelector('#setupDialog').open && !document.querySelector('#new').disabled"),'initial game setup complete');
+ await checkBluetoothMonitor();
  await checkSettingsDrag();
  await checkPrintDownload('stack-it-up');
  await evaluate("document.getElementById('freeTab').click()");
@@ -213,6 +276,22 @@ try{
        && Math.abs(score.top-queue.top)<2;
      if(!fits || (hud.querySelector('#freePlace') && box('#freePlace').top<Math.max(current.bottom,hold.bottom,queue.bottom,score.bottom)))
        throw Error('HUD layout at ${width}px on ${page}: '+JSON.stringify({current,hold,queue,score,place:hud.querySelector('#freePlace') && box('#freePlace'),innerWidth}));
+     const free='${page}'==='freePage';
+     const toggle=hud.querySelector('[aria-controls~="'+(free?'freeTools':'gameTools')+'"]');
+     const tools=document.querySelector('#${page} .stage-tools');
+     const visible=()=>[...tools.querySelectorAll('button')].filter(b=>b.checkVisibility()).map(b=>b.id).join(',');
+     const full=visible(),before=tools.offsetHeight;
+     const rect=toggle.getBoundingClientRect();
+     if(rect.right>innerWidth || rect.left<0 || (free && rect.left<box('#freePlace').right))
+       throw Error('HUD switch does not fit at ${width}px on ${page}');
+     toggle.click();
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     if(visible()!==(free?'freeDragMode':'openHowToPlay,turnWidth,stageUndo') ||
+        toggle.getAttribute('aria-expanded')!=='false' || tools.offsetHeight>before)
+       throw Error('Compact HUD controls at ${width}px on ${page}: '+visible());
+     toggle.click();
+     if(visible()!==full || toggle.getAttribute('aria-expanded')!=='true')
+       throw Error('Could not restore full HUD on ${page}');
      return true;
    })()`);
    assert(await checkHud('freePage'),'Free Placement HUD layout at '+width);

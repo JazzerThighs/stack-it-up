@@ -1,3 +1,4 @@
+import {bindBluetoothMonitor} from './bluetooth-monitor.js';
 import {createBluetoothCube} from '../input/bluetooth-cube.js';
 import {controlSettings} from '../input/control-settings.js';
 import {axisAngle, multiply, quaternion, matrix} from '../input/orbit-math.js';
@@ -134,6 +135,7 @@ export function bindBluetoothControls({root = document, ...options}) {
       if (state.calibration === 'pending') queueMicrotask(() => controller.beginCalibration());
     },
   });
+  bindBluetoothMonitor(root,controller);
   $('calibrationConfirm').addEventListener('click', () => controller.confirmCalibration());
   $('calibrationCancel').addEventListener('click', () => {
     $('gameInputSource').value = 'manual'; controller.setMode('manual');

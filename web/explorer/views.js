@@ -1,5 +1,5 @@
 import {bindPrintKit} from './print-kit/menu.js';
-import {explorerPrintSnapshot} from './print-kit/snapshot.js';
+import {captureExplorerPrint} from './print-kit/snapshot.js';
 import {startupDefaults} from '../ui/startup-defaults.js';
 import {controlSettings} from '../input/control-settings.js';
 import {createViewController} from './view-controller.js';
@@ -295,7 +295,7 @@ export function createExplorerViews({
       if($('cubeLayout').dataset.views==='0' || !cubes.has(id))throw Error('Show a catalog cube before exporting.');
       title=active==='scrambled'?'Scrambled cube':'Target cube';
     }
-    return explorerPrintSnapshot(cubes.get(id),title+(packing?.lineNumber?' line '+packing.lineNumber:''));
+    return captureExplorerPrint(cubes.get(id),title+(packing?.lineNumber?' line '+packing.lineNumber:''));
   }
   if(!sharedSettings){
     bindPrintKit(root,capturePrintKit);

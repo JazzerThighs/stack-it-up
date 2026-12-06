@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createBluetoothCube,faceMoves,ganQuaternion} from '../web/input/bluetooth-cube.js';
 import {matrix,axisAngle,quaternion,distance,slerp} from '../web/input/orbit-math.js';
 import {calibrationFrame} from '../web/input/cube-calibration.js';
+import {gestureEndpoint} from '../web/input/wide-turns.js';
 import {pairedSlice,correctedFace} from '../web/input/slice-pairing.js';
 
 for (const [face,index] of Object.entries({U:0,D:1,F:2,B:3,R:4,L:5})) {
@@ -346,4 +347,28 @@ console.log('PASS: guided inverse validation, canonical view and independent UFR
   assert.equal(packing.rotations.length,before+1);
   assert.deepEqual(packing.moves,[]);
   console.log('PASS: full calibration and independent UFR and gyro resets on the packing board.');
+}
+
+{
+  const f=fixture({smoothing:()=>false,wideWindow:()=>150,sliceWindow:()=>70});
+  const read=()=>f.cube.diagnostics();
+  assert.equal(read().raw,null);
+  f.cube.setMode('bluetooth');await f.cube.connect();calibrate(f);
+  const packet={x:0,y:0,z:Math.sin(.025),w:Math.cos(.025)};
+  f.advance(20);f.emit({type:'GYRO',quaternion:packet,velocity:{x:3,y:4,z:0}});
+  const s=read();
+  assert.deepEqual(s.raw,ganQuaternion(packet));
+  assert.deepEqual(s.packet,packet);assert.equal(s.sampleAge,0);
+  assert.equal(s.gesture.velocityLevel,5);assert.equal(s.gesture.burstAge,0);
+  assert(s.neutral.anchor && s.neutral.target && s.neutral.error>0);
+  assert(distance(s.target,quaternion(f.rotations.at(-1)))<1e-6);
+  assert(distance(s.gesture.endpoint,gestureEndpoint(0,quaternion(f.view)))<1e-6);
+  f.emit({type:'MOVE',move:'U',localTimestamp:20});
+  assert.equal(read().gesture.pending.face,0);assert.equal(read().gesture.pending.burst,true);
+  const moves=f.moves.slice(),draws=f.rotations.length;
+  read();read();assert.deepEqual(f.moves,moves);assert.equal(f.rotations.length,draws);
+  await f.cube.disconnect();
+  const stopped=read();
+  assert(!stopped.raw && !stopped.packet && !stopped.calibrated && !stopped.neutral.anchor && !stopped.gesture.pending && !stopped.lastTurn);
+  console.log('PASS: gyro monitor reports actual input, neutral target, gesture window and displayed target without issuing commands.');
 }

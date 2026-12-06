@@ -7,15 +7,21 @@ const rad = Math.PI / 180;
 // Presentation-only alignment. Raw sensor samples still drive gesture recognition.
 export function createGyroNeutral({tolerance = () => 10, delay = () => 125, speed = () => 2.5, cutoff = () => 6} = {}) {
   let targets = [], targetIndex = -1, offset = identity(), previous, previousTime, settled = 0;
-  const pause = () => { previous = previousTime = undefined; settled = 0; targetIndex = -1; };
+  let anchor, measuredPose, angularSpeed, errorAngle, correcting=false;
+  const pause = () => { measuredPose=angularSpeed=errorAngle=undefined;correcting=false; previous = previousTime = undefined; settled = 0; targetIndex = -1; };
   return {
     reset(pose) {
       // Right multiplication changes which cube faces occupy the saved grip;
       // the camera-relative natural holding angle stays the same.
+      anchor=pose;
       targets = pose ? cubeRotations.map(rotation => multiply(pose, quaternion(rotation))) : [];
       offset = identity(); pause();
     },
     pause,
+    diagnostics() {
+      return {anchor,target:targets[targetIndex],pose:measuredPose,error:errorAngle,
+        speed:angularSpeed,dwell:Math.round(settled*1000),correcting};
+    },
     apply(pose, sensor, time) {
       let displayed = multiply(offset, pose);
       const dt = previousTime === undefined ? 0 : (time - previousTime) / 1000;
@@ -29,6 +35,7 @@ export function createGyroNeutral({tolerance = () => 10, delay = () => 125, spee
         if (angle < error) { error = angle; nearest = i; }
       }
       if (nearest !== targetIndex) { settled = 0; targetIndex = nearest; }
+      measuredPose=displayed;angularSpeed=velocity/rad;errorAngle=error/rad;correcting=false;
       const neutral = targets[nearest];
       const zone = Number(tolerance()) * rad;
       if (!neutral || !(zone > 0) || dt <= 0 || dt > .25 ||
@@ -42,6 +49,7 @@ export function createGyroNeutral({tolerance = () => 10, delay = () => 125, spee
       if (correctionTime > 0) {
         // Scale both convergence and the angular speed cap so the entire
         // correction accelerates together, including its final approach.
+        correcting=true;
         const elapsed = correctionTime * Number(speed());
         const fraction = Math.min(1 - Math.exp(-elapsed / .45),
           8 * rad * elapsed / Math.max(error, 1e-10));

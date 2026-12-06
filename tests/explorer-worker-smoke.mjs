@@ -1,5 +1,6 @@
 import './fixtures/behavior-defaults.mjs';
 import {captureFamilyModel} from '../web/explorer/model-export.js';
+import {captureExplorerPrint} from '../web/explorer/print-kit/snapshot.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Worker as NodeWorker} from 'node:worker_threads';
@@ -30,6 +31,8 @@ try {
  cube.assembly='retained';cube.rebaseInitial();cube.setState(cube.cells);
  assert(await cube.geometry.ready(),String(cube.geometry.error));
  const locked=cube.solid.data.slice();
+ const print=async()=>(await captureExplorerPrint(cube,'Family')).geometry.stack[0];
+ assert.deepEqual(await print(),locked);
  const exported=await captureFamilyModel(cube,{sizeMm:60});
  assert.equal(new DataView(exported.buffer).getUint32(0,true),0x46546c67);
  const play=cube.play(9);
@@ -41,10 +44,14 @@ try {
    assert(captured.some(rotation=>Math.abs(rotation[0])<0.01),'Display the turned fragments while destination buffers are pending');
  }
  await play;assert(!cube.geometry.error);
+ const turnedPrint=await print();
+ assert.deepEqual(turnedPrint,cube.solid.data.slice());
+ assert.notDeepEqual(turnedPrint,locked);
  const turnedExport=await captureFamilyModel(cube,{sizeMm:60});assert.notDeepEqual(turnedExport,exported);
  assert.deepEqual(workers.at(-1).lastRequest.cells.map(c=>c?.assemblyOrigin),cube.cells.map(c=>c?.assemblyOrigin));
  assert.deepEqual(workers.at(-1).lastRequest.cells.map(c=>c?.solidRotation),cube.cells.map(c=>c?.solidRotation));
  cube.undo();assert(await cube.geometry.ready());assert.deepEqual(cube.solid.data,locked);
+ assert.deepEqual(await print(),locked);
  assert.deepEqual(await captureFamilyModel(cube,{sizeMm:60}),exported);
  cube.assembly='whole';cube.setState(cube.cells);assert(await cube.geometry.ready());
  const first=cube.solid.data;

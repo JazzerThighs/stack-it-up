@@ -15,9 +15,12 @@ export function wideFromFace(face) {
 }
 
 // Endpoint guidance is only used for the visual return following a slice.
+export function gestureEndpoint(face,start) {
+  return multiply(start,inverse(wideFromFace(face).rotation));
+}
+
 export function sliceReturnAligned(face,start,end,toleranceDegrees=20) {
-  const expected=inverse(wideFromFace(face).rotation);
-  const actual=multiply(inverse(start),end);
+  const expected=gestureEndpoint(face,start);
   // Quaternion distance checks both axis and direction, allowing hand wobble.
-  return distance(actual,expected)<=toleranceDegrees*Math.PI/180 + 1e-12;
+  return distance(end,expected)<=toleranceDegrees*Math.PI/180 + 1e-12;
 }

@@ -1,21 +1,50 @@
+import {assembleSurface} from './surface.js';
+import {carvePart,MountError} from './carve.js';
+import {fitVolume,keepAttached} from './volume.js';
+import {box,xyz} from '../../render/geometry.js';
+
 // Marching tetrahedra with one indexed vertex per crossed lattice edge.
 // The six tetrahedra use the same diagonal on both sides of each shared face.
 const tetrahedra = [[0,1,3,7],[0,3,2,7],[0,2,6,7],[0,6,4,7],[0,4,5,7],[0,5,1,7]];
 
-export function meshPart(design,kind) {
-  const step=design.width/100;
+export function meshPart(design,kind,surface) {
+  if(kind==='core')return layFlat(sampleMechanism(design,kind));
+  if(!surface){
+    const index={center:14,edge:23,corner:26}[kind],mesh=[];
+    box(mesh,xyz(index),.5,[1,1,1]);
+    surface={index,mesh};
+  }
+  const stock=surface.stock||assembleSurface(design,surface);
+  // Move the hidden cut if a deep bevel intersects the mounting ring.
+  for(const depth of kind==='center'?[1.29,1.25]:[1.29,1.40,1.48]){
+    try{return layFlat(carvePart(design,kind,stock,depth));}
+    catch(error){if(!(error instanceof MountError))throw error;}
+  }
+  return {...layFlat(sampleMechanism(design,kind,stock)),supported:true};
+}
+
+function sampleMechanism(design,kind,stock){
+  const step=design.width/(stock?120:100);
   const bounds=design.bounds(kind);
-  const origin=bounds.map(([min])=>min-1.37*step);
+  const origin=bounds.map(([min],k)=>min-(1.37+(stock?k*.093:0))*step);
   const [nx,ny,nz]=bounds.map(([,max],axis)=>Math.ceil((max-origin[axis])/step)+2);
   const count=nx*ny*nz, field=new Float64Array(count);
   const point=i=>[i%nx,Math.floor(i/nx)%ny,Math.floor(i/(nx*ny))].map((n,k)=>origin[k]+n*step);
   for(let i=0;i<count;i++)field[i]=design.field(kind,...point(i));
+  if(stock){
+    fitVolume(field,design,kind,stock,origin,step,[nx,ny,nz]);
+    keepAttached(field,[nx,ny,nz],origin,step);
+  }
+
   const vertices=[],triangles=[],crossings=new Map();
   function crossing(a,b) {
     if(b<a)[a,b]=[b,a];
     const key=a*count+b;
     if(crossings.has(key))return crossings.get(key);
-    const t=field[a]/(field[a]-field[b]),start=point(a),end=point(b);
+    // A retained bevel can pass through a lattice vertex. Keep intersections
+    // distinct even after a slicer rounds the coordinates to float32.
+    const t=Math.max(1e-4,Math.min(1-1e-4,field[a]/(field[a]-field[b])));
+    const start=point(a),end=point(b);
     const index=vertices.length;
     vertices.push(start.map((v,k)=>v+(end[k]-v)*t));
     crossings.set(key,index);
@@ -51,6 +80,10 @@ export function meshPart(design,kind) {
       }
     }
   }
+  return {vertices,triangles};
+}
+
+function layFlat({vertices,triangles}){
   // Put a broad exterior face on the bed, preserving winding (180 degrees about X).
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(const p of vertices){
