@@ -35,7 +35,7 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | Palette | `palette` and the four `extra*Color` fields | Preset and nine piece swatches edit one palette. Extra colors can be set individually. |
 | Transparency | `opacity<category>` | The Wireframes shortcut returns to this editor |
 | Wireframes | `wire<category>`, `wireOpacity<category>`, `wireWidth`, `wireColor`, `wireFollowShader` | All profiles |
-| Outlines | `outline<category>`, `outlineOpacity<category>`, `outlineWidth`, `outlineColor`, `outlineFollowShader`, `wireMergeWhole`, `wireMergeSet`, `wireMergeAcross` | Across-set merging requires same-set merging |
+| Outlines | `outline<category>`, `outlineOpacity<category>`, `outlineWidth`, `outlineColor`, `outlineFollowShader`, `wireMergeWhole`, `wireMergeSet`, `wireMergeAcross`, `wireMergeLayers` | Across-set merging requires same-set merging and stays inside one cube. Across-view merging is independent and applies between opted-in views on the same canvas. Each outer cube is a separate view. |
 | Material, lighting and model tuning | Keys listed under `appearance` in the SID table | Each profile accepts its own overrides |
 | Exploded scene | `explodeSpacing`, `explodeOuterGrids`, `explodeMenus` | Family Explorer owns scene layout. Family Explorer outer cubes owns the satellites' appearance. |
 | Reset and inheritance | **Reset this view**, **Use Active appearance** | Each profile has a reset. Reconstructed pieces also have the inheritance action. |

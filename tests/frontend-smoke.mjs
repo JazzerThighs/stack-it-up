@@ -404,6 +404,10 @@ rebuildState[assemblySnapshot.REBUILD_COLORS+26]=1;
 rebuildState.rebuildIds=new Uint32Array(27);rebuildState.rebuildIds[26]=9;
 const pose={kind:'turn',move:0,t:.5};
 assemblyRenderer.setState(rebuildState,pose);
+const inheritedRuns=[assemblyRenderer.activeOnly,assemblyRenderer.floatingMesh,assemblyRenderer.identityMesh]
+  .flatMap(target=>target.wireGroups||[]);
+assert.deepEqual(new Set(inheritedRuns.map(run=>run.outlineLayer)),new Set(['active','reconstructed']),
+  'Sharing Active appearance must keep reconstructed outlines in their own view during turns');
 const currentPalette=getViewAppearance('active').palette.slice();
 setViewAppearance('reconstructed','fragments','cubies');
 setViewAppearance('reconstructed','modelShape','angular');

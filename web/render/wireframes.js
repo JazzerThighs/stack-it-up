@@ -94,7 +94,7 @@ export function wireframePackets(view,packets){
       if(!styles.has(key))styles.set(key,{
         color:rgb(profile[layer+'Color']),width:profile[layer+'Width'],alpha:profile[layer+'Opacity'+kind]/100,
         followShader:!!profile[layer+'FollowShader'],
-        outline:layer==='outline',merge:profile.wireMergeSet && profile.wireMergeAcross,
+        outline:layer==='outline',merge:!!(profile.wireMergeSet && profile.wireMergeAcross),mergeLayers:!!profile.wireMergeLayers,
         modelAlpha:profile['opacity'+kind]/100
       });
       return styles.get(key);
@@ -111,10 +111,14 @@ export function wireframePackets(view,packets){
       runs=cell===undefined?triangleRuns(packet.target,layout.categories,layout.owners):
         [{first:0,kind:layout.categories[cell],shape:layout.owners[cell]}];
     }
-    const draws=[],needsCuts=new Set();
+    // A triangle's centroid can miss an entire neighboring set. Clip assembled
+    // silhouettes first, then combine closed cells by their physical owner.
+    const cutOutlines=layout && packet.wireCell===undefined && !packet.replaceOutline &&
+      !(profile.wireMergeSet && profile.wireMergeAcross) && layout.categories.some(kind=>kind && profile['outline'+kind]);
+    const draws=[];
     for(const [i,run] of runs.entries()){
       const kind=run.kind??run.category?.slice(4);
-      const base={...packet,first:run.first,count:(runs[i+1]?.first??packet.target.count)-run.first,
+      const base={...packet,outlineLayer:packet.outlineLayer??run.outlineLayer??id,first:run.first,count:(runs[i+1]?.first??packet.target.count)-run.first,
         shape:run.cell!==undefined && !merging(kind)?1<<run.cell:run.shape};
       if(!packet.outlineOnly && run.role!=='outline'){
         const wire=style(kind,'wire');
@@ -122,15 +126,14 @@ export function wireframePackets(view,packets){
       }
       const outline=style(kind,'outline');
       if(!outline || packet.replaceOutline || run.role==='surface')continue;
-      if(layout && packet.wireCell===undefined && !merging(kind))needsCuts.add(kind);
-      else draws.push({...base,wire:outline,opacity:1});
+      if(!cutOutlines)draws.push({...base,wire:outline,opacity:1});
     }
-    if(needsCuts.size){
+    if(cutOutlines){
       const {buffer,ranges}=outlineCells(view,packet.target);
       for(const {cell,first,count} of ranges){
-        const kind=layout.categories[cell];
-        if(needsCuts.has(kind))draws.push({...packet,target:buffer,first,count,shape:1<<cell,
-          opacity:1,wire:style(kind,'outline')});
+        const outline=style(layout.categories[cell],'outline');
+        if(outline)draws.push({...packet,outlineLayer:packet.outlineLayer??id,target:buffer,first,count,
+          shape:layout.owners[cell],opacity:1,wire:outline});
       }
     }
     return draws;

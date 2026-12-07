@@ -270,7 +270,8 @@ class Renderer {
     const mark=(vertices,category,shape,cell,role)=>{
       if(!wireGroups.has(vertices))wireGroups.set(vertices,[]);
       const ranges=wireGroups.get(vertices);
-      if(ranges.at(-1)?.category!==category || ranges.at(-1)?.shape!==shape || ranges.at(-1)?.cell!==cell || ranges.at(-1)?.role!==role)ranges.push({first:vertices.length/9,category,shape,cell,role});
+      if(ranges.at(-1)?.category!==category || ranges.at(-1)?.shape!==shape || ranges.at(-1)?.cell!==cell || ranges.at(-1)?.role!==role)ranges.push({first:vertices.length/9,category,shape,cell,role,
+        outlineLayer:(shape & s[S.FLOATING])?'reconstructed':'active'});
     };
     let assembledMask=0;
     this.activeKinds=Array(27).fill('cubies');
@@ -442,7 +443,7 @@ class Renderer {
       const target=this.stackCellBuffers[phase*27+i];if(!target.count)continue;
       const {scale,offset}=this.stackTransform(event,i,t);
       if(scale<=0)continue;
-      this.stackPackets.push({id:'stack',target,type:this.gl.TRIANGLES,modelScale:scale,offset,breathe:1,unlit:false});
+      this.stackPackets.push({id:'stack',target,type:this.gl.TRIANGLES,wireCell:i,modelScale:scale,offset,breathe:1,unlit:false});
     }
   }
 

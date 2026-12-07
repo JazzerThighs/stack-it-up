@@ -73,6 +73,9 @@ const fixture=createBrowserFixture('');fixture.install();
 try {
   for(const [id] of store.appearanceViews) {
     const page=store.createViewAppearancePage(id);
+    const outlines=page.children.find(field=>field.id==='viewAppearance'+id+'-outlines');
+    const layers=outlines.children.flatMap(row=>Array.from(row.children||[])).find(input=>input.id==='viewAppearance'+id+'-wireMergeLayers');
+    assert.ok(layers && !layers.checked && !layers.disabled,id+' must allow independent cross-view merging');
     assert.equal(page.children[1].children[1].id,'viewAppearance'+id+'-palettePreset');
     const swatches=page.children[2];
     assert.equal(swatches.className,'piece-color-swatches','Swatches stay directly under the preset on the same page');
@@ -98,6 +101,14 @@ store.setViewAppearance('family','outlineWidth',2);
 const outerReload=await import('../web/ui/view-appearance.js?outerReload');
 assert.equal(outerReload.getViewAppearance('familyOuter').outlineWidth,4);
 assert.equal(outerReload.getViewAppearance('family').outlineWidth,2);
+assert(store.setViewAppearance('familyOuter','wireMergeLayers',1));
+assert(!store.setViewAppearance('familyOuter','wireMergeLayers',2));
+const layerReload=await import('../web/ui/view-appearance.js?layerReload');
+assert.equal(layerReload.getViewAppearance('familyOuter').wireMergeLayers,1);
+assert.equal(layerReload.getViewAppearance('familyOuter').wireMergeAcross,0);
+assert.equal(layerReload.getViewAppearance('family').wireMergeLayers,0);
+layerReload.resetViewAppearance('familyOuter');
+assert.equal(layerReload.getViewAppearance('familyOuter').wireMergeLayers,0);
 saved.set(key,JSON.stringify({version:999,views:{}}));
 const future=await import('../web/ui/view-appearance.js?future');future.setViewAppearance('active','effect','cel');
 assert.equal(JSON.parse(saved.get(key)).version,999,'Unknown preference versions remain intact');

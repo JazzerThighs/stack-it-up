@@ -89,10 +89,14 @@ export function renderPackets(packets, context) {
     gl.bindVertexArray(p.target.vao);
     gl.drawArrays(p.type,p.first??0,p.count??p.target.count);
   };
+  const visibleOutline=p=>p.wire?.outline && p.opacity>0 && p.wire.alpha>0;
+  // Custom draw order clears depth between passes. Share only the mask
+  // contributors, keeping color and scene depth in their original passes.
+  const sceneOutlines=custom?packets.filter(visibleOutline):undefined;
   const group = (items) => {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    const outlines=items.filter(p=>p.wire?.outline && p.opacity>0 && p.wire.alpha>0);
+    const outlines=items.filter(visibleOutline);
     items=items.filter(p=>!p.wire?.outline);
     const translucent=p=>p.opacity<1 || (p.wire?.modelAlpha??1)<1;
     for (const p of items) if (p.opacity > 0 && (!translucent(p) || stippled(p))) draw(p);
@@ -151,7 +155,7 @@ export function renderPackets(packets, context) {
     flush();
     if(outlines.length){
       this.outlineMask??=new OutlineMask(gl);
-      this.outlineMask.render(outlines,this,draw,pixelRatio,items.filter(p=>p.type===gl.TRIANGLES && !translucent(p)));
+      this.outlineMask.render(outlines,this,draw,pixelRatio,items.filter(p=>p.type===gl.TRIANGLES && !translucent(p)),sceneOutlines);
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);

@@ -518,6 +518,7 @@ try{
    const whole=settings.getElementById('viewAppearancefamily-wireMergeWhole');
    const same=settings.getElementById('viewAppearancefamily-wireMergeSet');
    const across=settings.getElementById('viewAppearancefamily-wireMergeAcross');
+   const layers=settings.getElementById('viewAppearancefamily-wireMergeLayers');
    const color=settings.getElementById('viewAppearancefamily-outlineColor'),oldColor=color.value;
    color.value='#ff00ff';color.dispatchEvent(new Event('change'));
    const ink=()=>{
@@ -527,7 +528,7 @@ try{
    };
    wire.click();outline.click();
    adjust('opacityWhole',0);
-   if(whole.checked || same.checked || across.checked || !across.disabled)throw Error('Outline merging must default to off');
+   if(whole.checked || same.checked || across.checked || !across.disabled || layers.checked || layers.disabled)throw Error('Outline merging must default to off');
    const shader=settings.getElementById('viewAppearancefamily-effect'),originalShader=shader.value;
    const setShader=value=>{shader.value=value;shader.dispatchEvent(new Event('change'));};
    setShader('matte');
@@ -543,6 +544,7 @@ try{
    const fragments=[];
    view.explode.draw(fragments,view.canvas.getBoundingClientRect());
    const satellites=fragments.filter(p=>p.offset && p.id==='packing');
+   if(new Set(satellites.map(p=>p.outlineLayer)).size!==6)throw Error('Each outer cube needs its own outline layer');
    if(!satellites.length || !satellites.every(p=>fragments.some(c=>c.outlineOnly && c.wireCell===p.wireCell && c.target===p.target) || p.lightingClass==='Solids'))
      throw Error('Center outlines must use the cell-clipped satellite surfaces');
    whole.click();
@@ -787,6 +789,15 @@ try{
      return pixel[0]>200 && pixel[2]>200;
    }
    if(edge(shapes) || !edge([...shapes,blocker]))throw Error('A solid between merged shapes must reveal the front border only where occluded');
+   const separate=shapes.map((p,i)=>({...p,shape:1<<i,outlineLayer:'family',wire:{...p.wire,merge:false}}));
+   if(!edge(separate))throw Error('Separate sets must keep their common edge');
+   separate[0].wire.mergeLayers=separate[1].wire.mergeLayers=true;
+   if(!edge(separate))throw Error('Across views must not merge two sets in one cube');
+   separate[1].outlineLayer='outer:0';
+   if(edge(separate))throw Error('Opted-in views must suppress the common edge');
+   separate[1].wire.mergeLayers=false;
+   separate[0].wire.merge=separate[1].wire.merge=true;
+   if(!edge(separate))throw Error('Across sets must not merge different views');
    // Read the actual silhouette. Checking only its total brightness misses
    // glyphs and dither blocks that get clipped to the original thin line.
    const {visualSettings}=await import(new URL('./render/visual-settings.js',entry));

@@ -67,6 +67,56 @@ for(const [id,displayId] of [['family','familyExploreCube'],['start','practiceLe
     const cx=Math.floor(Math.log2(draw.shape)/9)-1;
     for(let n=draw.first*9;n<(draw.first+draw.count)*9;n+=9)assert.ok(Math.abs(draw.target.data[n]-cx)<=.50001,'Outline triangles must stay inside their source cubie');
   }
+  // Only a narrow strip reaches cell 18. No triangle center lies in it.
+  // It still needs its own border when these cells belong to different sets.
+  const face=[[0,-1.4],[.56,-1.4],[.56,-.6],[0,-1.4],[.56,-.6],[0,-.6]];
+  const stripTarget={data:new Float32Array(face.flatMap(([x,y])=>[x,y,-1,0,0,1,1,1,1])),count:6};
+  state[27+9]=1;state[27+18]=2;cellData[18]={piece:1};
+  setViewAppearance(id,'wireMergeSet',1);
+  const stripDraws=wireframePackets(view,[{target:stripTarget,id:displayId?'packing':'stack',type:gl.TRIANGLES}]);
+  assert.deepEqual(stripDraws.filter(p=>p.wire?.outline).map(p=>p.shape),[1<<9,1<<18],id+' must preserve both set boundaries');
+  setViewAppearance(id,'wireMergeSet',0);
 }
+const {outlineGroups}=await import('../web/render/outline-mask.js');
+const outlines=(view,packets)=>wireframePackets(view,packets).filter(p=>p.wire?.outline);
+const stack=new Uint32Array(54);
+for(const i of [0,1,2,3]){stack[i]=1;stack[27+i]=i<2?1:2;}
+const stackView={gl,state:stack};
+const stackPackets=[0,1,2,3].map(wireCell=>({id:'stack',wireCell,type:gl.TRIANGLES,target}));
+const gamePackets=[...stackPackets,...['active','reconstructed'].map(appearanceId=>({
+  id:appearanceId==='active'?'active':'floating',appearanceId,type:gl.TRIANGLES,
+  target:{count:3,wireGroups:[{category:'wireFragments',shape:3,cell:0,first:0}]}
+}))];
+for(const id of ['stack','active','reconstructed']){
+  setViewAppearance(id,'outlineFragments',1);
+  setViewAppearance(id,'wireMergeSet',1);
+}
+const gameGroups=()=>outlineGroups(outlines(stackView,gamePackets));
+assert.deepEqual(gameGroups().map(g=>g.group.length),[2,2,1,1],'Same-color stack sets and matching masks in other views stay separate');
+for(const id of ['stack','active','reconstructed'])setViewAppearance(id,'wireMergeAcross',1);
+assert.deepEqual(gameGroups().map(g=>g.group.length),[4,1,1],'Across sets stays inside each game view');
+setViewAppearance('stack','wireMergeAcross',0);
+setViewAppearance('stack','wireMergeLayers',1);
+assert.ok(gameGroups().every(g=>!g.peers.length),'One view cannot opt another view in');
+setViewAppearance('active','wireMergeLayers',1);
+assert.deepEqual(gameGroups().map(g=>[g.group.length,g.peers.length]),[[2,1],[2,1],[1,4],[1,0]]);
+setViewAppearance('reconstructed','wireMergeLayers',1);
+const scene=outlines(stackView,gamePackets);
+assert.deepEqual(outlineGroups(scene.slice(0,4),scene).map(g=>g.peers.length),[2,2],'Custom draw passes may read other views without merging sibling sets');
+const packingView={gl,displayId:'familyExploreCube',cells:[{piece:0},{piece:0},{piece:1},{piece:1}]};
+const packingPackets=stackPackets.map(p=>({...p,id:'packing'}));
+for(const id of ['family','familyOuter']){
+  setViewAppearance(id,'outlineFragments',1);
+  setViewAppearance(id,'wireMergeSet',1);
+  setViewAppearance(id,'wireMergeAcross',1);
+}
+const exploded=[...packingPackets,...packingPackets.map(p=>({...p,appearanceId:'familyOuter',outlineLayer:'outer:'+(p.wireCell>>1)}))];
+const cubeGroups=()=>outlineGroups(outlines(packingView,exploded));
+assert.deepEqual(cubeGroups().map(g=>g.group.length),[4,2,2]);
+setViewAppearance('family','wireMergeAcross',0);
+setViewAppearance('familyOuter','wireMergeLayers',1);
+assert.deepEqual(cubeGroups().map(g=>[g.group.length,g.peers.length]),[[2,0],[2,0],[2,2],[2,2]]);
+setViewAppearance('family','wireMergeLayers',1);
+assert.deepEqual(cubeGroups().map(g=>g.peers.length),[4,4,6,6]);
 fixture.restore();
 console.log('PASS: combined Active/Stack have independent effects and lights, shared depth/ownership attachments, cached textures and cleanup.');

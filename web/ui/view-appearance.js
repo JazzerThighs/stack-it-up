@@ -37,13 +37,13 @@ export function splitComposition(mode){
   return {whole:['whole','wholeSolids','retained'].includes(mode)?'whole':mode==='solids'?'solids':'cubies',
     fragments:mode==='retained'?'whole':['solids','wholeSolids','cubiesSolids'].includes(mode)?'solids':'cubies',extras:'cubies'};
 }
-const wireDefaults={outlineFollowShader:0,wireFollowShader:0,outlineWhole:0,outlineFragments:0,outlineExtras:0,outlineWidth:1,outlineColor:'#171b20',outlineOpacity:85,wireOutline:0,wireMergeWhole:0,wireMergeSet:0,wireMergeAcross:0,wireWhole:0,wireFragments:0,wireExtras:0,wireWidth:1,wireColor:'#171b20',wireOpacity:85,wireModelOpacity:100};
+const wireDefaults={outlineFollowShader:0,wireFollowShader:0,outlineWhole:0,outlineFragments:0,outlineExtras:0,outlineWidth:1,outlineColor:'#171b20',outlineOpacity:85,wireOutline:0,wireMergeWhole:0,wireMergeSet:0,wireMergeAcross:0,wireMergeLayers:0,wireWhole:0,wireFragments:0,wireExtras:0,wireWidth:1,wireColor:'#171b20',wireOpacity:85,wireModelOpacity:100};
 const explodeDefaults={explodeSpacing:4,explodeOuterGrids:1,explodeMenus:1};
 const opacityCategories=[['Whole','Whole pieces'],['Fragments','Individual / disconnected cubies'],['Extras','Extra cubies']];
 const opacityFields=['opacity','wireModelOpacity','wireOpacity','outlineOpacity'];
 function valid(name,value){
   if(opacityFields.some(field=>opacityCategories.some(([category])=>name===field+category)))return Number.isFinite(value)&&value>=0&&value<=100;
-  if(['wireFollowShader','outlineFollowShader','outlineWhole','outlineFragments','outlineExtras','wireOutline','wireMergeWhole','wireMergeSet','wireMergeAcross','wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
+  if(['wireFollowShader','outlineFollowShader','outlineWhole','outlineFragments','outlineExtras','wireOutline','wireMergeWhole','wireMergeSet','wireMergeAcross','wireMergeLayers','wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
   if(name==='wireWidth'||name==='outlineWidth')return Number.isFinite(value)&&value>=0.25&&value<=5;
   if(name==='wireOpacity'||name==='wireModelOpacity')return Number.isFinite(value)&&value>=0&&value<=100;
   if(name==='wireColor'||name==='outlineColor')return /^#[\da-f]{6}$/i.test(value);
@@ -92,6 +92,7 @@ export function getViewAppearance(id,renderer){
     Object.defineProperty(overrides,'loaded',{value:true});
   }
   const profile={...(id==='reconstructed'?getViewAppearance('active'):id==='familyOuter'?getViewAppearance('family'):inherited),...overrides};
+  if(!profile.wireMergeSet)profile.wireMergeAcross=0;
   for(const field of opacityFields)for(const [category] of opacityCategories)profile[field+category]=overrides[field+category]??overrides[field]??profile[field+category]??profile[field];
   return profile;
 }
@@ -258,7 +259,8 @@ export function createViewAppearancePage(id,openTransparency){
   for(const [key,label] of opacityCategories)add('outlineOpacity'+key,label+' outline opacity',null,{min:0,max:100,unit:'%'});
   add('wireMergeWhole','Merge overlapping outlines of whole tetrominos',null,{checkbox:true,help:'Show one outline per complete piece, even when its cubies would have individual outlines.'});
   add('wireMergeSet','Merge overlapping outlines of the same set',null,{checkbox:true});
-  add('wireMergeAcross','Merge overlapping outlines across sets',null,{checkbox:true,requires:'wireMergeSet'});
+  add('wireMergeAcross','Merge overlapping outlines across sets',null,{checkbox:true,requires:'wireMergeSet',help:'Combine different sets inside this cube.'});
+  add('wireMergeLayers','Merge overlapping outlines across views',null,{checkbox:true,help:'Enable in each participating view on the same canvas. Each outer cube counts as a separate view.'});
   parent=section;
   parent=group('Transparency');
   parent.id=section.id+'/transparency';

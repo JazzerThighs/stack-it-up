@@ -221,7 +221,7 @@ export function installExplode(view, toggle) {
       cells.forEach((c,index)=>{
         if(c?.piece!==i)return;
         const fixed=solids?.[index];
-        const packet={id:'packing',appearanceId:outer?'familyOuter':undefined,wireCell:index,type:view.gl.TRIANGLES,opacity:outer?outer.opacity/100:view.opacity,breathe:1,
+        const packet={id:'packing',appearanceId:outer?'familyOuter':undefined,outlineLayer:'outer:'+slot,wireCell:index,type:view.gl.TRIANGLES,opacity:outer?outer.opacity/100:view.opacity,breathe:1,
           modelScale:sceneScale*outerScale,rotation:rotation&&movedCell(index,frame.move)?rotation:undefined,offset:atCube(center,[0,0,0])};
         if(surfaces[index]?.count)packets.push({...packet,target:surfaces[index]});
         if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!(outer||visualSettings).solidFixed});
