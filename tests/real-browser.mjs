@@ -12,10 +12,17 @@ assert(executable,'Install Chrome/Edge or set BROWSER_PATH; this test must not s
 const profile=await mkdtemp(path.join(tmpdir(),'stack-browser-'));
 // Serve explicit scenario preferences only from this test server; dist stays untouched.
 const behaviorDefaults=JSON.parse(await readFile(new URL('./fixtures/behavior-defaults.json',import.meta.url),'utf8'));
-const scenarioScript='\nObject.assign(startupDefaults, '+JSON.stringify(behaviorDefaults)+');\n';
+// The controls capture Bluetooth support at bind time. Install the test API in
+// the app's own module graph before startup, including on Linux without Web Bluetooth.
+const scenarioScript=`
+Object.assign(startupDefaults, ${JSON.stringify(behaviorDefaults)});
+if(typeof window!=='undefined' && !navigator.bluetooth)
+  Object.defineProperty(navigator,'bluetooth',{value:{getAvailability:async()=>true}});
+`;
 // Replay notifications through the actual connection UI without a physical cube.
 let replayBluetooth=false;
-const replayAdapter=`export async function connectSmartCube(){
+const replayAdapter=`export const replay=true;
+export async function connectSmartCube(){
   return {deviceName:'Replay cube',async disconnect(){},events$:{subscribe(observer){
     window.replayCubeEvent=e=>observer.next(e);
     return {unsubscribe(){delete window.replayCubeEvent;}};
@@ -89,8 +96,25 @@ async function checkBluetoothMonitor(){
  replayBluetooth=true;
  try{
    await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
-   await evaluate("document.getElementById('bluetoothOpen').click()");
-   await waitFor(()=>evaluate("!document.getElementById('bluetoothConnect').disabled"),'Bluetooth replay adapter ready');
+   await evaluate(`(async()=>{
+     const $=id=>document.getElementById(id);
+     $('bluetoothOpen').click();
+     const failure=()=>new Error('Bluetooth replay setup failed: '+JSON.stringify({
+       secure:isSecureContext,bluetooth:!!navigator.bluetooth,mode:$('gameInputSource').value,
+       status:$('bluetoothStatus').textContent
+     }));
+     if(!isSecureContext || !navigator.bluetooth || $('gameInputSource').value!=='bluetooth')throw failure();
+     // Await the same dynamic import as the change handler so loading errors
+     // surface here instead of timing out on a disabled button.
+     const entry=document.querySelector('script[type="module"][src]').src;
+     const adapter=await import(new URL('./vendor/smartcube.js',entry));
+     if(!adapter.replay)throw Error('Expected the replay adapter before Connect');
+     const deadline=performance.now()+5000;
+     while($('bluetoothConnect').disabled && performance.now()<deadline)
+       await new Promise(resolve=>setTimeout(resolve,50));
+     if($('bluetoothConnect').disabled)throw failure();
+   })()`);
+   console.log('PASS: Bluetooth replay adapter ready');
    await evaluate("document.getElementById('bluetoothConnect').click()");
    await waitFor(()=>evaluate("typeof window.replayCubeEvent==='function'"),'Bluetooth notifications subscribed');
    await evaluate("document.getElementById('bluetoothMonitorOpen').click()");
@@ -193,7 +217,6 @@ try{
  const {targetId}=await call('Target.createTarget',{url:'about:blank'});
  ({sessionId}=await call('Target.attachToTarget',{targetId,flatten:true}));
  await call('Runtime.enable');
- await call('Page.addScriptToEvaluateOnNewDocument',{source:"if(!navigator.bluetooth)Object.defineProperty(navigator,'bluetooth',{value:{getAvailability:async()=>true}});"});
  await call('Page.navigate',{url:base+'/#game'});
  await waitFor(()=>evaluate("document.querySelector('#control')?.width>0 && document.querySelector('#engineStatus')?.textContent==='Ready'"),'game startup');
  // Fresh profiles first open the new-game dialog. Complete that user flow
@@ -418,8 +441,9 @@ try{
    if(source.value!=='manual')return false;
    source.value='bluetooth';source.dispatchEvent(new Event('change'));
    const entry=document.querySelector('script[type="module"][src]').src;
-   const library=await import(new URL('./vendor/smartcube.js',entry));
-   if(typeof library.connectSmartCube!=='function'||document.querySelector('#bluetoothOptions').hidden)return false;
+   // The replay adapter is cached by URL for this document's lifetime.
+   const library=await import(new URL('./vendor/smartcube.js?production',entry));
+   if(library.replay || typeof library.connectSmartCube!=='function'||document.querySelector('#bluetoothOptions').hidden)return false;
    source.value='manual';source.dispatchEvent(new Event('change'));
    return document.querySelector('#bluetoothOptions').hidden && document.querySelector('#bluetoothConnect').disabled;
  })()`));
