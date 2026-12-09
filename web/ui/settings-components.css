@@ -87,3 +87,19 @@
     position:fixed; inset:var(--settings-top) auto auto var(--settings-left); margin:0;
   }
 }
+
+.setting-row.shader-gallery { display:block; width:100%; min-width:0; }
+.shader-gallery select { max-width:100%; }
+.shader-gallery .shader-choices {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),1fr)); gap:8px;
+}
+.shader-gallery .shader-choices button {
+  display:flex; flex-direction:column; align-items:stretch; gap:5px; padding:4px 4px 7px;
+  width:100%; min-width:0; height:auto; white-space:normal; overflow-wrap:anywhere; line-height:1.25;
+}
+.shader-gallery .shader-thumb {
+  display:block; aspect-ratio:1; background-image:url('./shader-gallery.png'); border-radius:5px;
+}
+.shader-gallery .shader-choices button[aria-pressed="true"] {
+  box-shadow:inset 0 0 0 2px currentColor; font-weight:700;
+}

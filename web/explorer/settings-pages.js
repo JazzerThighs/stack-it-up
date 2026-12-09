@@ -40,7 +40,7 @@ export function initializeExplorerSettings(root) {
     const form=createViewAppearancePage(id,()=>show(transparency));
     for(const field of [...form.children].filter(node=>node.matches('fieldset'))){
       const name=field.querySelector('legend').textContent;
-      if(!['Transparency','Wireframes','Outlines'].includes(name))continue;
+      if(!['Transparency','Wireframes','Outlines','Shader gallery','Shader combinations'].includes(name))continue;
       unpack(name==='Transparency'?transparency:page(name,viewPage),field);field.remove();
     }
     unpack(viewPage,form);

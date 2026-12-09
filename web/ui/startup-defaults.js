@@ -19,8 +19,10 @@ export function createStartupDefaults() {
     // Independent view overrides. Empty entries inherit the shared defaults below.
     // Keys: active, reconstructed, stack, family, familyOuter, start, target. Each accepts appearance fields,
     // palette (10 hex colors, including slot 0), size (50–160), opacity (0–100),
-    // modelShape (angular/jelly/gameboy/text), effect (jelly/dither/matte/cel/ascii).
+    // modelShape (angular/jelly/gameboy/text), effect preset (jelly/dither/matte/cel/ascii/crystal/hologram).
+    // Compose surfaceShader, illustrationShader, screenShader and colorProcessing independently.
     // whole/fragments/extras each accept whole, cubies, or solids.
+    // Active and reconstructed accept showWrongShapes: 0 to restrict whole shapes to valid matches.
     viewAppearance: {
       active: {}, // SID 1001: viewAppearance.active
       reconstructed: {}, // SID 1006: viewAppearance.reconstructed

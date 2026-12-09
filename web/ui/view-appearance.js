@@ -1,9 +1,12 @@
+import {createShaderGallery} from './shader-gallery.js';
+import {shaderDefaults,shaderFields,shaderPresets,shaderOverrides,presetStages,shaderPreset,validShaderField} from '../render/shader-settings.js';
 import {startupDefaults} from './startup-defaults.js';
 import {visualSettings,visualSpecs} from '../render/visual-settings.js';
 import {colors,defaultColors} from '../render/palette.js';
 import {displaySettings} from './display-settings.js';
 import {palettePresets} from '../render/palette-presets.js';
 
+export const scopedShaders=new WeakMap();
 export const appearanceViews=[
   ['active','Active (Game)','activePieces','gameActiveSize'],
   ['reconstructed','Reconstructed pieces (Game)','activePieces','gameActiveSize'],
@@ -42,6 +45,7 @@ const explodeDefaults={explodeSpacing:4,explodeOuterGrids:1,explodeMenus:1};
 const opacityCategories=[['Whole','Whole pieces'],['Fragments','Individual / disconnected cubies'],['Extras','Extra cubies']];
 const opacityFields=['opacity','wireModelOpacity','wireOpacity','outlineOpacity'];
 function valid(name,value){
+  if(name==='showWrongShapes')return value===0||value===1;
   if(opacityFields.some(field=>opacityCategories.some(([category])=>name===field+category)))return Number.isFinite(value)&&value>=0&&value<=100;
   if(['wireFollowShader','outlineFollowShader','outlineWhole','outlineFragments','outlineExtras','wireOutline','wireMergeWhole','wireMergeSet','wireMergeAcross','wireMergeLayers','wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
   if(name==='wireWidth'||name==='outlineWidth')return Number.isFinite(value)&&value>=0.25&&value<=5;
@@ -50,7 +54,8 @@ function valid(name,value){
   if(name==='explodeOuterGrids'||name==='explodeMenus')return value===0||value===1;
   if(['whole','fragments','extras'].includes(name))return compositionOptions.some(([v])=>v===value);
   if(name==='modelShape')return ['angular','jelly','gameboy','text'].includes(value);
-  if(name==='effect')return ['jelly','dither','matte','cel','ascii'].includes(value);
+  if(name==='effect')return shaderPresets.some(([id])=>id===value);
+  if(Object.hasOwn(shaderFields,name))return validShaderField(name,value);
   if(name==='explodeSpacing')return Number.isFinite(value)&&value>=3&&value<=8;
   if(name==='size')return Number.isFinite(value)&&value>=50&&value<=160;
   if(name==='opacity')return Number.isFinite(value)&&value>=0&&value<=100;
@@ -63,14 +68,14 @@ export function getViewAppearance(id,renderer){
   renderer=renderer||live[id]||{};
   const entry=appearanceViews.find(v=>v[0]===id);if(!entry)return null;
   const domain=['active','stack','reconstructed'].includes(id)?'game':'explorer';
-  const inherited={...wireDefaults,...(id==='family'?explodeDefaults:{}),...visualSettings,...splitComposition(displaySettings[entry[2]]),
+  const inherited={...(id==='active'?{showWrongShapes:1}:{}),...shaderDefaults,...presetStages(renderer.appearance||startupDefaults[domain].pieceAppearance),...wireDefaults,...(id==='family'?explodeDefaults:{}),...visualSettings,...splitComposition(displaySettings[entry[2]]),
     modelShape:renderer.modelShape||startupDefaults[domain].modelShape,effect:renderer.appearance||startupDefaults[domain].pieceAppearance,
     size:displaySettings[entry[3]],opacity:100*(renderer.opacity??(id==='stack'?renderer.stackOpacity:renderer.activeOpacity)??(1-Number(startupDefaults[domain][domain==='game'?(id==='stack'?'stackTransparency':'activeTransparency'):'targetTransparency'])/100)),palette:colors.slice()};
   if(id==='reconstructed' && inheritActive)return getViewAppearance('active');
   const overrides=profiles[id]??={};
   if(!Object.hasOwn(overrides,'loaded')){
-    for(const [name,value]of Object.entries(startupDefaults.viewAppearance?.[id]||{})){if(!valid(name,value))throw Error('Invalid startup default: viewAppearance.'+id+'.'+name);overrides[name]=structuredClone(value);}
-    for(const [name,value]of Object.entries(saved[id]||{}))if(valid(name,value))overrides[name]=structuredClone(value);
+    for(const [name,value]of Object.entries(shaderOverrides(startupDefaults.viewAppearance?.[id]||{}))){if(!valid(name,value))throw Error('Invalid startup default: viewAppearance.'+id+'.'+name);overrides[name]=structuredClone(value);}
+    for(const [name,value]of Object.entries(shaderOverrides(saved[id]||{})))if(valid(name,value))overrides[name]=structuredClone(value);
     // Legacy silhouettes replaced the enabled wire categories and hid their fill.
     if(!Object.hasOwn(overrides,'outlineWhole') && Object.keys(overrides).length){
       for(const [k] of opacityCategories){
@@ -92,6 +97,7 @@ export function getViewAppearance(id,renderer){
     Object.defineProperty(overrides,'loaded',{value:true});
   }
   const profile={...(id==='reconstructed'?getViewAppearance('active'):id==='familyOuter'?getViewAppearance('family'):inherited),...overrides};
+  profile.effect=shaderPreset(profile);
   if(!profile.wireMergeSet)profile.wireMergeAcross=0;
   for(const field of opacityFields)for(const [category] of opacityCategories)profile[field+category]=overrides[field+category]??overrides[field]??profile[field+category]??profile[field];
   return profile;
@@ -99,10 +105,13 @@ export function getViewAppearance(id,renderer){
 export function hasViewAppearance(id){getViewAppearance(id);return !(id==='reconstructed' && inheritActive) && Object.keys(profiles[id]||{}).length>0;}
 export function setViewAppearance(id,name,value){
   if(!appearanceViews.some(v=>v[0]===id)||!valid(name,value))return false;
+  if(name==='showWrongShapes' && id!=='active' && id!=='reconstructed')return false;
   const activated=!hasViewAppearance(id);
   // Capture the full profile on first edit: subsequent edits to another view or
   // legacy shared controls cannot alter this view's appearance.
   profiles[id]={...getViewAppearance(id),[name]:structuredClone(value)};
+  if(name==='effect')Object.assign(profiles[id],presetStages(value));
+  profiles[id].effect=shaderPreset(profiles[id]);
   if(id==='reconstructed')inheritActive=false;
   if(opacityFields.includes(name))for(const [category] of opacityCategories)profiles[id][name+category]=value;
   if(!profiles[id].wireMergeSet)profiles[id].wireMergeAcross=0;
@@ -115,17 +124,18 @@ export function defaultViewAppearance(id){
   const domain=['active','stack','reconstructed'].includes(id)?'game':'explorer';
   const parent=id==='reconstructed'?'active':id==='familyOuter'?'family':null;
   const base=parent?defaultViewAppearance(parent):{
-    ...wireDefaults,...(id==='family'?explodeDefaults:{}),
+    ...(id==='active'?{showWrongShapes:1}:{}),...shaderDefaults,...presetStages(startupDefaults[domain].pieceAppearance),...wireDefaults,...(id==='family'?explodeDefaults:{}),
     ...Object.fromEntries(Object.entries(visualSpecs).map(([name,spec])=>[name,startupDefaults.appearance[name]??spec.value])),
     ...splitComposition(startupDefaults.display[entry[2]]),size:startupDefaults.display[entry[3]],
     opacity:100-Number(startupDefaults[domain][domain==='game'?id+'Transparency':'targetTransparency']),
     modelShape:startupDefaults[domain].modelShape,effect:startupDefaults[domain].pieceAppearance,palette:defaultColors.slice(),
   };
-  const overrides=startupDefaults.viewAppearance?.[id]??{};
+  const overrides=shaderOverrides(startupDefaults.viewAppearance?.[id]??{});
   const profile={...base,...overrides};
   for(const field of opacityFields)for(const [category] of opacityCategories){
     profile[field+category]=overrides[field+category]??overrides[field]??base[field+category]??base[field];
   }
+  profile.effect=shaderPreset(profile);
   if(!profile.wireMergeSet)profile.wireMergeAcross=0;
   return profile;
 }
@@ -157,14 +167,15 @@ export function withViewAppearance(id,renderer,callback){
   if(!hasViewAppearance(id))return callback();
   const config=getViewAppearance(id,renderer),oldVisual={...visualSettings},oldColors=colors.slice();
   const entry=appearanceViews.find(v=>v[0]===id),oldMode=displaySettings[entry[2]];
-  const oldShape=renderer.modelShape,oldEffect=renderer.appearance;
+  const oldShape=renderer.modelShape,oldEffect=renderer.appearance,oldProfile=scopedShaders.get(renderer);
+  scopedShaders.set(renderer,config);
   try{
     for(const name of Object.keys(visualSpecs))visualSettings[name]=config[name];
     colors.splice(0,colors.length,...config.palette);
     displaySettings[entry[2]]={whole:config.whole,fragments:config.fragments,extras:config.extras};
     renderer.modelShape=config.modelShape;renderer.appearance=config.effect;
     return callback(config);
-  }finally{Object.assign(visualSettings,oldVisual);colors.splice(0,colors.length,...oldColors);displaySettings[entry[2]]=oldMode;renderer.modelShape=oldShape;renderer.appearance=oldEffect;}
+  }finally{if(oldProfile)scopedShaders.set(renderer,oldProfile);else scopedShaders.delete(renderer);Object.assign(visualSettings,oldVisual);colors.splice(0,colors.length,...oldColors);displaySettings[entry[2]]=oldMode;renderer.modelShape=oldShape;renderer.appearance=oldEffect;}
 }
 
 export function createViewAppearancePage(id,openTransparency){
@@ -211,10 +222,22 @@ export function createViewAppearancePage(id,openTransparency){
     const caption=document.createElement('label'),input=document.createElement(options?'select':'input');
     input.dataset.defaultValue=String(spec.checkbox?!!defaults[name]:defaults[name]);
     input.id=section.id+'-'+(spec.id||name);caption.setAttribute('for',input.id);caption.textContent=label;
-    if(options)for(const [value,text]of options){const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option);}
+    if(options){
+      let group;
+      for(const [value,text,category]of options){
+        if(category && group?.label!==category){
+          group=document.createElement('optgroup');group.label=category;input.append(group);
+        }
+        const option=document.createElement('option');option.value=value;option.textContent=text;
+        if(value==='custom')option.disabled=true;
+        (category?group:input).append(option);
+      }
+    }
     else {input.type=spec.color?'color':spec.checkbox?'checkbox':'range';input.min=spec.min;input.max=spec.max;input.step=spec.step||1;}
     const output=document.createElement('output');output.setAttribute('for',input.id);
+    if(spec.requiresWhole)input.disabled=config.whole!=='whole';
     if(spec.requires)input.disabled=!config[spec.requires];
+    if(spec.unless)input.disabled=!!config[spec.unless];
     input.value=config[name];input.checked=!!config[name];output.textContent=spec.checkbox?'':String(config[name])+(spec.unit||'');
     const change=()=>{const value=spec.checkbox?Number(input.checked):spec.select?Number(input.value):options||spec.color?input.value:Number(input.value);setViewAppearance(id,name,value);};
     input.dataset.commit=spec.commit||(options||spec.color||spec.checkbox?'change':'input');
@@ -223,11 +246,22 @@ export function createViewAppearancePage(id,openTransparency){
     row.append(caption,input,output);if(spec.help){const help=document.createElement('p');help.textContent=spec.help;row.append(help);}parent.append(row);controls.push([name,input,output,spec]);
   }
   add('whole','Detected whole tetracubes',compositionOptions);
+  if(id==='active'||id==='reconstructed')add('showWrongShapes','Show wrong shapes as whole tetrominos',null,{
+    checkbox:true,requiresWhole:true,help:id==='active'
+      ? 'Turn off to show shapes that do not match the current piece as fragments. J/L and S/Z free choices accept either mirror.'
+      : 'Turn off to show shapes that fail their own reconstruction rules as fragments, even while the current piece is unfinished.'
+  });
   add('fragments','Cubie fragments',compositionOptions);
   add('extras','Extra cubies',compositionOptions);
   const note=document.createElement('p');note.textContent='Retained fragments keep their original cut surfaces. Unassigned extras remain individual cubies in retained mode.';section.append(note);
   add('modelShape','Model shape',[['angular','Angular (Tengen)'],['jelly','Jelly'],['gameboy','Gameboy'],['text','Extruded text []']]);
-  add('effect','Shader',[['jelly','None'],['dither','Dithered'],['matte','Matte'],['cel','Cel shaded'],['ascii','ASCII']]);
+  add('effect','Shader preset',[...shaderPresets,['custom','Custom']]);
+  const gallery=group('Shader gallery');gallery.id=section.id+'-gallery';
+  const syncGallery=createShaderGallery(gallery,id,config,(name,value)=>setViewAppearance(id,name,value));
+  parent=group('Shader combinations');
+  parent.id=section.id+'-shaders';
+  for(const [name,spec] of Object.entries(shaderFields))add(name,spec.label,spec.options,spec);
+  parent=section;
   if(id==='family'){
     add('explodeSpacing','Exploded cube spacing (cubies)',null,{min:3,max:8,step:0.1});
     add('explodeOuterGrids','Show outer cube grids',null,{checkbox:true});
@@ -284,6 +318,6 @@ export function createViewAppearancePage(id,openTransparency){
   palette.append(extraRow);
 
   const reset=document.createElement('button');reset.type='button';reset.textContent='Reset this view';reset.addEventListener('click',()=>resetViewAppearance(id));section.append(reset);
-  subscribeViewAppearance(changed=>{if(changed===id || (id==='familyOuter' && changed==='family' && !hasViewAppearance(id)) || (id==='reconstructed' && changed==='active' && !hasViewAppearance(id))){const latest=getViewAppearance(id);presetSelect.value=viewPalettePreset(id);for(const [name,input,output,spec]of controls){if(spec.requires)input.disabled=!latest[spec.requires];input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
+  subscribeViewAppearance(changed=>{if(changed===id || (id==='familyOuter' && changed==='family' && !hasViewAppearance(id)) || (id==='reconstructed' && changed==='active' && !hasViewAppearance(id))){const latest=getViewAppearance(id);syncGallery(latest);presetSelect.value=viewPalettePreset(id);for(const [name,input,output,spec]of controls){if(spec.requiresWhole)input.disabled=latest.whole!=='whole';if(spec.requires)input.disabled=!latest[spec.requires];if(spec.unless)input.disabled=!!latest[spec.unless];input.value=latest[name];input.checked=!!latest[name];output.textContent=spec.checkbox?'':String(latest[name])+(spec.unit||'');}for(const [index,input]of paletteControls)input.value=latest.palette[index];}});
   return section;
 }

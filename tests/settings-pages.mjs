@@ -13,12 +13,13 @@ for(const token of fs.readFileSync(new URL('../web/index.html',import.meta.url),
  }else stack.at(-1).children.push(token);
 }
 class Element {
- constructor(tag,attrs={}){this.tag=tag;this.attrs=attrs;this.childNodes=[];this.dataset={};this.hidden='hidden' in attrs;this.disabled='disabled' in attrs;this.open='open' in attrs;this.listeners={};this.className=attrs.class||'';this.classList={add:(...c)=>c.forEach(x=>this.classes.add(x)),remove:(...c)=>c.forEach(x=>this.classes.delete(x)),contains:c=>this.classes.has(c)};}
+ constructor(tag,attrs={}){this.style={};this.tag=tag;this.attrs=attrs;this.childNodes=[];this.dataset={};this.hidden='hidden' in attrs;this.disabled='disabled' in attrs;this.open='open' in attrs;this.listeners={};this.className=attrs.class||'';this.classList={add:(...c)=>c.forEach(x=>this.classes.add(x)),remove:(...c)=>c.forEach(x=>this.classes.delete(x)),contains:c=>this.classes.has(c)};}
  get className(){return [...this.classes].join(' ');} set className(v){this.classes=new Set(v.split(/\s+/).filter(Boolean));}
  get id(){return this.attrs.id||'';} set id(v){this.attrs.id=v;}
  get htmlFor(){return this.attrs.for;}
  get children(){return this.childNodes.filter(n=>n instanceof Element);}
  get textContent(){return this.childNodes.map(n=>n.textContent).join('');} set textContent(t){this.childNodes=[{textContent:t}];}
+ replaceChildren(...nodes){for(const c of this.children)c.parentElement=null;this.childNodes=[];this.append(...nodes);}
  append(...nodes){for(const n of nodes){if(n.parentElement)n.parentElement.childNodes=n.parentElement.childNodes.filter(x=>x!==n);n.parentElement=this;this.childNodes.push(n);}}
  remove(){if(this.parentElement)this.parentElement.childNodes=this.parentElement.childNodes.filter(n=>n!==this);this.parentElement=null;}
  before(node){this.parentElement.insertBefore(node,this);}

@@ -426,12 +426,81 @@ assemblyRenderer.setState(assemblyFixture);
 assert.equal(assemblyRenderer.reconstructedMesh.count,0);
 console.log('PASS: independent reconstructed-piece palette and turn geometry, current-piece isolation and cleanup.');
 
+{
+  const {wireframePackets}=await import('../dist/render/wireframes.js');
+  const {outlineGroups}=await import('../dist/render/outline-mask.js');
+  const S=assemblySnapshot, state=assemblyFixture.slice();
+  state[S.PIECE]=5;state[S.ACTIVE]=240; // Z on the left face, S required
+  state[S.FLOATING]=106954752; // Z on the opposite face
+  state.rebuildIds=new Uint32Array(27);state.groupRequirements=new Uint32Array(27);
+  for(let i=0;i<27;i++)if(state[S.FLOATING]&(1<<i)){
+    state.rebuildIds[i]=7;state.groupRequirements[i]=1<<5;state[S.REBUILD_COLORS+i]=6;
+  }
+  for(const id of ['active','reconstructed']){
+    for(const [key,value] of Object.entries({whole:'whole',fragments:'cubies',modelShape:'angular',
+      opacity:0,outlineWhole:1,outlineFragments:1,wireMergeWhole:1,wireMergeSet:0,showWrongShapes:1}))
+      setViewAppearance(id,key,value);
+  }
+  const {gl,canvas}=assemblyRenderer;
+  const getParameter=gl.getParameter;
+  gl.getParameter=key=>key===gl.VIEWPORT?[0,0,canvas.width,canvas.height]:getParameter.call(gl,key);
+  const groupCount=()=>{
+    assemblyRenderer.draw();
+    const packets=[assemblyRenderer.activeOnly,assemblyRenderer.centers,assemblyRenderer.reconstructedMesh]
+      .filter(t=>t.count).map(target=>({id:'active',target,type:assemblyRenderer.gl.TRIANGLES,
+        appearanceId:target===assemblyRenderer.reconstructedMesh?'reconstructed':'active'}));
+    const draws=wireframePackets(assemblyRenderer,packets);
+    assert(draws.filter(d=>!d.wire).every(d=>d.opacity===0));
+    return ['active','reconstructed'].map(id=>outlineGroups(draws.filter(d=>d.wire?.outline && d.appearanceId===id)).length);
+  };
+  assemblyRenderer.setState(state);
+  assert.deepEqual(groupCount(),[1,1]);
+  setViewAppearance('active','showWrongShapes',0);
+  setViewAppearance('reconstructed','showWrongShapes',0);
+  assert.deepEqual(groupCount(),[4,1],'A wrong current piece does not invalidate a correct reconstruction');
+  state[S.PIECE]=11;state.groupRequirements.fill(1<<4);
+  assemblyRenderer.setState(state,pose);
+  assert.deepEqual(groupCount(),[1,4],'Free S/Z accepts Z while the released S rejects it');
+  setViewAppearance('reconstructed','showWrongShapes',1);
+  assert.deepEqual(groupCount(),[1,1]);
+  const {gameCellStickers}=await import('../dist/ui/face-map.js');
+  const spatial=assemblyFixture.slice();
+  setViewAppearance('active','fragments','solids');
+  for(const [piece,inventory,fit] of [[7,1563,523],[8,16915,531],[9,16921,537]]){
+    spatial[S.PIECE]=piece;spatial[S.ACTIVE]=inventory;
+    assemblyRenderer.setState(spatial);
+    assert.deepEqual(groupCount(),[piece===7?3:2,0]);
+    assert.equal(assemblyRenderer.activeOnly.wireGroups.find(r=>r.category==='wireWhole').shape,fit);
+    const stickers=gameCellStickers(spatial);
+    for(let i=0;i<27;i++)if(inventory&(1<<i)){
+      assert.equal(stickers[i].kind,fit&(1<<i)?'filled':'ball');
+    }
+  }
+  spatial[S.PIECE]=8;
+  assemblyRenderer.setState(spatial);
+  assert.deepEqual(groupCount(),[5,0],'A left screw cannot satisfy a right screw request');
+  setViewAppearance('active','showWrongShapes',1);
+  assert.deepEqual(groupCount(),[2,0]);
+  spatial[S.PIECE]=7;spatial[S.ACTIVE]=pair[0]|pair[1];
+  for(const mask of pair){
+    assemblyRenderer.preview=mask;
+    assemblyRenderer.setState(spatial);
+    assert.equal(assemblyRenderer.activeOnly.wireGroups.find(r=>r.category==='wireWhole').shape,mask);
+  }
+  assemblyRenderer.preview=0;
+  const {resetViewAppearance}=await import('../dist/ui/view-appearance.js');
+  resetViewAppearance('active');resetViewAppearance('reconstructed');
+  gl.getParameter=getParameter;
+  assemblyRenderer.setState(assemblyFixture);
+  console.log('PASS: independent whole and fragment silhouettes for mirrored active and reconstructed pieces.');
+}
 const stateBeforeStyles=context.engine.exportState();
 for(const shape of ['angular','jelly','gameboy','text']){
   setViewAppearance('active','modelShape',shape);
-  for(const effect of ['jelly','dither','matte','cel','ascii']){
+  for(const effect of ['jelly','dither','matte','crystal','hologram','cel','ascii','arcade','film','needlework','ocean','etch','prism','porcelainPrint']){
     setViewAppearance('active','effect',effect);
     assemblyRenderer.draw();
+    assert.ok(assemblyRenderer.programs.size<=6);
     assert.equal(getViewAppearance('active').modelShape,shape);
     assert.equal(getViewAppearance('active').effect,effect);
   }

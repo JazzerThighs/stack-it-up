@@ -1,12 +1,13 @@
 import {ScenePass} from './scene-pass.js';
 import {ASCII_FRAGMENT} from './ascii-pass.js';
-import {appearanceIndex} from './appearance.js';
+import {shaderCodes,shaderDefaults} from './shader-settings.js';
+import {screenGLSL} from './screen-glsl.js';
 
 // One shared depth buffer keeps the combined cube physically occluded. A second
 // color attachment records which view owns each pixel, so post effects cannot
 // turn the other view into glyphs or apply its pixel size to the whole scene.
 const glyphs=ASCII_FRAGMENT.slice(ASCII_FRAGMENT.indexOf('const int glyphs'),ASCII_FRAGMENT.indexOf('void main()'));
-const fragment=`#version 300 es
+export const viewEffectsFragment=`#version 300 es
 precision highp float;
 uniform sampler2D scene, owners;
 uniform vec2 resolution;
@@ -15,17 +16,18 @@ uniform int profileCount,effects[3];
 uniform float sizes[3], exposure[3], density[3], coverage[3], blend[3], pixels[3];
 out vec4 outColor;
 ${glyphs}
+${screenGLSL}
 // Sample coverage and premultiplied color on the same grid. Every output
 // pixel of a block (or character) sees the same set of visible fragments.
 vec4 grain(int id){
-  bool ascii=effects[id]==4;
+  bool ascii=effects[id]==SCREEN_ASCII;
   vec2 size=ascii?vec2(8.,12.)*pixelRatio*sizes[id]:vec2(max(1.,round(pixels[id]*pixelRatio)));
   vec2 cell=floor(gl_FragCoord.xy/size);
   vec4 sum=vec4(0.);
   float peak=0.;
   for(int y=0;y<3;y++)for(int x=0;x<3;x++){
     ivec2 p=ivec2(min((cell+(vec2(x,y)+.5)/3.)*size,resolution-1.));
-    float owned=texelFetch(owners,p,0)[id];
+    float owned=dot(texelFetch(owners,p,0).rgb,channel(id));
     vec4 sampleColor=texelFetch(scene,p,0);
     sum.rgb+=sampleColor.rgb*(owned/max(sampleColor.a,.0001));
     sum.a+=owned;
@@ -47,7 +49,7 @@ void main(){
   vec3 weights=texelFetch(owners,p,0).rgb;
   float shaded=0.;
   for(int id=0;id<profileCount;id++){
-    if(effects[id]==1 || effects[id]==4)shaded+=weights[id];
+    if(effects[id]!=SCREEN_NONE)shaded+=dot(weights,channel(id));
   }
   // Only plain surfaces and opt-out lines keep a display-resolution edge.
   // Depth testing has already removed hidden contributions from the samples.
@@ -55,7 +57,8 @@ void main(){
   if(native>=1.){outColor=vec4(color.rgb,1.);return;}
   vec4 filtered=vec4(0.);
   for(int id=0;id<profileCount;id++){
-    if(effects[id]==1 || effects[id]==4)filtered+=grain(id);
+    if(effects[id]==SCREEN_DITHER || effects[id]==SCREEN_ASCII)filtered+=grain(id);
+    else if(effects[id]!=SCREEN_NONE)filtered+=displayEffect(id);
   }
   vec3 raw=color.rgb*(native/max(color.a,.0001));
   float available=1.-native;
@@ -63,8 +66,8 @@ void main(){
 }`;
 export class ViewEffectsPass extends ScenePass {
   constructor(gl){
-    super(gl,fragment);
-    for(const name of ['owners','profileCount','effects','sizes','exposure','density','coverage','blend','pixels'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
+    super(gl,viewEffectsFragment);
+    for(const name of ['owners','profileCount','effects','detail','strength','phase','sizes','exposure','density','coverage','blend','pixels'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
     this.owners=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,this.owners);
     for(const name of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,name,gl.NEAREST);
@@ -83,7 +86,10 @@ export class ViewEffectsPass extends ScenePass {
     const gl=this.gl;gl.useProgram(this.program);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.owners);gl.uniform1i(this.uniforms.owners,1);
     gl.uniform1i(this.uniforms.profileCount,this.profiles.length);
-    gl.uniform1iv(this.uniforms.effects,this.profiles.map(p=>appearanceIndex(p.effect)));
+    gl.uniform1iv(this.uniforms.effects,this.profiles.map(p=>shaderCodes.screenShader[p.screenShader??p.effect]??0));
+    gl.uniform1fv(this.uniforms.detail,this.profiles.map(p=>p.shaderScreenSize??shaderDefaults.shaderScreenSize));
+    gl.uniform1fv(this.uniforms.strength,this.profiles.map(p=>(p.shaderScreenStrength??100)/100));
+    gl.uniform1fv(this.uniforms.phase,this.profiles.map(p=>((this.seconds||0)*(p.shaderSpeed||0))%20));
     for(const [name,key]of [['sizes','asciiSize'],['exposure','asciiExposure'],['density','asciiDensity'],['coverage','asciiCoverage'],['blend','asciiBlend'],['pixels','ditherSize']])gl.uniform1fv(this.uniforms[name],this.profiles.map(p=>p[key]));
     super.finish(pixelRatio);
   }

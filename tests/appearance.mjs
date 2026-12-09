@@ -6,8 +6,8 @@ const defaults=createSettingsStore(appearanceSchema).values;
 import {appearances,appearanceIndex} from '../web/render/appearance.js';
 import {FS} from '../web/render/shaders.js';
 assert.deepEqual(appearances.map(([id])=>id),['jelly','dither','matte','cel','ascii','gameboy']);
-for(const [style,expression]of [['cel','rgb*(illumination<.4?'],['ascii','clamp(rgb*'],['gameboy','rgb*illumination']]) {
- assert(FS.includes(`if(appearance==${appearanceIndex(style)}) shaded=${expression}`),`${style} selects its intended shader branch`);
+for(const [style,branch,expression]of [['cel','material==2','rgb*(illumination<.4?'],['ascii','screenStyle==2 && material==0','clamp(rgb*'],['gameboy','appearance==5','rgb*illumination']]) {
+ assert(FS.includes(`if(${branch}) shaded=${expression}`),`${style} selects its intended shader branch`);
 }
 assert.equal(appearanceIndex('unknown'),0);
 const storage=new Map();

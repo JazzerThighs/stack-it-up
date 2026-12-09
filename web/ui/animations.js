@@ -4,7 +4,16 @@ import {CubeStack} from "../engine/coordinates.js";
 import { S } from "../engine/snapshot.js";
 const $ = (id) => document.getElementById(id);
 const names = ["", "O", "T", "L", "J", "S", "Z", "B", "D", "F", "J/L", "S/Z"];
-export const copyState=s=>{const copy=s.slice();if(s.stackShapes)copy.stackShapes=s.stackShapes;if(s.floatingShapes)copy.floatingShapes=s.floatingShapes;if(s.solidRotations)copy.solidRotations=s.solidRotations.slice();if(s.rebuildIds)copy.rebuildIds=s.rebuildIds.slice();return copy;};
+export function copyState(s){
+  const copy=s.slice();
+  for(const field of ['stackShapes','floatingShapes','gameplayRules','freePlacement']){
+    if(s[field]!==undefined)copy[field]=s[field];
+  }
+  for(const field of ['solidRotations','rebuildIds','groupRequirements']){
+    if(s[field])copy[field]=s[field].slice();
+  }
+  return copy;
+}
 // Carry the visible active cells to the end of the player's completed turn.
 export function landedState(before, move) {
   const state=copyState(before);
@@ -13,6 +22,7 @@ export function landedState(before, move) {
   const [,axis,layer,side]=CubeStack.moves[move%15], sign=(move>=15)===(side===0) ? -1 : 1;
   state[S.ACTIVE]=0; state[S.FLOATING]=0;
   state.rebuildIds?.fill(0);
+  state.groupRequirements?.fill(0);
   state.fill(0,S.REBUILD_COLORS,S.REBUILD_COLORS+27);
   state.fill(0,S.BAND_IDS,S.BAND_IDS+27);
   for (let i=0;i<27;i++) {
@@ -23,6 +33,7 @@ export function landedState(before, move) {
     const j=p[0]*9+p[1]*3+p[2];
     for (const field of [S.ACTIVE,S.FLOATING]) if (before[field] & (1<<i)) state[field]|=1<<j;
     if(state.rebuildIds)state.rebuildIds[j]=before.rebuildIds[i];
+    if(state.groupRequirements)state.groupRequirements[j]=before.groupRequirements[i];
     if(state.solidRotations)state.solidRotations[j]=movedCell(i,move)?composeRotation(turnTransform(move,1),before.solidRotations[i]):before.solidRotations[i];
     state[S.REBUILD_COLORS+j]=before[S.REBUILD_COLORS+i];
     state[S.BAND_IDS+j]=before[S.BAND_IDS+i];
@@ -77,6 +88,8 @@ export function createAnimations(context) {
       if (e.kind === 5) {
         next.set(after.slice(S.BANDAGED), S.BANDAGED);
         next.rebuildIds=after.rebuildIds?.slice();
+        next.groupRequirements=after.groupRequirements?.slice();
+        next.gameplayRules=after.gameplayRules;
         next.solidRotations=after.solidRotations?.slice();
       }
       next[S.FLOATING] = e.floatMask || 0;
@@ -99,6 +112,7 @@ export function createAnimations(context) {
       const during = copyState(next);
       if (placing) {
         during[S.ACTIVE]=display[S.ACTIVE];
+        if(e.kind===1)during.placementMask=e.mask;
         during[S.FLOATING]=display[S.FLOATING];
         // A new stack occupying these cells is intentional, not an overlap.
         for (let i=0;i<27;i++) if (e.mask & (1<<i)) during[i]=display[i];

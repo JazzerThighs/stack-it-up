@@ -2,7 +2,7 @@ import {pickCubeFace} from '../input/drag.js';
 import {pointerRay} from '../render/camera.js';
 import {orbitSettings} from '../input/orbit-settings.js';
 import {stopOrbitMotion} from '../input/settling-orbit.js';
-import {identity,quaternion,multiply,dragRotation,slerp} from '../input/orbit-math.js';
+import {identity,quaternion,multiply,dragRotation,slerp,viewAxisFrame} from '../input/orbit-math.js';
 import {pieceCells,centroid,boundedShift,modelPose,releasePose} from './gesture-pose.js';
 
 const inverse=([x,y,z,w])=>[-x,-y,-z,w];
@@ -73,7 +73,7 @@ export function bindPieceGestures(renderer,{getMask,getOccupied,canDrag,invalida
     e.stopImmediatePropagation();update(e);
     const d=drag,goal=d.target;
     clear();
-    commit(goal.mask);
+    commit(goal.mask,viewAxisFrame(goal.q));
     if(!animations.checked || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // The newly committed mesh is at the ghost. Animate its residual pose to rest.
     const residual=multiply(d.q,inverse(goal.q));

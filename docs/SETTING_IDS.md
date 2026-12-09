@@ -31,6 +31,9 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | Editor | Profile fields | Scope or alias |
 | --- | --- | --- |
 | Composition and shape | `whole`, `fragments`, `extras`, `modelShape`, `effect` | All seven profiles |
+| Wrong shapes | `showWrongShapes` | Active and Reconstructed pieces only. Set to 0 to treat incorrect whole shapes as fragments. Defaults to 1. |
+| Shader combinations | `surfaceShader`, `illustrationShader`, `screenShader`, `colorProcessing` | Each view accepts a preset through `effect` or independent stages. See [Combining shaders](SETTINGS_DEFAULTS.md#combining-shaders). |
+| Shader tuning | `shaderSurfaceStrength`, `shaderIllustrationStrength`, `shaderScreenSize`, `shaderScreenStrength`, `shaderColorStrength`, `shaderHue`, `shaderAccent`, `shaderInkDensity`, `shaderInk`, `shaderPaper`, `shaderSpace`, `shaderScale`, `shaderRotation`, `shaderSeed`, `shaderSpeed`, `shaderPreserveColors`, `shaderTint`, `shaderColorInfluence`, `shaderBrightness`, `shaderContrast` | Per-profile ranges, options and defaults live in `web/render/shader-settings.js`. |
 | Cube size | `size` | Reconstructed pieces use the Active viewport size |
 | Palette | `palette` and the four `extra*Color` fields | Preset and nine piece swatches edit one palette. Extra colors can be set individually. |
 | Transparency | `opacity<category>` | The Wireframes shortcut returns to this editor |

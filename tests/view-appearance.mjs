@@ -1,5 +1,14 @@
 import './fixtures/behavior-defaults.mjs';
 import assert from 'node:assert/strict';
+import {tiles} from '../web/ui/shader-gallery.js';
+import {shaderPresets,shaderPreset,presetStages} from '../web/render/shader-settings.js';
+import {readFileSync} from 'node:fs';
+const atlas=readFileSync(new URL('../web/ui/shader-gallery.png',import.meta.url));
+assert.equal(atlas.readUInt32BE(16),7*140);
+assert.equal(atlas.readUInt32BE(20),Math.ceil(tiles.length/7)*140);
+assert.deepEqual([...tiles].sort(),shaderPresets.map(([id])=>id).sort());
+assert.equal(new Set(tiles).size,tiles.length);
+for(const id of tiles)assert.equal(shaderPreset(presetStages(id)),id);
 import {createBrowserFixture} from './fixtures/browser.mjs';
 import {startupDefaults} from '../web/ui/startup-defaults.js';
 import {visualSettings} from '../web/render/visual-settings.js';
@@ -14,6 +23,8 @@ for(const kind of ['Whole','Fragments','Extras']){
  assert.equal(target['opacity'+kind],38);assert.equal(target['wireModelOpacity'+kind],15);assert.equal(target['wireOpacity'+kind],65);
 }
 const oldOutline=store.getViewAppearance('family');
+assert.equal(store.getViewAppearance('target').surfaceShader,'cel');
+assert.equal(store.getViewAppearance('target').screenShader,'none');
 assert.equal(oldOutline.outlineExtras,1);assert.equal(oldOutline.wireExtras,0);
 assert.equal(oldOutline.opacityExtras,0);assert.equal(oldOutline.outlineOpacityExtras,40);
 assert.equal(oldOutline.outlineColor,'#123456');assert.equal(oldOutline.outlineWidth,3);
@@ -73,6 +84,29 @@ const fixture=createBrowserFixture('');fixture.install();
 try {
   for(const [id] of store.appearanceViews) {
     const page=store.createViewAppearancePage(id);
+    const wrong=page.children.flatMap(row=>Array.from(row.children||[])).find(input=>input.id==='viewAppearance'+id+'-showWrongShapes');
+    if(id==='active'||id==='reconstructed'){
+      assert.equal(wrong.checked,true);
+      store.setViewAppearance(id,'whole','cubies');
+      assert.equal(wrong.disabled,true);
+      store.setViewAppearance(id,'whole','whole');
+      assert.equal(wrong.disabled,false);
+    }else assert.equal(wrong,undefined);
+    const gallery=page.children.find(field=>field.id==='viewAppearance'+id+'-gallery');
+    const [category,,grid]=gallery.children[1].children;
+    if(id==='target'){
+      grid.children.find(b=>b.value==='arcade').onclick();
+      category.value='surfaceShader';category.onchange();
+      grid.children.find(b=>b.value==='wood').onclick();
+      const result=store.getViewAppearance(id);
+      assert.deepEqual([result.surfaceShader,result.screenShader,result.colorProcessing,result.effect],['wood','crt','ega','custom']);
+      for(const key of tiles)assert(store.setViewAppearance(id,'effect',key));
+      store.setViewAppearance(id,'effect','cel');
+    }
+    const shaders=page.children.find(field=>field.id==='viewAppearance'+id+'-shaders');
+    const inputs=shaders.children.flatMap(row=>Array.from(row.children||[]));
+    for(const field of ['surfaceShader','illustrationShader','screenShader','colorProcessing','shaderSpace','shaderSpeed'])
+      assert.ok(inputs.find(input=>input.id==='viewAppearance'+id+'-'+field),id+' needs '+field);
     const outlines=page.children.find(field=>field.id==='viewAppearance'+id+'-outlines');
     const layers=outlines.children.flatMap(row=>Array.from(row.children||[])).find(input=>input.id==='viewAppearance'+id+'-wireMergeLayers');
     assert.ok(layers && !layers.checked && !layers.disabled,id+' must allow independent cross-view merging');
@@ -85,7 +119,14 @@ try {
     assert.ok(extras.children.every(row=>row.children.some(input=>input.type==='color')));
   }
 } finally {fixture.restore();}
+assert(store.setViewAppearance('active','showWrongShapes',0));
+assert(!store.setViewAppearance('active','showWrongShapes',2));
+assert(!store.setViewAppearance('stack','showWrongShapes',0));
+const wrongReload=await import('../web/ui/view-appearance.js?wrongReload');
+assert.equal(wrongReload.getViewAppearance('active').showWrongShapes,0);
+assert.equal(wrongReload.getViewAppearance('reconstructed').showWrongShapes,1);
 store.resetViewAppearance('active');assert.deepEqual(store.getViewAppearance('active').palette,shared.colors);
+assert.equal(store.getViewAppearance('active').showWrongShapes,1);
 store.setViewAppearance('reconstructed','effect','cel');
 store.useActiveAppearance();
 store.setViewAppearance('active','effect','ascii');
@@ -109,6 +150,23 @@ assert.equal(layerReload.getViewAppearance('familyOuter').wireMergeAcross,0);
 assert.equal(layerReload.getViewAppearance('family').wireMergeLayers,0);
 layerReload.resetViewAppearance('familyOuter');
 assert.equal(layerReload.getViewAppearance('familyOuter').wireMergeLayers,0);
+for(const [name,value] of Object.entries({effect:'crystal',illustrationShader:'hologram',screenShader:'ascii',
+  colorProcessing:'mono',shaderSpace:'cubie',shaderTint:'#cc4499',shaderSpeed:1.2,shaderSeed:53}))
+  assert(layerReload.setViewAppearance('familyOuter',name,value));
+for(const [name,value] of [['surfaceShader','ascii'],['illustrationShader','crystal'],['shaderSpeed',-1],['shaderScale',0],['shaderTint','blue'],['shaderSeed',1.5],['shaderHue',181],['shaderAccent','yellow'],['shaderInkDensity',0],['shaderScreenSize',17]])
+  assert(!layerReload.setViewAppearance('familyOuter',name,value));
+const combo=await import('../web/ui/view-appearance.js?combo');
+const edited=combo.getViewAppearance('familyOuter');
+assert.deepEqual([edited.effect,edited.surfaceShader,edited.illustrationShader,edited.screenShader,edited.colorProcessing],
+  ['custom','crystal','hologram','ascii','mono']);
+assert.equal(edited.shaderSpeed,1.2);
+assert.equal(combo.getViewAppearance('family').illustrationShader,'none');
+combo.setViewAppearance('familyOuter','effect','dither');
+const preset=combo.getViewAppearance('familyOuter');
+assert.deepEqual([preset.surfaceShader,preset.illustrationShader,preset.screenShader,preset.colorProcessing,preset.shaderSeed],
+  ['jelly','none','dither','original',53]);
+combo.resetViewAppearance('familyOuter');
+assert.equal(combo.getViewAppearance('familyOuter').shaderSpeed,0);
 saved.set(key,JSON.stringify({version:999,views:{}}));
 const future=await import('../web/ui/view-appearance.js?future');future.setViewAppearance('active','effect','cel');
 assert.equal(JSON.parse(saved.get(key)).version,999,'Unknown preference versions remain intact');

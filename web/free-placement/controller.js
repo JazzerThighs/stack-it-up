@@ -5,7 +5,8 @@ import {bindFreeRules} from './settings.js';
 import {createAnimations,copyState} from '../ui/animations.js';
 import {applyStackShapeEvent} from '../engine/stack-shapes.js';
 import {S,SNAPSHOT_WORDS} from '../engine/snapshot.js';
-import {IDENTITY} from '../render/transforms.js';
+import {pieceCells,centroid} from './gesture-pose.js';
+import {IDENTITY,composeRotation} from '../render/transforms.js';
 import {Renderer} from '../render/renderer.js';
 import {createPieceHud} from '../ui/piece-hud.js';
 import {createGameFacemaps} from '../ui/face-map.js';
@@ -45,10 +46,18 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     const result=resolveSpawn(next,occupied,held,takeNext);
     piece=pieces[result.id-1];
     mask=result.mask;
+    const center=mask?centroid(pieceCells(mask)):null;
+    state.patternPose=center?{center,origin:center,rotation:IDENTITY}:null;
     held=result.held;
     autoHeld=result.swapped;
     if (autoHeld) holdUsed=true;
     over = !mask;
+  }
+  function movePiece(next,rotation){
+    const prior=state.patternPose;
+    state.patternPose={origin:prior.origin,center:centroid(pieceCells(next)),rotation:composeRotation(rotation,prior.rotation)};
+    mask=next;
+    render();
   }
   function refreshHud() {
     hud.refresh(piece.id, held || 0, queue);
@@ -108,7 +117,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     if (!result) return;
     // Preserve each cubie's original mesh segment through clears and gravity.
     const before=state.stackShapes.slice(),source={mask};
-    for(let i=0;i<27;i++) if(mask & (1<<i)) before[i]={source,origin:i,rotation:IDENTITY};
+    for(let i=0;i<27;i++) if(mask & (1<<i)) before[i]={source,origin:i,rotation:IDENTITY,patternPose:state.patternPose};
     const events=context.engine.freeEvents();
     try {
       if (events.length && context.animations.checked) {
@@ -185,7 +194,15 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
         button.setAttribute('aria-label',(rotate?'Rotate ':'Move ')+letter+(sign<0?' negative':' positive'));
         button.onclick=()=>{
           const next=transform(mask,axis,sign,rotate);
-          if (!resolving && !over && next) {mask=next;render();}
+          if (!resolving && !over && next) {
+            const rotation=IDENTITY.slice();
+            if(rotate){
+              const a=(axis+1)%3,b=(axis+2)%3;
+              rotation[a*3+a]=rotation[b*3+b]=0;
+              rotation[a*3+b]=sign;rotation[b*3+a]=-sign;
+            }
+            movePiece(next,rotation);
+          }
         };
         $(rotate?'freeTurns':'freeMoves').append(button);
         controls.push({button,axis,sign,rotate});
@@ -194,7 +211,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     cancelGesture=bindPieceGestures(views[0],{
       getMask:()=>mask,getOccupied:()=>occupied,canDrag:()=>!over && !resolving && Boolean(mask),
       invalidate:context.invalidate,animations:context.animations,toggle:$('freeDragMode'),
-      commit:next=>{mask=next;render();}
+      commit:movePiece
     });
     new MutationObserver(()=>{if($('freePage').hidden) cancelGesture();}).observe($('freePage'),{attributes:true,attributeFilter:['hidden']});
     $('freeHoldPiece').onclick=hold;

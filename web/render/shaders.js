@@ -1,15 +1,20 @@
+import {shaderCodes} from './shader-settings.js';
+import {surfaceGLSL} from './surface-glsl.js';
+import {illustrationGLSL} from './illustration-glsl.js';
+import {colorGLSL} from './color-glsl.js';
+import {materialsGLSL} from './material-glsl.js';
 import {gameboyLightingGLSL} from './gameboy-lighting.js';
 import {transparencyGLSL} from './transparency.js';
 // Retained WebGL geometry. Orbiting changes uniforms only; no mesh rebuilds,
-// triangle sorting, or continuous animation loop while the game is idle.
+// triangle sorting, or idle redraws unless an animated effect is enabled.
 const VS = `#version 300 es
-in vec3 position; in vec3 normal; in vec3 color; in vec3 coveragePosition;
+layout(location=0) in vec3 position; layout(location=1) in vec3 normal; layout(location=2) in vec3 color; layout(location=3) in vec3 coveragePosition;
 uniform bool fixedShape;uniform mat3 modelRotation; uniform float modelScale; uniform vec3 modelOffset;
 uniform mat3 orientation; uniform vec2 scale; uniform float breath; uniform float surfacePulse; uniform float cameraDistance;
-out vec3 triangleEdge; out vec3 viewPosition; out vec3 n; out vec3 rgb; flat out vec3 coverageAnchor;
+out vec3 meshPoint,cubePoint;out vec3 triangleEdge; out vec3 viewPosition; out vec3 n; out vec3 rgb; flat out vec3 coverageAnchor;
 vec3 rotate(vec3 p){return orientation*p;}
-void main(){int corner=gl_VertexID%3;triangleEdge=vec3(corner==0,corner==1,corner==2);vec3 cell=floor(position+vec3(.5));vec3 local=cell+(position-cell)*breath+normal*surfacePulse;vec3 p=rotate((fixedShape?modelRotation*(cell*modelScale)+(local-cell)*modelScale:modelRotation*(local*modelScale))+modelOffset);float w=cameraDistance>0.?1.-p.z/cameraDistance:1.;float clipZ=cameraDistance>0.?((21./19.)*(cameraDistance-p.z)-40./19.)/cameraDistance:-p.z/8.;viewPosition=p;gl_Position=vec4(p.xy*scale,clipZ,w);n=rotate(fixedShape?normal:modelRotation*normal);rgb=color;coverageAnchor=coveragePosition;}`;
-const FS = `#version 300 es
+void main(){int corner=gl_VertexID%3;triangleEdge=vec3(corner==0,corner==1,corner==2);vec3 cell=floor(position+vec3(.5));vec3 local=cell+(position-cell)*breath+normal*surfacePulse;vec3 p=rotate((fixedShape?modelRotation*(cell*modelScale)+(local-cell)*modelScale:modelRotation*(local*modelScale))+modelOffset);float w=cameraDistance>0.?1.-p.z/cameraDistance:1.;float clipZ=cameraDistance>0.?((21./19.)*(cameraDistance-p.z)-40./19.)/cameraDistance:-p.z/8.;meshPoint=position;cubePoint=modelRotation*position+modelOffset/max(.00001,modelScale);viewPosition=p;gl_Position=vec4(p.xy*scale,clipZ,w);n=rotate(fixedShape?normal:modelRotation*normal);rgb=color;coverageAnchor=coveragePosition;}`;
+const fragmentBody = `#version 300 es
 precision highp float;
 uniform int outlineMode;uniform highp sampler2D outlineDepth,solidDepth;uniform float outlineRadius;
 in vec3 triangleEdge; uniform float wireWidth,wireAlpha,wireModelAlpha; uniform vec3 wireColor;uniform bool wireFollowShader;
@@ -26,6 +31,10 @@ float bayer(vec2 point) {
 }
 ${transparencyGLSL}
 ${gameboyLightingGLSL}
+${materialsGLSL}
+${surfaceGLSL}
+${illustrationGLSL}
+${colorGLSL}
 vec3 shade(vec3 rgb){
 vec3 norm=normalize(n);
 float direct=gameboyLighting?gameboyLight(viewPosition,norm,lightDirection):max(0.,dot(norm,lightDirection));
@@ -34,17 +43,29 @@ float illumination=clamp(lightAmbient+(1.-lightAmbient)*light,0.,1.);
 float shine=pow(max(0.,dot(norm,normalize(lightDirection+vec3(0.,0.,1.001)))),28.)*.24*lightIntensity;
 // Game Boy's dark ink must not acquire an additive white specular highlight.
 vec3 shaded=gameboyLighting?rgb*illumination:rgb*illumination+shine;
-// Keep the same 4x4 steps, but let illumination reach both endpoints.
-if(appearance==1) {
-  float coverage=clamp((illumination-ditherMidpoint)*ditherContrast+.5,0.,1.);
-  coverage=floor(coverage*(ditherLevels-1.)+.5)/(ditherLevels-1.);
-  shaded=rgb*step(bayer(gl_FragCoord.xy/(mixedEffects?max(1.,round(ditherSize*pixelRatio)):1.)),coverage);
-}
-if(appearance==2) shaded=rgb*(lightAmbient+(1.-lightAmbient)*(.25+.75*light));
-if(appearance==3) shaded=rgb*(illumination<.4?.3:illumination<.7?.65:1.);
+if(unlit)return rgb;
+vec3 plain=shaded;
+if(material==1) shaded=rgb*(lightAmbient+(1.-lightAmbient)*(.25+.75*light));
+if(material==2) shaded=rgb*(illumination<.4?.3:illumination<.7?.65:1.);
 if(appearance==5) shaded=rgb*illumination;
-if(appearance==4) shaded=clamp(rgb*(lightAmbient+.20+1.70*light),0.,1.);
-return unlit?rgb:shaded;
+if(screenStyle==2 && material==0) shaded=clamp(rgb*(lightAmbient+.20+1.70*light),0.,1.);
+if(material>=MAT_CRYSTAL || illustrationMix>0.){
+  vec3 pattern=patternPoint();
+  vec3 tinted=mix(rgb,filterTint*max(.35,max(rgb.r,max(rgb.g,rgb.b))),filterMix);
+  if(material>=MAT_CRYSTAL)shaded=surfaceColor(tinted,norm,pattern,illumination);
+  if(material!=0)shaded=mix(plain,shaded,surfaceMix);
+  if(illustrationMix>0.)shaded=mix(shaded,illustrationColor(shaded,tinted,norm,pattern,illumination),illustrationMix);
+}else if(material!=0)shaded=mix(plain,shaded,surfaceMix);
+// Keep the original brightness ramp for the standalone Dithered preset.
+if(screenStyle==1){
+  float brightness=material==0 && illustrationMix==0.?illumination:max(shaded.r,max(shaded.g,shaded.b));
+  float coverage=clamp((brightness-ditherMidpoint)*ditherContrast+.5,0.,1.);
+  coverage=floor(coverage*(ditherLevels-1.)+.5)/(ditherLevels-1.);
+  vec3 ink=material==0 && illustrationMix==0.?rgb:shaded/max(.001,brightness);
+  shaded=ink*step(bayer(gl_FragCoord.xy/(mixedEffects?max(1.,round(ditherSize*pixelRatio)):1.)),coverage);
+}
+if(colorMode!=COLOR_ORIGINAL)shaded=mix(shaded,processColor(shaded),colorStrength);
+return tone.x*((shaded-.5)*tone.y+.5);
 }
 vec3 overlayColor(){return wireFollowShader?shade(wireColor):wireColor;}
 vec3 ownerWeights(){return vec3(viewOwner==1,viewOwner==2,viewOwner==3);}
@@ -84,11 +105,34 @@ if(coverage<=0.)discard;
 if(line>0.)surface=mix(surface,overlayColor(),line/coverage);
 float alpha=opacity*coverage;
 if(screenDoor && alpha<1.) {
-  vec2 pixel=floor(gl_FragCoord.xy/(transparencyGrain*(appearance==1?1.:max(pixelRatio,1.))));
+  vec2 pixel=floor(gl_FragCoord.xy/(transparencyGrain*(screenStyle==1?1.:max(pixelRatio,1.))));
   float threshold=transparencyThreshold(pixel,coverageAnchor);
   if(pow(alpha,transparencyResponse)<=threshold)discard;
 }
 outColor=vec4(surface,screenDoor?1.:alpha);
 ownerColor=vec4(ownerWeights()*(wireFollowShader?1.:1.-line/coverage),outColor.a);}`;
 
-export { VS, FS };
+// Only compile the expensive procedural branches used by this canvas. A
+// renderer can contain several profiles, so retain their union. Fixed vertex
+// locations keep existing VAOs valid when a different program is selected.
+const features=[['surfaceShader','MAT','material'],['illustrationShader','INK','illustration'],['colorProcessing','COLOR','colorMode']];
+export function materialKey(profiles){
+  const keys=new Set();
+  for(const profile of profiles)for(const [field,prefix] of features){
+    const id=profile[field];
+    if(shaderCodes[field][id]>(field==='surfaceShader'?2:0))keys.add(prefix+'_'+id.toUpperCase());
+  }
+  return [...keys].sort().join(' ');
+}
+export function fragmentFor(key){
+  const selected=key===undefined?null:new Set(key.split(' '));
+  const definitions=[];
+  for(const [field,prefix,uniform] of features)for(const id of Object.keys(shaderCodes[field])){
+    const name=prefix+'_'+id.toUpperCase();
+    const condition=!selected || selected.has(name)?'('+uniform+'=='+name+')':'false';
+    definitions.push('#define USE_'+name+' '+condition);
+  }
+  return fragmentBody.replace('precision highp float;',()=>['precision highp float;',...definitions].join('\n'));
+}
+export const FS=fragmentFor();
+export { VS };

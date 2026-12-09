@@ -194,7 +194,8 @@ async function checkPaletteNavigation(rootExpression){
      const button=category(title);require(button?.checkVisibility(),title+' category is not visible');button.click();
      const select=root.querySelector('#viewAppearance'+id+'-palettePreset');
      const field=name=>root.querySelector('#viewAppearance'+id+'-'+name);
-     require(field('effect').labels[0].textContent==='Shader',title+' shader label');
+     const shaderLabel=field('effect')?.labels[0]?.textContent;
+     require(shaderLabel==='Shader preset',title+' expected shader label "Shader preset", got '+JSON.stringify(shaderLabel));
      require(!field('opacityWhole').checkVisibility(),title+' model opacity belongs in Transparency');
      const sub=[...root.querySelectorAll('.settings-sidebar button')].find(b=>b.title==='Cube Appearances / '+title+' / Transparency');
      require(sub?.checkVisibility(),title+' Transparency page');sub.click();
@@ -523,6 +524,37 @@ try{
      gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,data);
      return data;
    };
+   const selectShader=(key,value)=>{
+     const control=settings.getElementById('viewAppearancefamily-'+key);
+     control.value=value;control.dispatchEvent(new Event('change'));
+   };
+   const previousShader=settings.getElementById('viewAppearancefamily-effect').value;
+   selectShader('effect','jelly');await view.geometry.ready();
+   const normal=pixels();
+   selectShader('surfaceShader','crystal');
+   const crystal=pixels();
+   selectShader('illustrationShader','hologram');
+   const combinedShaders=pixels();
+   selectShader('screenShader','ascii');
+   const printed=pixels();
+   const changedPixels=(a,b)=>a.some((channel,i)=>Math.abs(channel-b[i])>12);
+   if(!changedPixels(normal,crystal)||!changedPixels(crystal,combinedShaders)||!changedPixels(combinedShaders,printed))
+     throw Error('Crystal, Hologram and ASCII must each contribute to a layered Explorer view');
+   if(settings.getElementById('viewAppearancefamily-effect').value!=='custom')throw Error('Missing custom shader selection');
+   const gallery=settings.getElementById('viewAppearancefamily-gallery');
+   const chooseTile=(category,value)=>{
+     selectShader('galleryCategory',category);
+     const tile=gallery.querySelector('.shader-choices button[value="'+value+'"]');
+     if(!tile)throw Error('Missing Family Explorer gallery tile "'+value+'" in "'+category+'" at '+innerWidth+'px');
+     tile.click();
+   };
+   chooseTile('effect','arcade');
+   const arcadeFrame=pixels();
+   chooseTile('surfaceShader','wood');
+   if(settings.getElementById('viewAppearancefamily-screenShader').value!=='crt' ||
+      settings.getElementById('viewAppearancefamily-colorProcessing').value!=='ega' ||
+      !changedPixels(arcadeFrame,pixels()))throw Error('Gallery stage change lost the recipe or failed to draw');
+   selectShader('effect',previousShader);
    const plain=pixels();
    wire.click();await view.geometry.ready();
    const lined=pixels();

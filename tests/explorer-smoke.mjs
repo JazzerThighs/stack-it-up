@@ -295,7 +295,7 @@ for(const camera of ['orthographic','perspective']) {
   $('explorerCamera').value=camera;$('explorerCamera').listeners.change();flush();
   assert.equal(source.perspective,camera==='perspective');assert.equal(target.perspective,source.perspective);
 }
-for(const shape of ['jelly','gameboy','text']) for(const style of ['jelly','dither','matte','cel','ascii']) {
+for(const shape of ['jelly','gameboy','text']) for(const style of ['jelly','dither','matte','crystal','hologram','cel','ascii','arcade','film','needlework','ocean','etch','prism','porcelainPrint']) {
   setViewAppearance('target','modelShape',shape);setViewAppearance('target','effect',style);flush();
   assert.equal(getViewAppearance('target').modelShape,shape);assert.equal(getViewAppearance('target').effect,style);
   assert.deepEqual([source.cells,target.cells],explorerState);

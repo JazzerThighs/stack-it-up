@@ -8,7 +8,9 @@ import {appearanceIndex} from "./appearance.js";
 import {DitherPass} from "./dither-pass.js";
 import {AsciiPass} from "./ascii-pass.js";
 import {visualSettings,lightDirection} from "./visual-settings.js";
-import {getViewAppearance,hasViewAppearance,withViewAppearance} from '../ui/view-appearance.js';
+import {usesPattern} from './shader-settings.js';
+import {animateMaterials,materialBinder,legacyShader} from './materials.js';
+import {scopedShaders,getViewAppearance,hasViewAppearance,withViewAppearance} from '../ui/view-appearance.js';
 import {ViewEffectsPass} from './view-effects-pass.js';
 export function lightingMode(packet,shape,settings=visualSettings) {
   const kind=packet.lightingClass || packet.target.lightingClass ||
@@ -37,20 +39,24 @@ export function renderPackets(packets, context) {
     return {...p,owner,profile,positionalLighting:lightingMode(p,profile?.modelShape||this.modelShape,profile||visualSettings)};
   });
   const pixelRatio=Math.min(globalThis.devicePixelRatio || 1,2);
-  const ascii=this.appearance === 'ascii';
+  const single=scopedShaders.get(this)??legacyShader(this.appearance);
+  const screen=single.screenShader,ascii=screen==='ascii';
+  const animated=animateMaterials(this,profiles||[single]);
+  const bindMaterial=materialBinder(this,animated);
   if(this.canvas?.dataset && this.canvas.dataset.appearance !== this.appearance)
     this.canvas.dataset.appearance=this.appearance || 'jelly';
   // Use the same screen pass for both line styles so switching a line's
   // shader leaves the surrounding model pixels alone.
-  const maskSingle=!mixed && (ascii || this.appearance==='dither') &&
-    packets.some(p=>p.wire?.alpha>0);
+  const maskSingle=!mixed && screen!=='none' &&
+    ((!ascii && screen!=='dither') || packets.some(p=>p.wire?.alpha>0));
   let screenPass=null;
-  if(maskSingle || (mixed&&profiles.some(p=>['ascii','dither'].includes(p.effect)))){
+  if(maskSingle || (mixed&&profiles.some(p=>p.screenShader!=='none'))){
     screenPass=this.viewEffectsPass??=new ViewEffectsPass(gl);
-    screenPass.profiles=profiles||[{...visualSettings,effect:this.appearance}];
+    screenPass.seconds=animated?performance.now()*.001:0;
+    screenPass.profiles=profiles||[{...visualSettings,...single}];
   }
   else if(!mixed&&ascii) screenPass=this.asciiPass ??= new AsciiPass(gl);
-  else if(!mixed&&this.appearance==='dither') screenPass=this.ditherPass ??= new DitherPass(gl);
+  else if(!mixed&&screen==='dither') screenPass=this.ditherPass ??= new DitherPass(gl);
   if(screenPass) screenPass.begin(this.canvas.width,this.canvas.height);
   gl.useProgram(this.program);
   gl.uniform1i(this.uniforms.outlineDepth,3);
@@ -64,9 +70,10 @@ export function renderPackets(packets, context) {
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.disable(gl.STENCIL_TEST);
-  const stippled=p=>(p.profile?.effect||this.appearance)==='dither' || !!(p.profile||visualSettings).ditherTransparency || p.id==='recent';
+  const stippled=p=>(p.profile??single).screenShader==='dither' || !!(p.profile||visualSettings).ditherTransparency || p.id==='recent';
   const draw = (p) => {
     const settings=p.profile||visualSettings;
+    bindMaterial(p.profile??single,p);
     gl.uniform1i(this.uniforms.viewOwner,maskSingle?1:mixed?p.owner:0);
     gl.uniform1i(this.uniforms.appearance,appearanceIndex(p.profile?.effect||this.appearance));
     gl.uniform3fv(this.uniforms.lightDirection,lightDirection(settings));
@@ -107,6 +114,9 @@ export function renderPackets(packets, context) {
       if (p.opacity > 0 && translucent(p) && !stippled(p)) {
         const size = p.type === gl.LINES ? 18 : 27,
           data = p.target.data;
+        // Sort by projected depth but retain source coordinates for material patterns.
+        const shader=p.profile??single;
+        const keepLocal=usesPattern(shader);
         for (let i=(p.first??0)*9,end=i+(p.count??p.target.count)*9; i<end; i+=size) {
           const vertices = [];
           let depth = 0;
@@ -118,9 +128,10 @@ export function renderPackets(packets, context) {
             const center=localPoint.map(v=>Math.floor(v+.5));
             const point=p.fixedShape?transformPoint(center,p).map((v,a)=>v+(localPoint[a]-center[a])*(p.modelScale??1)):transformPoint(localPoint,p);
             depth += this.project(point)[2];
-            vertices.push(...point, ...transformPoint(Array.from(data.slice(j+3,j+6)),{rotation:p.fixedShape?undefined:p.rotation}),...data.slice(j+6,j+9));
+            if(keepLocal)vertices.push(...data.subarray(j,j+9));
+            else vertices.push(...point, ...transformPoint(Array.from(data.slice(j+3,j+6)),{rotation:p.fixedShape?undefined:p.rotation}),...data.slice(j+6,j+9));
           }
-          primitives.push({ p, vertices, depth: depth / (size / 9) });
+          primitives.push({ p, vertices, keepLocal, depth: depth / (size / 9) });
         }
       }
     primitives.sort((a, b) => a.depth - b.depth);
@@ -131,24 +142,27 @@ export function renderPackets(packets, context) {
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(!!custom);
-    let run = null,
+    let run = null,keepPose=false,
       vertices = [];
     const flush = () => {
       if (!run) return;
       this.upload(this.transparentBuffer, new Float32Array(vertices));
-      draw({ ...run, target: this.transparentBuffer,first:0,count:this.transparentBuffer.count, breathe: 1, pulse: 0, rotation:IDENTITY,modelScale:1,offset:[0,0,0],fixedShape:false });
+      const pose=keepPose?{}:{breathe:1,pulse:0,rotation:IDENTITY,modelScale:1,offset:[0,0,0],fixedShape:false};
+      draw({...run,...pose,target:this.transparentBuffer,first:0,count:this.transparentBuffer.count});
     };
     for (const primitive of primitives) {
       const p = primitive.p;
       if (
         !run ||
+        (primitive.keepLocal && (run.rotation!==p.rotation || run.offset!==p.offset || run.modelScale!==p.modelScale ||
+          run.breathe!==p.breathe || run.pulse!==p.pulse || run.fixedShape!==p.fixedShape)) ||
         run.type !== p.type || run.wire !== p.wire ||
         run.opacity !== p.opacity ||
         run.unlit !== p.unlit || run.positionalLighting !== p.positionalLighting || run.profile !== p.profile || run.owner !== p.owner
       ) {
         flush();
         vertices = [];
-        run = p;
+        run = p;keepPose=primitive.keepLocal;
       }
       vertices.push(...primitive.vertices);
     }

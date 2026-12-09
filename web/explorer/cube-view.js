@@ -393,6 +393,7 @@ export class PackingCube extends Renderer {
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.selectMaterials();
     gl.useProgram(this.program);
     gl.uniform1f(this.uniforms.cameraDistance,this.perspective ? CAMERA_DISTANCE : 0);
     gl.uniformMatrix3fv(this.uniforms.orientation, false, this.orientation);
@@ -441,6 +442,7 @@ export class PackingCube extends Renderer {
   }
   destroy() {
     this.destroyed=true;
+    if(this.shaderFrame)cancelAnimationFrame(this.shaderFrame);
     this.geometry?.dispose();
     this.orbitController?.dispose();
     this.stopOrbitToggle?.();
@@ -458,7 +460,7 @@ export class PackingCube extends Renderer {
     this.asciiPass?.destroy();
     this.ditherPass?.destroy();
     this.viewEffectsPass?.destroy();
-    this.gl.deleteProgram(this.program);
+    this.disposePrograms();
     this.host.replaceChildren();
   }
 }

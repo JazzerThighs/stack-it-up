@@ -56,6 +56,53 @@ startup choices. Keep startup-policy tests separate from this scenario fixture.
 The gear opens the same navigator in all four modes. Family Explorer & Solver contains demo playback, visible cubes, color assignment and model export. Both games can edit Explorer preferences before loading the packing data. Export and Choose Packing load the controller when needed. Shared input, theme and appearance editors have one home. Standalone Explorer retains its own settings surface.
 The Stack It Up queue pool is a device preference for the next game. The choose-next option travels with the saved game. New Game opens a separate draft of the game rules and queue choices. Cancel discards the draft. Start applies the selected rules once.
 
+## Wrong shapes in Stack It Up
+
+On **Active (Game)** or **Reconstructed pieces (Game)**, set **Detected whole tetracubes** to **Whole Tetrominos / Retained Shapes**. **Show wrong shapes as whole tetrominos** starts checked to preserve the previous appearance. Uncheck it to use fragment styling for incorrect shapes. Choose individual cubies or solids under **Cubie fragments**. Retained mode uses separate cubies for an incorrect whole shape.
+
+Active checks the queued piece, including either mirror for J/L and S/Z free choices. When the game supplies five or six active cubies, the matching four form the piece and spare cubies keep their fragment styling. If more than one shape fits, hover or focus a placement choice to preview its exact four cubies.
+
+Reconstructed pieces use their own allowed shapes regardless of whether the current piece is complete. The whole-piece outline merge applies only to accepted shapes. The separate same-set and across-set merge controls still apply to fragments. For individual outlines, enable outlines for fragments and leave same-set merging off.
+
+## Combining shaders
+
+Open **Settings > Cube Appearances**, choose a view and open **Shader gallery**. The Combinations category replaces all four stages. Switch the gallery category to change just one stage. For example, choose **Arcade cabinet** and then change Surface shader to **Wood grain**. The CRT screen and EGA colors stay in place. The [gallery samples](../web/ui/shader-gallery.png) use a fixed scene so you can compare effects. Your own lighting, palette and tuning affect the live result.
+
+Use **Shader combinations** for precise control. Each view has four stages.
+
+| Stage | Examples | Controls |
+| --- | --- | --- |
+| Surface shader | Crystal, Chrome, Velvet, Marble, Aurora, Hammered copper | Surface strength, pattern coordinates and scale |
+| Illustration shader | Hologram, Crosshatching, Stained glass, Ink wash, Circuit board | Illustration strength, ink density, drawing ink and paper for print styles |
+| Color processing | Game Boy green, Cyanotype, Heat vision, Film noir, Depth gradient | Color processing strength |
+| Screen shader | CRT, VHS, Braille, Neon glow, Mosaic, Oil paint | Screen detail size and strength. ASCII and Dithered have dedicated controls. |
+
+Try **Crystal** under Surface shader and **Hologram** under Illustration shader to recreate the last example below.
+
+![One angular T piece with Default, Crystal, Hologram, and both effects combined](shader-combinations.png)
+
+From left to right, the same angular T piece uses Default, Crystal, Hologram, and Crystal with Hologram. These samples were rendered directly with the app's shaders in ANGLE.
+
+**Shader preset** on the view page selects a complete set of stages and keeps the tuning values. Custom indicates a combination without a named preset. Older saved shader selections load as equivalent presets. **Reset this view** restores all appearance defaults for that view.
+
+- Surface strength and illustration strength blend each stage independently. Crystal simulates facets and reflected light without changing the model geometry.
+- Animation speed starts at zero. Increase it for Hologram, Plasma, Lava lamp, Aurora, Water caustics, Galaxy, VHS or Ripple glass. The system reduced-motion preference pauses these animations.
+- Piece coordinates keep the pattern on a moving piece. Cubie coordinates repeat it on each cell. Cube coordinates follow the playfield. Screen coordinates hold the pattern still as the cube turns.
+- Pattern scale, rotation and seed affect both Crystal and Hologram. Turn off **Keep piece hues** to choose a filter color and its influence. Brightness and contrast apply to the combined shading.
+- Duotone maps shadow and highlight values to **Drawing ink** and **Paper**. Use **Hue shift angle** for Hue shift, or choose **Color splash target** to keep one family of hues in an otherwise grayscale scene.
+- The Outlines and Wireframes pages have separate switches to apply the model shader to those lines. Model opacity remains on the Transparency page.
+
+For startup overrides, the following example gives the active piece both effects with slow animation.
+
+```js
+active: {
+  surfaceShader: 'crystal',
+  illustrationShader: 'hologram',
+  shaderSpeed: 0.5,
+  shaderSpace: 'piece'
+}
+```
+
 ## Cube appearance palettes
 
 Settings > Cube Appearances groups Active (Game), Reconstructed pieces (Game), Stack (Game), Family Explorer, Family Explorer outer cubes, Start Cube (2 Packing), and Target Cube (2 Packing). Each page has a Color palette selector above the composition controls. Presets are authored in web/render/palette-presets.js; individual color edits show Custom. Selecting a preset affects only that view and is saved with its appearance profile. Standard Tetris is the startup palette; saved preferences still take precedence.

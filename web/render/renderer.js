@@ -1,9 +1,11 @@
+import {materialUniforms} from './materials.js';
+import {shaderFields} from './shader-settings.js';
 import {controlSettings} from '../input/control-settings.js';
 import {getViewAppearance,hasViewAppearance,withViewAppearance,subscribeViewAppearance,appearanceViewFor} from '../ui/view-appearance.js';
 import {retainedStack} from './retained-stack.js';
 import {extraCubieColor} from './extra-colors.js';
-import {assemblyKind,assemblyUsesSolids} from './assembly.js';
-import {identifyMask} from '../explorer/family-exploration.js';
+import {assemblyUsesSolids} from './assembly.js';
+import {activeAssembly,activeGroups} from './active-assembly.js';
 import {sliceForTurn,animateSlices} from '../explorer/exploration-mesh.js';
 import {displaySettings} from '../ui/display-settings.js';
 import {angularPiece} from './angular-mesh.js';
@@ -23,7 +25,7 @@ import {compositeParts} from "./piece-mesh.js";
 import { S } from "../engine/snapshot.js";
 import { sceneDecorations } from "./decorations.js";
 import { renderPackets } from "./pipeline.js";
-import { VS, FS } from "./shaders.js";
+import { VS, fragmentFor, materialKey } from "./shaders.js";
 import {
   colors,
   faceLabels,
@@ -111,8 +113,9 @@ class Renderer {
     this.stopViewAppearance=subscribeViewAppearance((id,field,activated)=>{
       const own=appearanceViewFor(this.displayId);
       if(own?own!==id && !(own==='family' && id==='familyOuter' && this.explode?.enabled):this.session||!['active','stack','reconstructed'].includes(id) || (id==='reconstructed' && (this.isStack || this.state?.freePlacement)))return;
+      if(!field || ['effect','surfaceShader','illustrationShader','colorProcessing'].includes(field))this.materialLayout=null;
       const rebuildActiveOutline=(id==='active'||id==='reconstructed') && ['wireMergeWhole','wireMergeSet','outlineWhole','outlineFragments','outlineExtras'].includes(field);
-      if(!rebuildActiveOutline&&!activated&&field&&(/^(outline|opacity|wire|light|ascii|dither|transparency)/.test(field)||['effect','size','opacity','explodeSpacing','explodeOuterGrids','explodeMenus'].includes(field))){this.requestDraw();return;}
+      if(!rebuildActiveOutline&&!activated&&field&&(Object.hasOwn(shaderFields,field)||/^(outline|opacity|wire|light|ascii|dither|transparency)/.test(field)||['effect','size','opacity','explodeSpacing','explodeOuterGrids','explodeMenus'].includes(field))){this.requestDraw();return;}
       this.stackEvent=null;this.explorationSignature=null;
       if(this.sourceMesh)this.setMesh(this.sourceMesh);
       if(this.cells||this.state)this.setState(this.cells||this.state,this.currentAnimation||this.animation);
@@ -128,12 +131,36 @@ class Renderer {
       catch (error) { graphicsNotice("Graphics recovery failed. Try Reset graphics."); console.error(error); }
     });
   }
-  initializeProgram() {
+  selectMaterials(){
+    const view=appearanceViewFor(this.displayId);
+    // Settings changes invalidate the key. Layout changes can also reveal
+    // another profile without changing any settings.
+    const layout=[view,this.explode?.enabled,this.combined,this.isStack,!!this.state?.[S.FLOATING]].join(':');
+    if(this.materialLayout===layout)return;
+    const ids=view?[view,...(this.explode?.enabled?['familyOuter']:[])]:
+      this.isStack?['stack']:['active',...(this.combined?['stack']:[]),...(this.state?.[S.FLOATING]?['reconstructed']:[])];
+    const key=materialKey(ids.map(id=>getViewAppearance(id)));
+    this.initializeProgram(key);
+    this.materialLayout=layout;
+  }
+  disposePrograms(){
+    for(const {program} of this.programs.values())this.gl.deleteProgram(program);
+    this.programs.clear();
+    this.materialLayout=null;
+  }
+  initializeProgram(key='') {
+    this.programs??=new Map();
+    if(this.programs.has(key)){
+      const entry=this.programs.get(key);
+      this.programs.delete(key);this.programs.set(key,entry);
+      this.program=entry.program;this.uniforms=entry.uniforms;
+      return;
+    }
     const gl = this.gl;
     this.program = gl.createProgram();
     for (const [type, source] of [
       [gl.VERTEX_SHADER, VS],
-      [gl.FRAGMENT_SHADER, FS],
+      [gl.FRAGMENT_SHADER, fragmentFor(key)],
     ]) {
       let shader = gl.createShader(type);
       gl.shaderSource(shader, source);
@@ -147,11 +174,17 @@ class Renderer {
     if (!gl.getProgramParameter(this.program, gl.LINK_STATUS))
       throw Error(gl.getProgramInfoLog(this.program));
     this.uniforms = Object.fromEntries(
-      ["outlineMode","solidDepth","outlineDepth","outlineRadius","wireModelAlpha","wireWidth","wireColor","wireFollowShader","wireAlpha","viewOwner", "mixedEffects", "transparencyGrain", "transparencyResponse", "gameboyLighting", "fixedShape", "ditherSeed", "modelRotation", "modelScale", "modelOffset", "screenDoor", "orientation", "scale", "unlit", "opacity", "breath", "surfacePulse", "cameraDistance", "appearance", "pixelRatio", "lightDirection", "lightIntensity", "lightAmbient", "ditherLevels", "ditherSize", "ditherContrast", "ditherMidpoint"].map((n) => [
+      [...materialUniforms,"outlineMode","solidDepth","outlineDepth","outlineRadius","wireModelAlpha","wireWidth","wireColor","wireFollowShader","wireAlpha","viewOwner", "mixedEffects", "transparencyGrain", "transparencyResponse", "gameboyLighting", "fixedShape", "ditherSeed", "modelRotation", "modelScale", "modelOffset", "screenDoor", "orientation", "scale", "unlit", "opacity", "breath", "surfacePulse", "cameraDistance", "appearance", "pixelRatio", "lightDirection", "lightIntensity", "lightAmbient", "ditherLevels", "ditherSize", "ditherContrast", "ditherMidpoint"].map((n) => [
         n,
         gl.getUniformLocation(this.program, n),
       ]),
     );
+    this.programs.set(key,{program:this.program,uniforms:this.uniforms});
+    if(this.programs.size>6){
+      const oldest=this.programs.keys().next().value;
+      gl.deleteProgram(this.programs.get(oldest).program);
+      this.programs.delete(oldest);
+    }
   }
   restoreGraphics() {
     const gl = this.gl;
@@ -163,7 +196,7 @@ class Renderer {
     this.outlineMask?.destroy();this.outlineMask=null;
     this.asciiPass?.destroy(); this.ditherPass?.destroy(); this.viewEffectsPass?.destroy();this.viewEffectsPass=null;
     this.asciiPass = this.ditherPass = null;
-    gl.deleteProgram(this.program);
+    this.disposePrograms();
     this.initializeProgram();
     this.buffers.clear();
     this.contextLost = false;
@@ -243,7 +276,7 @@ class Renderer {
     this.upload(this.overlaps, new Float32Array(vertices));
   }
   setState(s, animation = null) {
-    if(!this._appearanceScope){getViewAppearance('active',this);this.onState?.(s,animation);}
+    if(!this._appearanceScope){getViewAppearance('active',this);this.onState?.(s,animation,this.preview);}
     if(!this._appearanceScope&&hasViewAppearance('active'))return withViewAppearance('active',this,()=>{this._appearanceScope=true;try{return this.setState(s, animation);}finally{this._appearanceScope=false;}});
     this.gridKey = null;
     this.state = s;
@@ -276,26 +309,24 @@ class Renderer {
     let assembledMask=0;
     this.activeKinds=Array(27).fill('cubies');
     if(!this.isStack) {
-      const groups=new Map();
-      for(let i=0;i<27;i++)if((s[S.ACTIVE]|s[S.FLOATING])&(1<<i)) {
-        const floating=!!(s[S.FLOATING]&(1<<i));
-        const id=floating?(s.rebuildIds?.[i]?'rebuild:'+s.rebuildIds[i]:s[S.BAND_IDS+i]?'band:'+s[S.BAND_IDS+i]:'extra:'+i):'current';
-        groups.set(id,(groups.get(id)||0)|(1<<i));
-      }
-      for(const [id,mask] of groups) {
-        const rebuilt=separateRebuild && id!=='current';
+      const activeProfile=getViewAppearance('active');
+      for(const [id,mask] of activeGroups(s,activeProfile,this.preview)) {
+        const current=id==='current'||id==='spare';
+        const rebuilt=separateRebuild && !current;
         styleGroup(rebuilt,()=>{
-          const outline=getViewAppearance(rebuilt?'reconstructed':'active');
-          const category=id.startsWith('extra:')?'wireExtras':identifyMask(mask)?'wireWhole':'wireFragments';
+          const outline=rebuilt?getViewAppearance('reconstructed'):activeProfile;
+          const extra=id.startsWith('extra:');
+          const assembly=activeAssembly(s,mask,current,extra,outline,displaySettings.activePieces);
+          const category=extra?'wireExtras':assembly.whole?'wireWhole':'wireFragments';
           for(let i=0;i<27;i++)if(mask&(1<<i))cellGroups[i]=[category,mask,i];
-          const kind=typeof displaySettings.activePieces==='string'&&!s.freePlacement&&id==='current'&&(s[S.ACTIVE]&(1<<13))?'solids':assemblyKind(displaySettings.activePieces,!!identifyMask(mask),id.startsWith('extra:'));
+          const kind=typeof displaySettings.activePieces==='string'&&!s.freePlacement&&current&&(s[S.ACTIVE]&(1<<13))?'solids':assembly.kind;
           for(let i=0;i<27;i++)if(mask&(1<<i))this.activeKinds[i]=kind;
           if(kind!=='whole')return;
           assembledMask|=mask;
           const board=Array.from({length:27},(_,i)=>mask&(1<<i)?((s[S.FLOATING]&(1<<i))?(s[S.REBUILD_COLORS+i]||1):activePieceColor(s[S.PIECE],s[S.ACTIVE],i)):0);
           const palette=colors.slice();if(!(mask&s[S.ACTIVE])&&!board.some((c,i)=>c&&s[S.REBUILD_COLORS+i]))palette[1]='#ffffff';
           let parts;
-          if(typeof displaySettings.activePieces==='object'&&!identifyMask(mask)&&s.floatingShapes&&id!=='current'){
+          if(typeof displaySettings.activePieces==='object'&&!assembly.whole&&s.floatingShapes&&!current){
             const retainedState=new Uint32Array(54);retainedState.set(board);retainedState.fill(1,27);
             retainedState.stackShapes=s.floatingShapes.map((p,i)=>mask&(1<<i)?p:null);
             parts=[retainedStack(retainedState,this.cellGenerator,this.modelShape,'retained',palette).mesh()];
@@ -315,7 +346,7 @@ class Renderer {
           let mesh;
           if(animation?.kind==='turn') {
             this.activeSliceCache??=new Map();
-            const key=[mask,this.modelShape,board.join(','),palette.join(','),jellyStyleKey(),animation.move,displaySettings.activePieces?.fragments==='whole'?JSON.stringify(s.floatingShapes):''].join(':');
+            const key=[mask,this.modelShape,board.join(','),palette.join(','),jellyStyleKey(),animation.move,!assembly.whole?JSON.stringify(s.floatingShapes):''].join(':');
             if(!this.activeSliceCache.has(key)){if(this.activeSliceCache.size>=64)this.activeSliceCache.delete(this.activeSliceCache.keys().next().value);this.activeSliceCache.set(key,sliceForTurn(parts,animation.move));}
             mesh=animateSlices(this.activeSliceCache.get(key),animation.move,animation.t);
           } else mesh=joinMeshes(parts);
@@ -468,6 +499,7 @@ class Renderer {
     gl.clearStencil(0);
     gl.disable(gl.STENCIL_TEST);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    this.selectMaterials();
     gl.useProgram(this.program);
     // Canvas bounds exclude the HUD and toolbar in both viewing modes.
     const margin = controlSettings.showArrows ? 6.4 : 5.8;

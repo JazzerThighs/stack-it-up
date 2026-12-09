@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {createBrowserFixture} from './fixtures/browser.mjs';
+import {activeAssembly,activeGroups} from '../web/render/active-assembly.js';
+import {pieces} from '../web/engine/pieces.js';
 import {createGameFacemaps} from '../web/ui/face-map.js';
 import {getViewAppearance,setViewAppearance} from '../web/ui/view-appearance.js';
 import {createFamilyFacemaps} from '../web/explorer/family-facemaps.js';
@@ -18,6 +20,73 @@ const wasm=readFileSync(new URL('../target/wasm32-unknown-unknown/release/cube_s
 const engine=adaptTransport((await WebAssembly.instantiate(wasm)).instance.exports);
 engine.game_init(123);
 const coordinates=engine.snapshot(), ids=Array.from({length:27},(_,i)=>i);
+// Derive mirror cases from the native game's own grids and shape templates.
+{
+  const profile={whole:'whole',fragments:'solids',showWrongShapes:0};
+  const state=engine.snapshot();
+  for(const [required,mirror,free] of [[3,4,10],[4,3,10],[5,6,11],[6,5,11]]){
+    for(let face=0;face<6;face++){
+      let mask=0;
+      for(let i=0;i<9;i++)if(state[S.SHAPES+required-1]&(1<<i))mask|=1<<state[S.FACE_CELLS+face*9+i];
+      for(const piece of [required,mirror,free]){
+        state[S.PIECE]=piece;
+        assert.equal(activeAssembly(state,mask,true,false,profile).whole,piece!==mirror,'face '+face+' piece '+piece);
+      }
+      state[S.PIECE]=mirror;
+      state[S.FLOATING]=mask;
+      state.rebuildIds.fill(0);state.groupRequirements.fill(0);
+      for(let i=0;i<27;i++)if(mask&(1<<i)){state.rebuildIds[i]=7;state.groupRequirements[i]=1<<(required-1);}
+      assert.equal(activeAssembly(state,mask,false,false,profile).whole,true);
+      const moved=landedState(state,face);
+      assert.equal(activeAssembly(moved,moved[S.FLOATING],false,false,profile).whole,true);
+      state.groupRequirements.fill(1<<(mirror-1));
+      assert.equal(activeAssembly(state,mask,false,false,profile).kind,'solids');
+      state.groupRequirements.fill(1<<17);
+      assert.equal(activeAssembly(state,mask,false,false,profile).whole,true);
+    }
+  }
+  const middleL=(1<<9)|(1<<12)|(1<<15)|(1<<16);
+  state[S.PIECE]=10;
+  assert.equal(activeAssembly(state,middleL,true,false,profile).whole,false);
+  state.gameplayRules=(1<<14)|(1<<15);
+  assert.equal(activeAssembly(state,middleL,false,false,profile).whole,false);
+  state.gameplayRules=1<<14;
+  assert.equal(activeAssembly(state,middleL,false,false,profile).whole,true);
+  state[S.FLOATING]=0;
+  state.gameplayRules=1<<23;
+  for(const piece of pieces.filter(p=>p.spatial)){
+    state[S.PIECE]=piece.id;
+    for(const mask of piece.placements){
+      assert.equal(activeAssembly(state,mask,true,false,profile).whole,true);
+      state.groupRequirements.fill(1<<(piece.id-1));
+      assert.equal(activeAssembly(state,mask,false,false,profile).whole,true);
+      state.groupRequirements.fill(1<<(piece.id===8?8:7));
+      assert.equal(activeAssembly(state,mask,false,false,profile).whole,false);
+    }
+    // Pad each legal orientation to the actual center/edge/corner inventory.
+    // Branch receives six cubies and the two screws receive five.
+    for(const mask of piece.surfacePlacements){
+      const missing=piece.surfaceInventory.slice();
+      const type=i=>[Math.floor(i/9),Math.floor(i/3)%3,i%3].filter(x=>x!==1).length-1;
+      for(let i=0;i<27;i++)if(mask&(1<<i))missing[type(i)]--;
+      let inventory=mask;
+      for(let i=0;i<27;i++)if(!(mask&(1<<i)) && missing[type(i)]>0){
+        inventory|=1<<i;missing[type(i)]--;
+      }
+      assert.deepEqual(missing,[0,0,0]);
+      state[S.ACTIVE]=inventory;
+      const groups=activeGroups(state,profile);
+      assert(piece.surfacePlacements.includes(groups.get('current')));
+      assert.equal(groups.get('spare'),inventory^groups.get('current'));
+      assert.equal(activeGroups(state,profile,mask).get('current'),mask);
+    }
+  }
+  state[S.PIECE]=8;state[S.ACTIVE]=16921; // left screw with a spare center
+  assert.equal(activeGroups(state,profile).has('spare'),false);
+  assert.equal(activeGroups(state,{...profile,showWrongShapes:1}).get('current'),537);
+  console.log('PASS: Branch and both screws with spare active cubies, previews and reconstruction restrictions.');
+
+}
 for(const labels of [moveLabels,NOTATION]){
   for(const [slice,face] of [['M','L'],['E','D'],['S','F']]){
     for(const prime of [false,true]){
