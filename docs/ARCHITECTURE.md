@@ -1,220 +1,97 @@
-# Architecture
+# Application architecture
 
-The current game and packing explorer are the reference application. There is no second JavaScript implementation of the game rules. See [the implementation plan](IMPLEMENTATION_PLAN.md) for planned improvements; this page describes the current structure.
+Stack It Up has **four screens, two browser entry pages and one Rust workspace**. The embedded Explorer and Solver share a mounted application. The two games have separate boards. Rendering, appearance, input preferences and many UI components are shared. The [development guide](DEVELOPMENT.md) lists commands, generated files and tests.
 
-## Computation and transport
+## Entry points and lifetimes
 
-`crates/puzzle-core` is the deterministic Rust library. `engine/game.rs` owns commands, history and predictions; `engine/state.rs` owns state transitions; `engine/gravity.rs` owns clearing and settling. Tables and coordinate conventions are separate modules. `mesh.rs` supplies connected geometry. The library has no browser or filesystem dependencies.
+| Entry | Startup and mode | Long-lived state |
+| --- | --- | --- |
+| `/` and `/#solver` | [boot.js](../web/boot.js) imports [app.js](../web/app.js). [Application tabs](../web/ui/view-switching.js) route Explorer to `family` and Solver to `practice`. | A single [mount](../web/explorer/mount.js) fetches Explorer HTML, attaches a shadow root, removes the standalone settings panel and reuses `host.explorerReady`. |
+| `/#game` | Start the integrated shell on Stack It Up. | The main engine, game session, renderers, command controller and autosave survive screen switches. |
+| `/#free-placement` | Start the same shell on Free Placement. | Its controller creates the game renderers and starts the board on first use. Returning reuses the board. |
+| `/explorer/index.html` | [script.js](../web/explorer/script.js) initializes against the document. | Standalone settings and mode selection enable family, practice and catalog browsing. |
 
-The root `cube-stack` crate is the compatibility facade. `src/abi.rs` exports commands and buffers to Wasm. `src/lib.rs` re-exports the core modules so existing Rust clients and integration tests retain their imports. The browser artifact remains `cube_stack.wasm`.
+The fragments choose the **initial** screen. [Startup progress](../web/ui/startup.js) tracks engine, graphics, local save and Explorer readiness. Integrated startup initializes the main engine even when a packing is visible. Game-first links defer the Explorer data load. A mount failure clears the cached promise for retry. A selection revision prevents a superseded mount from changing the active screen. Hiding a screen and leaving an Explorer mode have different lifecycles.
 
-`web/engine/transport.js` marshals commands and copies exported buffers before retaining them. It imports only the ABI constants and has no rendering or storage dependencies. Snapshot/event layouts originate in `data/engine-abi.json`. Run `node tools/generate-abi.mjs` after editing that schema; it generates `src/abi_layout.rs`, `web/engine/snapshot.js` and its TypeScript declarations. The generator rejects overlaps, gaps, invalid ranges and duplicate names. The ABI is documented in [ABI.md](ABI.md). `web/engine/presentation.js` decorates transport with shape provenance, solid orientations and visual undo history. `web/engine/wasm.js` remains the compatibility facade and supplies live appearance settings to mesh requests. Forecast workers use transport directly. Rule state, RNG, undo and forecasts remain in the computational layer; visual positions never update game rules.
+## Rules, coordinates and transport
 
-`data/pieces.json` generates the Rust catalog and `web/engine/pieces.js` using `tools/generate-pieces.mjs`. Do not edit generated catalogs directly.
+[stack-it-up-core](../crates/puzzle-core/src/lib.rs) owns deterministic rules and mesh generation. The root [cube-stack crate](../src/lib.rs) re-exports the core for Rust consumers. [src/abi.rs](../src/abi.rs) owns the browser-facing App, a Stack It Up `Game`, a separate Free Placement `State` and reusable buffers. Release builds produce `cube_stack.wasm`.
 
-## Browser application
+Paths in the following table are relative to [the engine directory](../crates/puzzle-core/src/engine/).
 
-Settings use shared editor-style navigation in `web/ui/settings-browser.js`: a search field, persistent category list, active-category indication and result breadcrumbs. Game and explorer page owners supply their existing category trees and retain the actual control nodes, listeners and fieldset dependencies. Search is local to the selected scope; the new-game dialog restricts its categories and search to rules. Responsive navigation and row styles live in the shared settings components and the generated settings stylesheet sources. Schemas remain the source for generated controls; adding a category in a page owner automatically adds its navigation entry.
-
-| Location | Current responsibility |
+| File | Responsibility |
 | --- | --- |
-| `web/app.js` | Application wiring, HUD, spawn animation and view switching |
-| `web/game/session.js` | Setup lifecycle, new-game engine configuration, shared-state codec/import and next-piece policy |
-| `web/ui/game-setup.js`, `web/ui/session.js` | Collect setup controls and bind session dialogs; delegate state transitions to the model |
-| `web/game/controller.js` | Command admission, transaction snapshots, async ownership and undo dispatch; no DOM/render imports |
-| `web/ui/game-effects.js` | Command messages, animation sequencing, focus and renderer cleanup |
-| `web/input/` | Picking and gesture lifecycle |
-| `web/input/bluetooth-cube.js`, `web/ui/bluetooth-controls.js` | GAN face-turn queue, gyro calibration and pairing controls; see `BLUETOOTH.md` |
-| `web/ui/` | Settings, controls and animation choreography |
-| `web/render/` | Geometry, shaders, cameras, buffers and rendering passes |
-| `web/engine/forecast-*` | Forecast/search worker orchestration |
-| `web/explorer/data-*` | Catalog access, filtering and data worker |
-| `web/explorer/model.js` | Permutations, coordinate transforms, family correspondence and matching |
-| `web/explorer/spatial-explorer.js` | Spatial exploration model and session behavior |
-| `web/explorer/*controller.js` | Explorer interaction and view orchestration |
-| `web/explorer/family-session.js` | Encountered-packing ledger and bounded lookup/path caches |
-| `web/workers/task.js` | Single-job worker ownership, cancellation and late-result isolation |
-| `web/workers/rpc.js` | Persistent worker request routing, failure settlement and disposal |
-| `web/workers/latest-request.js` | Latest-request tokens for stale UI-result exclusion |
-| `web/explorer/retained-pieces.js` | Retained piece geometry and motion resources |
-| `web/explorer/cube-view.js`, `views.js` | Explorer rendering integration and playback lifecycle |
+| `coordinates.rs`, `tables.rs` | Cell indices, face conventions, move permutations, mask inventories, fallback tiers and separation ranking |
+| `state.rs` | Board, identity, queue, RNG, spawn decisions, locks, automatic chains and event recording |
+| `game.rs` | Command admission, history, hold, turn previews, ambiguous choices and core confirmation |
+| `rules.rs`, `gravity.rs` | Configured release policy, simultaneous plane clears, gravity direction, layers, components and cascades |
+| `modes.rs`, `release.rs` | Fragment and whole-group reconstruction, admissible shapes, selection, older band and release behavior |
+| `sharing.rs` | Version selection, semantic validation and migration of native saves |
 
-The explorer reuses game rendering primitives but has a separate domain model. Physical-piece identities and family invariants must not be confused with presentation colors.
+Cells use `x * 9 + y * 3 + z`. Cell 13 is the core. Preserve the distinction between **catalog space**, the **packing display frame** and the **game frame**. [displayIndex](../web/explorer/model.js) maps catalog `(x,y,z)` to `(2-z,2-x,y)` by a proper rotation. The Game and Explorer cameras differ by a half turn around Y. [coordinates.js](../web/engine/coordinates.js) owns `flipCameraFrame`, both label arrays and `notationMove` / `formatMove`. Translate at the notation boundary to keep M like L, E like D and S like F while preserving numeric moves in history.
 
-## Command ownership
+[Transport](../web/engine/transport.js) copies linear-memory results and attaches group IDs, requirements, rule metadata and undo eligibility. [Presentation](../web/engine/presentation.js) wraps commands with visual history, solid rotations and [stack provenance](../web/engine/stack-shapes.js). [wasm.js](../web/engine/wasm.js) exposes the composed adapter with live mesh tuning. Forecast workers use transport directly. See [ABI and saves](ABI.md) for independent version numbers and the Free Placement transfer layout.
 
-`createGameController` receives engine/state getters, busy/setup/lock guards and presentation effects. It owns turns, holds, choices, band locks, core preview/placement, debug-piece changes, forecast steps and undo. Accepted async commands capture before/after state and events once, hold ownership until their effects finish, and release it even when an animation fails. The engine mutation is already committed; presentation failure does not silently roll it back. Forecast dispatch is restricted to its four supported action methods.
+## The two game loops
 
-`createGameEffects` translates those transactions into messages, renderer operations and focus changes. It does not mutate the engine. Existing input/context entry points in `app.js` delegate to the controller. Drag gestures still provide external busy state. `web/game/session.js` owns setup/started state and applies a plain configuration object collected by `web/ui/game-setup.js`. It also serializes and validates the existing version-1 shared-state envelope, delegates native validation to the engine and retains import undo. Dialog movement, clipboard access, messages and spawn animation remain UI effects. Session mutations observe command busy ownership. Local autosave still uses its separate existing persistence envelope; game/application view switching lives in `web/ui/view-switching.js`, and explorer history is owned by `CubeSession`.
+### Stack It Up
 
-`tests/game-controller.mjs` exercises command ownership and failure recovery using real Wasm and simple injected effects, without a DOM or renderer. `tests/game-session.mjs` checks deterministic configuration, setup isolation, share compatibility, rejected loads and import undo. Browser smoke tests verify the UI integration.
+1. [game-setup.js](../web/ui/game-setup.js) reads the configuration. [ui/session.js](../web/ui/session.js) manages the separate setup draft, live controls, share dialog and clipboard. [game/session.js](../web/game/session.js) owns setup status, rule application, queue policy and share encoding. [local-game.js](../web/ui/local-game.js) manages local recovery.
+2. Input and HUD events enter [game/controller.js](../web/game/controller.js). The controller checks busy, setup and lock conditions, applies the command, captures before/after state and events, then awaits presentation. The command stays owned until effects finish. Presentation failure releases ownership while the accepted mutation remains committed.
+3. [game-effects.js](../web/ui/game-effects.js) drives messages, focus and [animation sequencing](../web/ui/animations.js). Rule changes remain in the engine. The active view and stack view share the renderer, split/combined preferences and [facemap adapter](../web/ui/face-map.js).
+4. [forecast.js](../web/ui/forecast.js) posts exported state to a [worker](../web/engine/forecast-worker.js). [Search](../web/engine/forecast-search.js) tries native turns, pending choices, band locks and core placements, verifies a witness by replay and distinguishes a proven queue-order dead end from a search limit. Hold is outside that action set. [Forecast replay](../web/ui/forecast-replay.js) drives the live controller.
 
-## Explorer family sessions and path jobs
+### Free Placement
 
-`family-session.js` owns the full encountered-record ledger, its latest-50 display window, up to 256 lookup promises and 32 completed paths. Lookup keys include family, sorted masks and current filters; path keys preserve direction. These caches keep their existing controller-session lifetime across navigation. They contain catalog records and move lists, not GPU/history buffers. UI rendering remains in the spatial family controller; generated-packing undo checkpoints are delegated to `CubeSession`.
+[controller.js](../web/free-placement/controller.js) owns the current mask, pose, five previews, Hold, top-out, HUD and animation. [randomizer.js](../web/free-placement/randomizer.js) draws from the configured pool. [spawn.js](../web/free-placement/spawn.js) scans catalog placements and tries one automatic Hold replacement on failure. [settings.js](../web/free-placement/settings.js) persists rules and translates them to clear and gravity fields.
 
-`createWorkerTask` owns one path worker at a time. Replacement/cancellation rejects the old caller and terminates its worker; late messages cannot settle or terminate a newer job. Worker errors and postMessage failures release ownership. The no-Worker fallback is also logically cancellable, though JavaScript computation already running cannot be interrupted. Successful paths enter the session cache; cancelled/rejected jobs do not.
+[gestures.js](../web/free-placement/gestures.js) captures primary cube drags, [gesture-pose.js](../web/free-placement/gesture-pose.js) derives the centroid, bounded translation and snapped ghost, and [pose.js](../web/free-placement/pose.js) handles discrete axis buttons. Releasing a drag changes pose. **Place piece** invokes `free_game_place`, which checks the catalog mask and overlap, then calls the core's configured clear and gravity code. The controller consumes a copied result and event stream to animate and retain the correct surviving segments. The Stack It Up queue, undo and autosave are independent.
 
-`tests/family-session.mjs` checks cache/ledger behavior, including the case where an evicted failed lookup finishes after a replacement has entered the cache. `tests/worker-task.mjs` checks cancellation races with controlled workers. Packing-data requests use `createWorkerRpc`: IDs route concurrent replies, send failures remove their pending entry, worker errors reject all requests and close the client, and explicit disposal terminates the worker. Initialization failure also disposes the worker. `createPackingClient` keeps its existing methods and adds `dispose`; normal tab switching deliberately preserves the live client.
+## Explorer and Solver
 
-Spatial filter queries use `createLatestRequest` and validate freshness after each data await, including locked-family record validation. Stale results cannot replace current counts/status. This is logical result invalidation, not interruption of work already queued in the shared database worker. Family and practice path workers share the task owner.
+### Data and selection
 
-## Type checking
+[spatial-explorer.js](../web/explorer/spatial-explorer.js) binds the picker, resolves the initial line, and connects the data provider to [views.js](../web/explorer/views.js). [data-client.js](../web/explorer/data-client.js) opens the persistent [data worker](../web/explorer/data-worker.js). [data-store.js](../web/explorer/data-store.js) filters the index, looks up families, chooses pairs and caches decoded chunks. [The data guide](../data/README.md) covers the wire format and cache limits.
 
-Run `npm ci` after obtaining the source, then `npm run typecheck`. TypeScript 5.9.3 is pinned in the npm lockfile (Apache-2.0); it is a development-only dependency. `tsconfig.engine.json` strictly checks the actual JavaScript transport with JSDoc and no emitted code. It also compiles `tests/types/engine.ts`, including intentionally invalid calls that must remain compile errors.
+[packing-selection.js](../web/explorer/packing-selection.js) owns the catalog record, counts and position. Filter refresh can keep the working cube even if the record is excluded. An explicit selection can reload the same record. An `apply: false` adoption updates the picker without replacing the puzzle. Check request freshness after asynchronous lookups and before applying results.
 
-`web/engine/types.d.ts` defines snapshot metadata, events and explicit mesh options. The public transport type is inferred from its checked implementation. `tools/generate-wasm-types.mjs` derives numeric command signatures from the Rust exports into `wasm-exports.d.ts`; unsupported Rust signatures fail generation rather than silently becoming untyped. Run `npm run types:generate` after changing native signatures. Generated signature freshness is checked before compiling.
+[filter-counts.js](../web/explorer/filter-counts.js) defines ranges, presets and family transition categories. [filter-range-ui.js](../web/explorer/filter-range-ui.js) populates the picker. [family-exploration.js](../web/explorer/family-exploration.js) recognizes complete physical sets, respecting per-piece exclusions. [presentation.js](../web/explorer/presentation.js) aligns the official reference and assigns colors. Catalog source masks, moving physical IDs, detected letters and palette colors have distinct lifetimes.
 
-Presentation/provenance, game commands and explorer mode transitions are also included in this strict check. Type declarations describe the supported current engine, while existing runtime ABI and input validation remain active. A single cast at Wasm instantiation bridges JavaScript's generic exports object to the native interface; static types do not replace runtime compatibility tests.
+### Sessions, locks and playback
 
-## Tests and builds
+| Owner | Boundary |
+| --- | --- |
+| [view-controller.js](../web/explorer/view-controller.js) and [views.js](../web/explorer/views.js) | Mode transitions and DOM effects. Shared packing controls route to family, Start, Target or standalone catalog views. |
+| [cube-session.js](../web/explorer/cube-session.js) | Cells, history, retained initial geometry, checkpoints and cached turn branches. Recoloring preserves shared references and non-enumerable origins and rotations. |
+| [cube-view.js](../web/explorer/cube-view.js) | `PackingCube` input, generation checks, animation, geometry readiness, GPU state and notifications. |
+| [spatial-family-controller.js](../web/explorer/spatial-family-controller.js) | Reset/detected status, starter capture, independent shape and color locks, verified family playback, Demo and family GLB capture. `family-controller.js` re-exports this implementation. |
+| [family-session.js](../web/explorer/family-session.js) | Distinct encountered records, latest 50 for display, up to 256 lookup promises and 32 completed paths. Lookup keys include filters. Paths are directional. |
+| [model.js](../web/explorer/model.js) | Cube permutations, alignment by physical inventory, extras and target matching under 24 rotations. |
+| [playback-controller.js](../web/explorer/playback-controller.js) and [practice-path.js](../web/explorer/practice-path.js) | Solver admission, cancellation, constructive planning and path verification. No shortest-path guarantee. |
 
-Run `node tools/build.mjs` before focused browser suites. `node tools/test.mjs` reads the suite manifest in `tools/test-suites.json`; `all` is the full sequence. `npm run test:core`, `test:engine`, `test:game`, `test:explorer` and `test:render` are focused entry points.
+In [Explode](../web/explorer/explode/controller.js), one family session supplies seven projections. [scene.js](../web/explorer/explode/scene.js) handles placement and picking. [constraints.js](../web/explorer/explode/constraints.js) searches for completions, semi-packings, pivots and shared-shape Demo neighbors. A packer action can group many turns into one undo. The six outer menus constrain individual sets. Family locks instead pin the starter used for navigation and [retained surfaces](RetainedShapes.md).
 
-Native tests cover rules and geometry. `tests/engine-contract.mjs` uses the shipping browser adapter with real Wasm to check state invariants, preview purity, deterministic undo/redo, and the original unique-fit seed regression. The main game/explorer smoke tests share `tests/fixtures/browser.mjs` for DOM elements, WebGL buffers, frame queues and global installation. Options preserve app-specific input defaults, uniform locations and fetch behavior. The fixture offers `restore()` for isolated tests; application smoke runs remain separate processes because application modules retain global references and timers. It is intentionally a minimal contract mock, not a standards-complete DOM. `tests/browser-fixture.mjs` checks isolation, missing-control failures, bounded frame flushing and restoration. Specialized renderer tests retain their purpose-built mocks. Browser integration tests import actual modules with mock DOM/WebGL. They do not establish pixel correctness or GPU timing.
+### Worker ownership
 
-`tools/build.mjs` verifies the catalog, compiles Wasm, copies browser sources, builds local dataset assets and versions the distribution. `dist/` is generated. `tools/check-conflicts.mjs` scans source without requiring a Git repository.
+- [rpc.js](../web/workers/rpc.js) routes concurrent requests by ID. Failure or disposal rejects pending calls. [latest-request.js](../web/workers/latest-request.js) guards UI results without cancelling computation already in the data worker.
+- [task.js](../web/workers/task.js) owns a single replaceable job per instance. Family and practice paths use separate owners with the same [practice worker](../web/explorer/practice-worker.js). Replacement terminates the previous worker. The synchronous fallback can invalidate a result but cannot interrupt running code.
+- [geometry-client.js](../web/workers/geometry-client.js) keeps one running job and one replaceable queued request per connected packing view. [worker-geometry.js](../web/explorer/worker-geometry.js) checks revisions, keeps the last ready scene visible, gates turns on motion preparation and handles retry. Disposal terminates the worker before GPU cleanup.
+- [geometry-worker.js](../web/workers/geometry-worker.js) has a separate Wasm instance. [geometry-preparation.js](../web/workers/geometry-preparation.js) prepares pieces, closed fragments, motion partitions and on-demand export or outer-set data. Materialize hidden provenance and coverage before transfer. Send copies to keep cached arrays usable. Geometry has a synchronous fallback. Catalog initialization itself requires workers.
 
-## Making a change
+## Rendering and export
 
-1. Locate the owner above; read the relevant module and focused tests rather than loading every app file.
-2. Change rules in the core, transport in the adapter, and presentation in the browser. Keep predictions and actual commands on the same rule path.
-3. Version ABI or saved-state changes deliberately and preserve supported old state readers.
-4. Run the relevant focused suite after rebuilding changed Wasm. Run the full suite before release and report failures explicitly.
-5. Update this map when responsibility moves. Future architecture proposals belong in the plan, not in descriptions of shipped behavior.
+[renderer.js](../web/render/renderer.js) assembles game geometry. [exploration-mesh.js](../web/explorer/exploration-mesh.js) and [retained-pieces.js](../web/explorer/retained-pieces.js) build packing geometry. [active-assembly.js](../web/render/active-assembly.js) determines the active, spare and reconstructed groups for both the game view and facemaps. A preview can select a specific four-cell assembly. This drawing policy never decides whether a placement is legal.
 
-## Packing selection policy
+[Piece meshes](../web/render/piece-mesh.js) support Angular (Tengen), native [Jelly](../crates/puzzle-core/src/mesh.rs), Gameboy and [extruded text](../web/render/text-mesh.js). Size connected surfaces before tessellation. Scale discrete models around their own cells. [cell-fragments.js](../web/render/cell-fragments.js) and [slice-mesh.js](../web/render/slice-mesh.js) prepare closed cuts with color and coverage. Reuse cached geometry and transform prepared buffers for turns. Game placement, clears and hover geometry have separate main-thread paths.
 
-`web/explorer/packing-selection.js` owns the current catalog record, matching position/counts, query anchoring and the decision to retain or replace a selection. Filter refreshes retain the selected record when it still matches; family inspection also retains it when excluded. Explicit navigation can request a new cube even for the same source line. An `apply: false` adoption updates catalog selection without navigating the live view. Empty results retain the previous record.
+[pipeline.js](../web/render/pipeline.js) draws packets by layer and view. [shader-settings.js](../web/render/shader-settings.js) defines presets and fields. [materials.js](../web/render/materials.js) binds them. [shaders.js](../web/render/shaders.js) and [view-effects-pass.js](../web/render/view-effects-pass.js) use the surface, illustration, color and screen GLSL modules. [wireframes.js](../web/render/wireframes.js) and [outline-mask.js](../web/render/outline-mask.js) handle lines, visibility and grouping. Keep model, wire and outline opacity separate. Same-set, across-set and across-view merging have different scopes.
 
-`spatial-explorer.js` rejects stale results before passing them to this model and translates its decisions into DOM updates and view navigation. Live cube/history ownership belongs to `CubeSession`; the selection model does not mutate it. `tests/packing-selection.mjs` covers these policies without DOM or workers.
+[model-export.js](../web/explorer/model-export.js) writes Family GLB. [print-layout.js](../web/explorer/print-layout.js) arranges the optional spread layout. [print-kit/menu.js](../web/explorer/print-kit/menu.js) captures the selected game or packing through [snapshot.js](../web/explorer/print-kit/snapshot.js) and dispatches [3MF generation](../web/explorer/print-kit/model.js). See [Model export](MODEL_EXPORT.md) for the different targets.
 
-## Practice playback ownership
+## Settings and input
 
-`web/explorer/playback-controller.js` owns admission, search/animation sequencing and cancellation for practice demonstrations and scrambles. It admits a run synchronously before view selection awaits, rejects overlapping runs, and checks ownership after preparation, search and each animated move. Cancelled runs cannot publish progress, errors or completion effects into a newer session.
+[shared-settings.js](../web/ui/shared-settings.js) binds integrated actions and preferences even before Explorer mounts. The [integrated](../web/ui/settings-pages.js) and [standalone](../web/explorer/settings-pages.js) page builders use the same [navigation and search](../web/ui/settings-browser.js), [Explorer routes](../web/ui/explorer-settings-routes.js) and [profile editor](../web/ui/view-appearance.js). The setup dialog edits a separate generated draft. See [settings ownership](SETTINGS_REFACTOR_PLAN.md) and [startup policy](SETTINGS_DEFAULTS.md).
 
-`views.js` supplies plan, animation and UI callbacks. It still resets the cube generation and interaction flags on cancellation; the controller does not own renderer state. Practice path search uses the same `web/workers/task.js` owner as family path search. Worker cancellation terminates the owned worker; fallback cancellation invalidates results but does not interrupt synchronous path computation. `tests/playback-controller.mjs` tests lifecycle races without DOM or rendering.
+[drag.js](../web/input/drag.js) owns layer picking and gesture routing. [orbit-settings.js](../web/input/orbit-settings.js) distinguishes touch from mouse actions. [bluetooth-controls.js](../web/ui/bluetooth-controls.js) binds UI and monitoring. [bluetooth-cube.js](../web/input/bluetooth-cube.js) owns calibration, queues and frame correction. Only Stack It Up interprets paired slices and wide gestures. Family Explorer and the selected Solver endpoint consume regular face reports. [animation-timing.js](../web/input/animation-timing.js) adjusts visual timing under backlog while commands remain ordered. See [Bluetooth](BLUETOOTH.md).
 
-## Cube history and view switching
-
-`web/explorer/cube-session.js` owns cells, history, initial retained-shape geometry, undo/reset checkpoints and weakly held turn branches. Load and Generate establish boundaries; undo/reset reuse cached arrays, and recoloring maps the reachable graph once while preserving shared references and non-enumerable orientation/origin metadata. `PackingCube` exposes compatibility getters and delegates mutations; it owns animation generation, input guards, GPU state and change notifications. Shape locking rebases initial geometry through the session API. Native game undo remains in Rust.
-
-`web/explorer/view-controller.js` owns catalog/family/practice entry and exit policy. Its effects adapter in `views.js` manages DOM visibility and renderer callbacks. Superseded asynchronous entry cannot perform final refresh effects. Application tabs and game split animation live in `web/ui/view-switching.js`, preserving live sessions and keyboard navigation.
-
-Tests: `cube-session.mjs` covers history/cache/checkpoint/recolor invariants without rendering; `view-controller.mjs` covers superseded mode entry; `view-switching.mjs` covers animated/reduced-motion splits, face-map exit and tab reuse.
-
-## Rule and state metadata contract
-
-`data/game-contract.json` defines rule-control bit assignments and separate native-state/share-envelope version metadata. `tools/generate-game-contract.mjs` rejects overlapping bit fields and emits browser constants plus `crates/puzzle-core/src/game_contract.rs`. Builds and core/engine tests reject stale outputs. The game controls consume generated bit assignments; native rule configuration consumes generated flags/shifts; native imports use generated magic/version bounds; the JS share codec uses generated format/version/dimensions. The state schema now generates structural validation for fixed/counted/versioned sections; semantic decoding and export feature selection remain native code. Native rule consumers use generated flags/shifts. No wire layout was changed.
-
-Strict checks now include the explorer mode controller and tests rejecting unsupported modes or incomplete lifecycle effects. Presentation/provenance and game command control are now checked too; unrelated UI modules remain outside strict checking.
-
-Filter contract: `six` requires O, T, two aggregate J/L and two aggregate S/Z pieces; it permits repeated handedness and lowercase non-facebound equivalents. `faceSix` requires all six facebound identities JLOSTZ. Presets compose with current restrictions and preserve the selected family unless explicitly changing it. Since there are six pieces, minimum counts that sum to six imply exact totals; redundant upper/exclusion ranges need not be hardcoded.
-
-## Milestone 2 boundary completion
-
-The game contract generator now emits native allowed-rule masks, flags/shifts and a structural saved-state validator from ordered schema sections (fixed fields, bounded counted lists and version-conditioned tails). Native imports invoke it before semantic validation. Versions 1–8 remain supported; a dedicated test imports each version and rejects all truncated prefixes plus trailing words without changing the game. Export policy still selects the oldest adequate version; domain validation and migration semantics intentionally remain native code.
-
-Strict checking now includes the presentation decorator, stack-shape provenance, game command controller and explorer mode controller. Dependency declarations describe the coordinate/transform math boundary. The presentation wrapper's single callable cast handles heterogeneous commands while forwarding arguments unchanged; the public API retains transport signatures, tested with invalid-call examples. Transport snapshots do not expose solid rotations; presentation snapshots do.
-
-`tests/real-browser.mjs` starts an installed Chrome/Edge with an isolated profile, serves the built distribution on a loopback ephemeral port, uses the browser's DevTools protocol and exercises startup, settings, application switching and WebGL loss/recovery. It closes its own browser/server and removes only its temporary profile. There are no browser downloads or external pages. Software WebGL is used for portability; this is not GPU timing or visual certification. Run `npm run test:browser`; optionally set `BROWSER_PATH`. CI includes the same gate. The user verified this gate successfully in a normal Windows terminal with HeadlessChrome 157.0.0.0. The agent environment's browser process failures are recorded separately in the validation log.
-
-## Extruded text cubies
-
-`web/render/text-mesh.js` builds cached pixel-font extrusions with front/back faces and exposed contour walls only. Initial glyphs are `[` and `]`; the selected `text` model renders `[]` as two open solids with no backing cube. Geometry uses the existing vertex format, piece colors, lighting/effects and consistent bounds (0.465 half-size for assembled and ordinary loose cubies; caller-supplied sizes for active animations). Text faces local Z and rotates with the existing geometry/retained-piece system. `textMesh` is the reusable glyph engine; `bracketCell` and `bracketPiece` select the current style.
-
-Both model-shape selectors expose Extruded text []. Shared composite/loose geometry routes through piece-mesh.js; explorer loose cubies and hover silhouettes use the same bracket geometry. Sphere/identity-solid overrides retain their existing priority. The glyph cache is bounded to 32 entries. Tests cover outward winding, normals, open center, bounds, colors and cache reuse; smoke suites exercise the style with all existing effects.
-
-## Cubie sizing and inline style tuning
-
-`web/render/cubie-size.js` owns the shared 40–100% cubie scale. Discrete text, Gameboy, sphere and identity-solid geometry shrinks about each cell center. Connected geometry is sized before tessellation: Tengen builds thinner beveled run volumes; native Jelly meshes thinner run occupancy fields with a bounded elbow blend. O rings scale tube thickness around their centerlines. Normals come from the sized surfaces. Size changes invalidate colored, native and retained geometry. Post-triangulation cell-local warping is intentionally avoided: it caused Tengen cracks and Jelly elbow fins. Camera framing remains a separate preference.
-
-The seven profile editors in `web/ui/view-appearance.js` expose model, effect, material, lighting and transparency tuning. Geometry sliders preview while dragging and commit on release. The geometry, profile and uniform paths retain their respective update costs.
-
-## Shared appearance settings
-
-`data/appearance-settings.json` defines shared visual defaults, bounds, labels, update timing and control groups. The settings generator emits `web/ui/appearance-schema.js`. The runtime editor reads its fields for each profile. The generator also maintains input and display markup, the New Game rule draft and the integrated Explorer route controls.
-
-`web/ui/settings-store.js` owns the DOM-free validation and versioned persistence mechanism. `web/render/visual-settings.js` preserves the public appearance API and rendering helpers. Existing unversioned `stack-it-up.visual` preferences load without loss; accepted updates write `{version:1, values:...}` to the same key. Unsupported future envelopes are never overwritten. Storage denial does not stop in-memory preferences. Settings schema/persistence versions are independent of engine ABI and game save versions.
-
-`web/ui/view-appearance.js` binds profile editors and applies schema commit timing to their controls. `web/ui/settings-components.css` supplies shared component styles. Run `npm run test:settings` for schema freshness, migrations, navigation and appearance tests.
-
-## Shared display settings
-
-`data/display-settings.json` owns assembly options, per-view assembly defaults, viewport sizes and the theme selector. The settings generator expands reusable option sets and emits `web/ui/display-schema.js` plus marked blocks in both HTML entry points. `web/render/assembly.js` reuses the generated option set; rendering policy remains in that module. `web/ui/display-settings.js` retains theme application and its public API while delegating persistence and validation to the shared store.
-
-Display preferences use a separate version-1 envelope under the existing `stack-it-up.display` key. Schema-declared legacy aliases preserve `gameCombinedSize`, `startSize`, `targetSize` and `gamePieces`, including their prior precedence. Versioned preferences do not reapply legacy aliases. Display numeric values retain rejection of out-of-range inputs and acceptance of fractional API values; appearance settings retain clamping/step normalization. Notifications still identify the changed display key so assembly changes rebuild the right geometry. Run `node tests/display-settings.mjs` or `npm run test:settings` for the migration and binding checks.
-
-## Shared input preferences
-
-`data/controls-settings.json` and `data/orbit-settings.json` own defaults and validation metadata for shared controls and camera preferences. Their existing keys (`stack-it-up.controls`, `stack-it-up.settling-orbit`) now hold independent version-1 preference envelopes and still accept unversioned objects. Persisted booleans remain strict; the control command API retains boolean coercion. Orbit numeric inputs clamp without step rounding, and `smooth` mouse actions still normalize to `xyz`. Mode switches publish both flags atomically.
-
-`control-settings.js` and `orbit-settings.js` retain their public APIs and DOM adapters. Simple ring/arrow dependencies are schema declarations; action-dependent orbit availability, mouse/touch routing, debug feedback and viewport toggles remain explicit input policy. Generated response/alignment sliders preserve nested camera labels and release-time commits. Shared camera range/disabled/diagnostic CSS lives in `web/ui/settings-components.css`. `npm run test:input` covers persistence and the existing mouse, touch, wide-drag, settling, cancellation and synchronization behavior. Settings generation validates the game/explorer-specific IDs of custom controls without trying to turn the viewport toggle into a generic setting widget.
-
-## Settings CSS ownership and authoring gate
-
-`web/ui/game-settings.css` and `web/ui/explorer-settings.css` own active navigation/page styles. The settings generator expands them into marked blocks in the original app stylesheets, preserving selector/declaration order and cascade position. Edit the component sources, not the generated blocks. Shared tuning and camera rules remain in `settings-components.css`, loaded in all app modes. General dialog/application shell rules live in their respective app stylesheets.
-
-`tests/settings-authoring.mjs` makes a schema edit in a temporary fixture and verifies the generated profile schema. It checks that stale New Game controls and stale component CSS fail the build. The settings suite also exercises the profile editor, persistence and commit timing.
-
-## Curated startup settings
-
-`web/ui/startup-defaults.js` is the hand-edited startup policy for shared preferences, palette, layer order and game/explorer controls. Preferences load over these values; shared store resets restore the curated defaults. DOM initialization is idempotent per control surface, including replacement root facades. See [SETTINGS_DEFAULTS.md](SETTINGS_DEFAULTS.md).
-
-`web/ui/shared-settings.js` connects the integrated dialog to its preferences and actions. Explorer routes are available at startup. The integrated viewport omits the standalone settings panel and consumes the shared stores. Standalone Explorer binds its own controls to those stores. New Game uses a separate draft generated from the canonical rule form.
-
-## Geometry preparation workers
-
-Closed cell fragments share `web/render/slice-mesh.js` across worker and synchronous paths. The clipper classifies untouched/discarded triangles before allocating intersection vertices and writes geometry plus transparency ownership into paired typed buffers. Cap topology and ownership interpolation remain the same; `tests/slice-mesh.mjs` checks analytical closed-volume and ownership contracts.
-
-Connected packing, family and practice cubes use one lazy geometry worker per live cube when module Workers are available. The game placement/clear renderer and optional hover/guide geometry remain on their existing paths in this first rollout. Environments without Worker retain the synchronous compatibility implementation; worker errors in supported environments show a retry action instead of silently running the heavy job on the UI thread.
-
-- `web/workers/geometry-preparation.js`: serial CPU owner for piece generation, retained reconstruction, closed cell fragments, motion partitions. It retains one current state and one motion partition, alongside the existing bounded mesh caches.
-- `web/workers/geometry-worker.js`: geometry-only Wasm instance and transferable reply transport. It never shares the live game engine's mutable memory.
-- `web/workers/geometry-client.js`: one running request plus one replaceable queued request. Superseded results resolve without upload. Disposal terminates the worker and settles pending callers. Already-running synchronous computation finishes unless the worker is terminated.
-- `web/explorer/worker-geometry.js`: renderer adapter, revision checks, readiness, uploads, error/retry status and lifecycle. Its key includes retained initial geometry. Revisions protect A-to-B-to-A changes as well as ordinary stale replies.
-- `web/explorer/cube-view.js`: keeps the previous prepared scene visible; turns await the required motion partition, and playback awaits the final prepared state. Background camera orbit stays available while turns are gated during preparation. Destruction terminates the worker before releasing GPU resources.
-
-Cell origin and solid-rotation metadata are materialized before structured cloning because session provenance is non-enumerable; retained Lock Shapes reconstruction requires both fields. Mesh coverage is serialized explicitly because custom typed-array properties do not survive structured cloning. Transferable output uses copies, preserving worker cache ownership and avoiding detached cached arrays. Existing buffer objects are reused and retain worker ownership across WebGL recovery.
-
-Each accepted result exposes `geometry.timings`: worker mesh/fragment/assembly stages, job duration, transferred bytes, main-thread upload duration and total request duration. These are preparation diagnostics, not input-to-present or GPU timings. `npm run test:geometry-worker` exercises real Node module workers and release Wasm, plus a mocked-WebGL renderer integration. The browser gate also waits for an actual worker-prepared family cube.
-
-The geometry client also exposes a copied `diagnostics` snapshot with job, queue replacement, stale reply and failure counters. The interactive `tools/benchmark-browser.mjs` server runs `tools/browser-probe.mjs` against built, versioned production modules. GL instrumentation is scoped to benchmark-created contexts and lives in `tools/performance-metrics.mjs`; it adds no shipping renderer overhead. See `performance/BROWSER_BENCHMARK.md` for reproducibility and the distinction between draw submission, presentation and resource measurements.
-
-## Game animation timing
-
-`controls.turnAnimationSpeed` in startup-defaults.js supplies the authored
-default for the schema-owned, persisted turn-speed preference. Game turn
-effects pass its live multiplier to `createAnimations`; elapsed-time
-integration keeps progress monotonic when timing changes.
-
-The Bluetooth controller timestamps pending moves using a monotonic local
-clock and exposes pending count/age only while its serialized command runs.
-`input/animation-timing.js` converts that backlog into a bounded presentation
-rate through the app context, including placement and clear effects. Logical
-command admission and ordering remain with the existing controller.
-
-`input/slice-pairing.js` owns the bounded partner timer, timestamp policy,
-opposite-layer eligibility and virtual/device frame math. Bluetooth queues
-calibrated raw commands, resolves them against the committed slice correction
-when draining, and commits rotation compensation only after accepted slice
-commands. Gyro and subsequent face inputs use the same correction; normal
-game command legality remains unchanged. The schema-owned
-`controls.bluetoothSliceWindow` preference is bound in the Bluetooth settings
-area and authored in startup-defaults.js. Tests compare exact labeled-cubie
-permutations as well as cancellation and command-rejection behavior.
-
-`input/wide-turns.js` defines the face-plus-core-rotation equivalence and gyro
-direction/axis tolerance. The pairing owner keeps a bounded recent gyro history
-in the calibrated device basis and arbitrates slice pairs before gyro-assisted
-wide gestures. It queues raw face identity with a wide marker; drain resolves
-the current cumulative correction and invokes the native two-layer command.
-`controls.bluetoothWideWindow` owns its independently saved completion window.
-Real Wasm tests assert center movement relative to the fixed stack, beyond the
-full-cube permutation equivalences used to validate coordinate compensation.
-
-### Explorer Explode view
-
-The family cube owns the session, camera, turn history and geometry for all seven projections. `web/explorer/explode/controller.js` attaches the six outer menus, sends legal routes through the family cube and groups each packer action for Undo. The geometry worker supplies isolated fragments on demand so each set uses the family's current appearance. `constraints.js` searches the transition experiment's whole placements for compatible locked shapes and constructs routes through the existing practice solver. Its completion result describes the physical family. The picker and ledger apply the Explorer's catalog filters separately.
-
-Run `node tests/explorer-explode.mjs` for the four-O packing, semi-packing, pivot and picking regressions. The real-browser suite also exercises Explode alongside Facemaps.
+For compatibility tests and generated sources see [Development](DEVELOPMENT.md). [Browser measurements](performance/BROWSER_BENCHMARK.md) distinguish worker preparation, draw submission and actual presentation.

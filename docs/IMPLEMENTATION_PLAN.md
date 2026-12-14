@@ -1,161 +1,51 @@
-# Implementation plan: navigation, cube controls, and facemaps
+# Stack It Up implementation plan
 
-Milestones 1 through 4 are complete. Physical Bluetooth hardware verification remains open.
+This plan tracks what is implemented in the main app and what still needs evidence. **Implemented** means the behavior has a source owner and a verification path. The open checklist below tracks work that automated tests alone cannot settle. The [settings refactor](SETTINGS_REFACTOR_PLAN.md), [3D migration](3d-implementation.md) and [maintenance notes](MAINTENANCE_NOTES.md) retain their own decisions and history.
 
-## 1. Shared top bar
+## Current delivery status
 
-- [x] Keep the QR icon, title, screen selector, Settings, Bluetooth, and Reset Graphics inline on one row on mobile and larger screens.
-
-### Website title and QR code logo
-
-- [x] Keep **Stack It Up** as the website title.
-- [x] Always show an icon to the left of the title, including on mobile.
-- [x] Replace the current 2D cube logo with a **QR Code icon**.
-- [x] Tapping or clicking the icon opens a panel with both QR codes, their destination labels, and clickable website links:
-  - App: https://jazzerthighs.github.io/stack-it-up/
-  - GitHub repository: https://github.com/JazzerThighs/stack-it-up
-- [x] Remove the cube icon from the Explorer's **Choose Packing** button entirely.
-
-### Screen selector
-
-- [x] Add a button that expands downward into a list of screens:
-
-| Screen in the dropdown | Button label when selected |
-| --- | --- |
-| Stack It Up Game | Game |
-| Tetracube Packing Family Explorer | Explorer |
-| A to B Solver | Solver |
-
-- [x] **Explorer is the default screen.**
-- [x] **A to B Solver** is the existing two-packing practice view.
-
-### Settings button
-
-- [x] Use the gear emoji (⚙️) for the Settings button in the shared top bar.
-- [x] This is the only location where a Settings button appears.
-- [x] Remove duplicate Settings buttons and their reserved space from every individual view.
-- [x] Adjust the game applet layout so it no longer encompasses a separate settings bar.
-
-### Bluetooth button and connection page
-
-- [x] Add a **Bluetooth logo button** to the shared top bar.
-- [x] Open a dedicated Bluetooth connection page from this button.
-- [x] Keep connection and calibration concerns separate from the Settings menu.
-- [x] A connected physical cube must be able to control all applicable views, as specified in section 2.
-
-### Graphics Reset button
-
-- [x] Keep **Graphics Reset** in the shared top bar.
-- [x] Preserve its current behavior.
-
-### Milestone 1 implementation and validation
-
-The QR panel uses the two PNGs supplied in `docs/`. Each shipped copy in `web/images/` matches its source byte for byte. Both PNGs decoded to the exact URLs above.
-
-A headless Chrome layout check measured all six header elements in both Game and Explorer layouts at nine viewport widths from 320 to 1440 CSS pixels. All elements stayed on one row, in order, within the viewport. This check exercised the header HTML and styles independently of WebGL.
-
-The settings suite, navigation and Bluetooth controller tests, and Game and Explorer smoke tests passed. The smoke tests cover preserving the puzzle during Graphics Reset. Physical-cube routing to Explorer and Solver belongs to milestone 2.
-
-- [x] Run the full WebGL browser suite successfully. Headless Chrome passed the suite in an isolated local test profile with its browser sandbox disabled. The standard launch still encounters a GPU process failure on this machine.
-
-## 2. Bluetooth control across views
-
-- [x] Route calibrated physical face turns to Family Explorer and Solver Start through their normal turn and history handling. Opposite-face turns remain separate, and double turns apply two quarter turns.
-- [x] Keep Game slice and wide-turn recognition available in Game. Discard pending Explorer turns when their destination changes.
-- [x] Route gyro orientation to the Explorer and Solver cubes. Both Solver cubes follow the calibrated grip. The Bluetooth panel has an optional gyro autocompensation setting for Explorer and Solver, off by default.
-
-| View | Physical face turns | Gyroscope behavior |
+| Area | Implemented behavior | Verification entry point |
 | --- | --- | --- |
-| Game | Preserve the current game control behavior | Preserve the current game behavior |
-| Family Explorer | Support face turns; do not interpret input as slice or wide turns | Gyroscopic autocompensation is off by default |
-| Solver: Start Cube | Same turn behavior as Family Explorer; no slice or wide turns | Same behavior as Family Explorer |
-| Solver: Target Cube | Gyroscope-only by default; face turns become available when selected using the Solver toggle | Support gyro control |
+| Navigation | One integrated header with QR links, title, four-screen menu, gear, Bluetooth shortcut and Reset Graphics. Explorer is the default. Both games, Explorer and Solver can start directly. | [Top bar](../tests/topbar.mjs) and [switching](../tests/view-switching.mjs) |
+| Stack It Up | Nine physical pieces, J/L and S/Z free choices, automatic fits, multi-placement selection, core alternatives, configurable release and gravity, saves and forecast replay | [Gameplay](GAMEPLAY_RULES.md), `npm run test:core`, `npm run test:engine` and `npm run test:game` |
+| Free Placement | Separate board, manual place, snapped rotation and translation, ghost preview, Hold recovery, bag choices, optional gravity and animated clears | [Free Placement](../tests/free-placement.mjs) and [browser scenarios](../tests/real-browser.mjs) |
+| Family Explorer | Official v2 start, filter inspection, transition counts, Reset and Detected records, physical identities and independent shape/color locks | [Explorer guide](EXPLORER.md), [filters](../tests/filter-counts.mjs) and [locks](../tests/family-lock.mjs) |
+| Explode and Demo | Six outer set views, physical menus, placement and shape constraints, completion checks, pivots, grouped undo, demo speed and camera spin | Run [explorer-explode.mjs](../tests/explorer-explode.mjs) directly. Also check browser interaction. |
+| A to B Solver | Pair selection, swap, compatible endpoint alignment, verified construction, cancellation and scramble after matching | [Practice paths](../tests/practice-path.mjs) and [playback](../tests/playback-controller.mjs) |
+| Settings | One integrated navigator, separate New Game draft, standalone Explorer routes, preference owners and seven appearance profiles | [Settings plan](SETTINGS_REFACTOR_PLAN.md) and `npm run test:settings` |
+| Rendering | Retained fragments, packing geometry workers, per-category model and line opacity, outline merging, shader stages and gallery | [Rendering architecture](ARCHITECTURE.md), `npm run test:render` and [browser benchmark](performance/BROWSER_BENCHMARK.md) |
+| Smartcube | Pairing, U/F/R and grip calibration, separate resets, face routing, game slice/wide recognition and gyro monitor | [Bluetooth guide](BLUETOOTH.md), `npm run test:input` and browser replay |
+| Export | Family GLB, spread layout and a 27-part 3MF for the active board | [Export guide](MODEL_EXPORT.md), [GLB tests](../tests/model-export.mjs) and [kit tests](../tests/printable-cube.mjs) |
 
-### Solver turn destination
+## Acceptance criteria carried forward
 
-- [x] When Start and Target are both visible, provide a button to toggle which cube receives physical face turns.
-- [x] This applies on desktop and in split views.
-- [x] Clearly indicate whether turns currently control **Start Cube** or **Target Cube**.
-- [x] Route a physical face turn to the selected cube only.
+### Navigation and session boundaries
 
-### Calibration reset controls
+- The QR button appears left of the title and opens the [app](https://jazzerthighs.github.io/stack-it-up/) and [repository](https://github.com/JazzerThighs/stack-it-up) links. Keep shipped PNGs synchronized with their source copies. Choose packing has its own text control.
+- Keep the header usable on phones and desktop, including long game names. The gear opens shared settings. The Bluetooth shortcut selects Bluetooth and opens Input directly. New Game has an isolated Stack It Up draft. Standalone Explorer keeps a separate page with its own applicable controls.
+- Switching screens preserves the running games. Family and Solver share a mounted Explorer. Changing Explorer modes can end playback and release family locks. Graphics recovery preserves game and puzzle state.
+- The two game HUDs can collapse independently. Check that essential controls remain usable when compact and that the full layout restores the conditional actions.
 
-- [x] Every view must have **UFR Reset** and **Gyro Reset** buttons.
-- [x] Keep these as separate actions: face-identity recalibration and gyro-alignment recalibration, respectively.
-- [x] Keep the connection workflow on the dedicated Bluetooth page while making these reset actions available in each view.
+### Input and facemaps
 
-Desktop and 390-pixel mobile Chrome runs with a simulated Bluetooth device verified calibration by dragging the cube, exclusive Start/Target turns, gyro motion on both Solver cubes, separate resets, and switching the same connection to Family Explorer. Verification on physical hardware remains open in section 7.
+- Stack It Up turns affect active and released cubies. Free Placement uses direct manipulation. Both games support Split Stack and Facemaps. Family Explorer places **Lock Shapes**, **Lock Colors**, **Facemaps**, **Explode** and **Demo** together.
+- Facemaps wrap above the toolbar. Preserve all nine positions in each of six face and three slice grids, even when cells are empty. Draw M, E and S inward from L, D and F.
+- Map filled pieces and cubies to their view colors. Extras can use ghost outlines, balls use circles and solids show the face count of the represented solid. Overlap outlines and all sticker contents move with the same drag boundary during forward motion, reversal, cancellation and completion.
+- A calibrated cube routes regular physical reports to Family Explorer or one selected Solver endpoint. Both Solver views follow the grip. Only Stack It Up recognizes paired slices and gyro-assisted wide turns. Recalibrating face identities and changing the neutral grip remain separate actions.
 
-## 3. Game controls and facemap layout
+### Packing and rendering
 
-- [x] Add a **Facemaps** button to the game's bottom pool of buttons.
-- [x] Make the facemaps wrap to fit within their reserved portion of the screen, including on small screens.
-- [x] Rename **Split Cubes** to **Split Stack**.
-- [x] Preserve the existing split behavior behind the renamed button.
+- Preserve the distinction between source record, current shape, physical set, retained cuts and displayed color. Verify duplicate letters, both screw directions, queue aliases and the three extras.
+- A family lock replays from its starter and sets the destination checkpoint after success. An outer shape constraint can move without changing its shape. Demo clears locks and constructs successive packings. Solver playback verifies endpoints. No feature here promises shortest paths.
+- Profile changes must preserve puzzle state and obey their declared scope. Test the central family cube and its outer cubes separately, including outlines at overlaps and shader effects on lines.
 
-The Game toolbar and Settings checkbox control the same facemap layout. Closing it restores the previous combined or split view. Chrome verified all nine map grids stay inside the panel and above the toolbar at 320, 390, 621, and 1280 CSS pixels.
+## Remaining verification
 
-## 4. Family Explorer controls and facemaps
+Use [the development workflow](DEVELOPMENT.md) for the current build and CI commands. Record the build, device, browser, settings, action and observed result for each manual check.
 
-- [x] Move **Lock Shapes** and **Lock Colors** into the Family Explorer's bottom pool of buttons.
-- [x] They must be the **first** and **second** buttons, respectively.
-- [x] Add facemaps for the Family Explorer cube.
-- [x] Use the shared facemap appearance and motion rules below.
+- [ ] **Physical smartcube.** Verify pairing, all face directions, neutral correction, wide and slice return, Solver routing and both reset actions on a real device. Replay events cover software routing only.
+- [ ] **Desktop and mobile interaction.** Check the header and HUD at 320 and 390 CSS pixels, near layout breakpoints and on wide screens. Exercise touch cancellation, screen rotation, keyboard focus, all nine facemaps, Explode menus at the top of the viewport and both games' compact layouts.
+- [ ] **Visual and resource checks.** Inspect retained cuts, front outlines at occlusion boundaries, layered shaders, context recovery and repeated screen changes. Compare current hardware results with the [recorded scope](performance/BROWSER_BENCHMARK.md) before making performance claims.
+- [ ] **Physical kit.** Print and assemble a representative 3MF, record printer and material, inspect moving clearances and report any resampled cells. Mesh checks alone do not establish mechanical fit.
 
-The **Facemaps** button follows the two locks. It opens six face maps and the M, E, and S slices beside the cube on desktop and below it on phones. Game and Explorer share the sticker renderer. Chrome verified all nine Explorer maps fit above the toolbar at 320, 390, and 1280 CSS pixels. The Game tests exercised partial, reversed, cancelled, and completed turns for all 30 moves.
-
-## 5. Shared facemap appearance
-
-Apply these rules wherever facemaps are available. Determine the appearance from the piece occupying the cell and the representation selected for that cube view.
-
-| Cell representation | Facemap sticker appearance |
-| --- | --- |
-| Whole tetracube / retained piece | Fill with the occupying piece's color |
-| Individual cubie | Fill with the occupying piece's color |
-| Extra cubie | No fill; dotted outline, creating a ghostlike piece |
-| Platonic solid | Show the number of faces of the displayed solid inside the sticker; color the number to match the solid |
-| Ball | Replace the square sticker with a circle, slightly smaller in diameter than a normal sticker's width; color the circle to match the ball |
-| Empty cell | Do not render a sticker |
-
-- [x] Extra cubies shown as cubies use the ghostlike outline treatment. When represented as balls or solids, use the corresponding ball or solid treatment.
-- [x] Solid numbers must describe the shape actually being displayed.
-- [x] Empty stickers disappear visually without collapsing the facemap's spatial cell positions.
-- [x] Use the owning view's colors and composition settings so that its facemaps match its 3D cube.
-
-### Dragged-move animation
-
-- [x] Preserve the existing meter-filling transition used while the player drags a move.
-- [x] Apply the transition to the **entire sticker representation**, including its contents and outline.
-- [x] The meter level must control replacement of the old sticker with the new sticker as one coordinated transition.
-- [x] Filled squares, ghost outlines, numbers, circles, and empty cells must all follow the same motion-transition behavior.
-- [x] Do not update just the background color while leaving a number, outline, or circle unchanged.
-
-The Game and Family Explorer clip the outgoing and incoming sticker at the same meter boundary, including the overlap outline. Family Explorer detects pieces in the proposed end position so a turn that breaks or completes a piece previews its new appearance before release.
-
-## 6. Implementation sequence
-
-- [x] 1. Refactor the shared top bar: QR panel, screen selector, sole Settings entry, Bluetooth entry, and Graphics Reset.
-- [x] 2. Separate the Bluetooth page and route physical-cube input across Game, Explorer, and Solver, including the Start/Target toggle and per-view resets.
-- [x] 3. Update bottom control pools: Game Facemaps, Split Stack, and Explorer's ordered Lock Shapes / Lock Colors buttons.
-- [x] 4. Share facemap rendering between Game and Explorer, including wrapping and view-specific composition/color interpretation.
-- [x] 5. Apply the complete-sticker meter transition to every facemap representation.
-- [ ] 6. Validate desktop and mobile layouts, application navigation, rendering, and physical-cube behavior.
-
-## 7. Acceptance checks
-
-- [x] The QR icon remains left of the title on mobile and desktop; both QR codes decode to the specified URLs, and both anchors use those destinations.
-- [x] Choose Packing has no cube icon.
-- [x] The selector opens downward, lists all three screens, shows the correct short label, and defaults to Explorer.
-- [x] Settings appears only in the top bar, with no redundant settings bar or reserved space inside a view.
-- [x] Bluetooth opens its own connection page; Graphics Reset retains its current behavior.
-- [x] Physical face turns control the game as before and the Explorer/Start cube without slice or wide-turn interpretation.
-- [x] Explorer and Start default to gyroscopic autocompensation off.
-- [x] Target defaults to gyro-only control; the Solver toggle sends face turns exclusively to the selected Start or Target cube.
-- [x] Every view exposes working UFR Reset and Gyro Reset actions.
-- [x] The game's bottom controls include Facemaps and use the label Split Stack.
-- [x] Facemaps wrap within their reserved area on small screens.
-- [x] Explorer's first two bottom controls are Lock Shapes and Lock Colors.
-- [x] Explorer facemaps reflect its current cube.
-- [x] Whole pieces, individual cubies, extras, solids, balls, and empty cells follow the shared appearance rules.
-- [x] Dragging forward, reversing, cancelling, and completing a move transitions the entire sticker representation consistently with the meter level.
-- [ ] Test physical-cube routing and calibration resets with a real connected cube, in addition to automated checks.
+The older navigation milestones and five-step facemap rollout are represented above. Further candidate work belongs in [maintenance notes](MAINTENANCE_NOTES.md) until selected. Keep proposed changes separate from current behavior and evidence.

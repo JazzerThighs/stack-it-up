@@ -1,26 +1,31 @@
-# Maintenance notes from the November 6 plan
+# Maintenance notes
 
-Use the [implementation plan](IMPLEMENTATION_PLAN.md) for active milestone status. The notes below retain product constraints and candidate investigations from the older plan. Choose a candidate when there is a reproducible problem or a product decision to make.
+Use the [implementation plan](IMPLEMENTATION_PLAN.md) for shipped behavior and remaining release checks. This guide keeps the regression cases and open design questions from earlier plans. The last section lists options for future work.
 
-## Constraints worth testing
+## Regression cases to keep
 
-- The tetracubes-v2 dataset records 1,871,891 packings in 2,605 families. Family 562, line 50152 is the official start. Preserve identifiers, screw handedness and distinct mirror packings. Load the versioned dataset using relative URLs so a Pages subdirectory works.
-- A piece has a physical owner from its source packing, a detected shape in the current position and a presentation color. Two pieces can share a canonical color. Resolve picks and group membership by identity. Keep physical colors, canonical colors and retained segment orientations distinct.
-- Editing filters during family inspection preserves the working cube by default. Per-piece exclusions affect recognition. Whole-packing counts determine whether the min/max filters match. Explicit packing navigation loads the selected cube. Use the same shape and placement definitions for recognition and filter limits.
-- Queued spatial pieces spawn under the game's non-core placement rules. Explorer and reconstruction recognition can include core-containing shapes where the rules permit. See [gameplay rules](GAMEPLAY_RULES.md).
-- Assembly, size and hover presentation must preserve engine state, physical ownership and history. Capture retained cuts from the loaded Start packing, and hide internal caps when segments rejoin. See [retained geometry](RetainedShapes.md).
-- Preserve unrelated saved preferences when adding settings. Use the shared schema for controls that span views. See [settings defaults](SETTINGS_DEFAULTS.md) and [setting IDs](SETTING_IDS.md).
-
-## Candidate work and evidence for completion
-
-| Area | Investigation or decision | Evidence |
+| Change | Exercise | What to preserve |
 | --- | --- | --- |
-| Browser gestures | Reproduce wheel changes on focused inputs, held-key activation, native image/link drags, context menus, long presses, pinch zoom and overscroll. Decide event ownership per control, preserving editable fields and accessible navigation. | Record browser, control, gesture, expected result and observed result before changing handlers. |
-| Device validation | Exercise both practice cubes, family inspection and split/combined play at size extremes on desktop, narrow Android and iOS Safari. Include pointer cancellation, simultaneous buttons, app resume, graphics reset, hover through gaps, duplicate colors and retained cuts across undo, scramble and source replacement. | Record device, browser, mode, packing or game state and result. Keep physical smartcube validation on the active milestone checklist. |
-| Performance | Measure cold and warm startup, first query, family changes, first hover, Jelly turns and retained fragments. Track hidden-view frames, cache and GPU growth over repeated navigation. Geometry workers already cover connected explorer cubes. | Use the [browser benchmark](performance/BROWSER_BENCHMARK.md) and [rendering audit](performance/RENDERING_AUDIT.md). Compare the same fixture and hardware before and after a change. |
-| Practice | Decide whether a demonstration targets physical membership or also retained orientation. Check current playback controls before proposing pause, step, speed or alignment aids. Bound any path simplification and keep a verified fallback. | Replay reaches the declared target and cancellation leaves a valid cube. A constructive path carries no shortest-path or original-edge guarantee. |
-| Sharing and recovery | For a future explorer share format, identify dataset version, source and target, physical identities, history and filters. Decide whether to include appearance. Exercise storage failures, interrupted loads and stale imports. | A round trip reproduces the puzzle. A rejected import preserves the current source and working cube. |
-| Accessibility | Check long assembly labels across the five view categories, readable/copyable output, focus, contrast, reduced motion and screen-reader names. Explore keyboard/touch inspection where hover conveys identity. | A player can reach each essential distinction without relying solely on color or a mouse. |
-| Release confidence | Exercise cancellation, context loss, tab suspension, recovery and subdirectory asset loading. Run builds serially with tests reading the release tree. | Record automated, real-browser and physical-device results separately. |
+| [Packing data](../data/README.md) | Open the official family 562, line 50152. Repeat with `?packings=classic`. Load under a Pages subdirectory. | The v2 catalog has 1,871,891 source rows in 2,605 families. Family 562 has 1,170 rows in the full catalog and 302 in Classic. Keep source IDs, screw handedness, mirror distinctions and versioned relative URLs. |
+| [Family filters](EXPLORER.md) | Exclude the currently displayed record during inspection, change a per-piece exclusion and then navigate explicitly. | A filter refresh normally preserves the working cube. Per-piece exclusions affect recognition. Whole-packing ranges decide whether a record matches. Explicit navigation applies the selection. |
+| [Identity and retention](RetainedShapes.md) | Try duplicate letters, identical colors, turns that split and rejoin a piece, Undo and a different locked destination. | Pick by physical owner. Retain the captured cuts and orientations, hide internal caps on rejoin and distinguish Reset from Detected. Color and shape locks operate independently. |
+| [Explode](EXPLORER.md) | Pin a shape, try Next placement and Pivot, undo the sequence, then start Demo. | An outer constraint can move with its shape intact. Demo clears locks. Check the highest panel's hit area as well as its drawing position at different spacing values. |
+| [Stack It Up](GAMEPLAY_RULES.md) | Try ambiguous T, Branch and free choices, a crowded board with only core fits, and a clear with released groups. | Preserve spawn inventories, alternative masks and reconstruction checks. Branch and both screws also have core fallbacks. A preview must agree with the eventual locked cells and colors. |
+| [Free Placement](GAMEPLAY_RULES.md) | Rotate off axis, translate on different faces, overlap the stack, fail a spawn and attempt a Hold recovery. | Snap on release, require explicit placement and try one swap before top-out. Preserve the other game's board and history. |
+| [Solver](EXPLORER.md) | Swap endpoints, interrupt a demonstration, switch screens and return. Try a second endpoint with repeated colors or retained geometry. | Construct and verify a legal path to the declared target. Preserve a valid position on cancellation. Playback has no guarantee of optimality or original family-edge provenance. |
+| [Settings](SETTINGS_REFACTOR_PLAN.md) | Open a route before Explorer mounts, reset a profile, cancel a New Game draft, deny storage and reload a legacy preference. | Keep unrelated preferences intact. Check all seven profiles, inherited values, zeroes, false values, stale keys and future envelopes. |
 
-The earlier plan deferred reflected deduplication or dataset renumbering, arbitrary cuboids, redesigning every setting, desktop/PWA distribution and new game rules or pieces. Revisit these through a separate design decision. The [3D migration notes](3d-implementation.md) describe historical work.
+When comparing authored defaults with the UI, check schema bounds as well as saved preferences. For example, the current [turn speed](SETTINGS_DEFAULTS.md) is authored as 10 and limited to 4× by the control schema. Changing the limit or the authored choice is a separate tuning decision.
+
+## Manual checks and useful evidence
+
+- **Gestures and accessibility.** Record browser, viewport, focused control, gesture, expected and observed behavior. Include keyboard activation, wheel on inputs, native image/link dragging, context menus, pinch, long press, pointer cancellation and simultaneous buttons. Check focus return, text entry, contrast, reduced motion and names for icon controls. Verify essential distinctions without relying solely on color or hover.
+- **Device coverage.** Exercise split and combined boards, narrow Solver tabs, all facemaps, Explode and both compact HUDs. Include a desktop browser, narrow Android and iOS Safari when available. Record the actual device and any gaps. Keep [physical cube calibration](BLUETOOTH.md) and [print fit](MODEL_EXPORT.md) results distinct from browser replay and mesh validation.
+- **Recovery.** Try app suspension, graphics reset, denied storage and interrupted data loads. Check state, history, controls and GPU cleanup when returning to a hidden screen. Run builds serially with tests that consume `dist/`. See [development](DEVELOPMENT.md) for CI and local checks.
+- **Performance.** Record build, hardware, renderer, packing, style, input and measurement boundaries. Compare cold and warm runs for first query, packing change, first hover, Jelly turns and retained cuts. The [browser benchmark](performance/BROWSER_BENCHMARK.md) measures a specific workload. See the [rendering audit](performance/RENDERING_AUDIT.md) for remaining work.
+
+## Open design questions
+
+- A future share format for Explorer or Solver would need to define dataset identity, endpoints, physical owners, history, filters and the treatment of appearance. Test round trips and rejection of stale imports without losing the current puzzle. The [existing share format](ABI.md) is for Stack It Up.
+- Further path simplification should preserve verified endpoints and retain a fallback. Define whether a proposed orientation challenge also compares retained cuts before changing the match condition.
+- Older plans deferred reflected deduplication, dataset renumbering, arbitrary cuboids and desktop or PWA distribution. They are outside the current main app. See the [3D migration record](3d-implementation.md) for the transition from the earlier catalog.

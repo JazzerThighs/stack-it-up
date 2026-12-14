@@ -1,37 +1,43 @@
-# Retained cut shapes
+# Retained shapes and piece identity
 
-## Family Explorer
+A retained shape stores which original surface segment belongs to each cubie and how that segment has turned. Internal caps are hidden when neighboring segments rejoin. Changing a palette or a display model leaves the puzzle state intact. See [Explorer and Solver](EXPLORER.md) for the controls in context.
 
-**Lock shapes** is available when the live cube matches a packing admitted by the current filters. It captures that visible packing, including its orientation, as the starter. Slice turns carry the starter's cut surfaces with their cubies.
+## Family Explorer locks
 
-While locked, Choose Packing, Random, arrows, and line navigation remain within that family. Filter resets do not release the family lock. Each new destination resets to the starter, maps physical piece identities, constructs and verifies a legal quarter-turn path, and animates it. These paths are constructive, not necessarily shortest paths or precomputed family graph edges. Destination colors follow the selected color scheme; original surfaces remain fixed. Unlock shapes can cancel playback. Leaving Family Explorer releases the lock.
+Start with a recognized, filter-admitted packing and wait for geometry preparation. The first lock captures a starter and pins navigation to its family.
 
-The family assembly preference is temporarily overridden while locked; unlocking restores it. Recognition and metadata still follow the filters. The lock is session-only.
+| Control | What it preserves | What can still change |
+| --- | --- | --- |
+| **Lock Shapes** | Cut geometry and orientation from the matched starter | Positions, detected shapes and destination colors |
+| **Lock Colors** | Visible color assignments by physical piece ID | Detected shapes and their freshly assembled geometry |
+| Both | Starter geometry and captured color assignments | Turns and recognition |
+| **Explode → Lock current shape** | One set's shape as a constraint on repacking | Its position and orientation, subject to other set constraints |
 
-## Independent Lock colors
+With a family lock, navigation maps physical sets, begins at the captured starter and constructs a verified sequence to the selected destination. The finished destination becomes the new Reset and Undo boundary. The original cuts still come from the starter. Filter resets leave the family pinned. Changing color assignment while colors are locked takes effect after unlocking. Palette edits can still change the displayed swatches.
 
-**Lock colors** captures the visible colors of the current matched packing. Shapes
-are rebuilt from the current detected tetracubes after each turn, using the current
-filters. Incomplete or excluded groups appear as individual cubies. Starting color
-assignments stay attached to physical piece IDs even if their tetracube letters change.
+Adding Lock Colors preserves existing shape provenance. Adding Lock Shapes requires a matched packing and captures its current orientation while retaining the color lock. Unlocking one keeps the other. Releasing the last restores the configured assembly and allows other families. Leaving family mode for practice or catalog, or starting Demo, releases the family locks. Merely hiding the integrated Explorer behind a game screen can retain its mounted session.
 
-Like Lock shapes, this pins the family and replays each new destination from the
-captured starter. Both locks can be enabled together. Unlocking one preserves the other; only releasing the last lock unpins the family and restores the assembly preference. Adding Lock colors preserves the existing shape starter and captures the visible piece colors. Adding Lock shapes captures the current matched packing as the new shape starter while preserving any color lock. Color-mode
-changes are deferred while colors are locked, and apply when unlocked. Custom palette
-edits still change the palette itself. Leaving Family Explorer releases the lock.
+## Games and Solver
 
-## Game stack
+- **Stack It Up** tracks the placed source shape, each surviving cell's original index and its rotation. Clears remove segments. Gravity transports the survivors. Released cells carry their provenance back to the stack. The Active, Reconstructed and Stack profiles determine how those groups appear. Undo tracks visual history alongside native history, including rollover.
+- **Free Placement** captures the piece pose on manual placement. The native result maps post-gravity cells to pre-resolution indices. The controller uses that map to carry retained segments and pattern coordinates into the settled board.
+- **Solver** can display retained Start geometry from the loaded source. Target has a separate profile. Matching compares physical set membership up to rotation, regardless of segment orientation.
 
-Piece assembly → Stack → **Placed Shapes - Keep Cut Pieces** preserves the surfaces captured at placement. Clearing removes segments; gravity translates the survivors without remeshing their shape. Released stack cells carry their original surface and orientation invisibly while active, and restore those surfaces when they lock again. Active Pieces keeps its own assembly preference. Colors follow the current game state.
+A **Reset view** changes the camera. Puzzle **Reset** uses the session checkpoint. The Stack It Up save contains native state. Reloading establishes a new visual baseline from the stack and released cells, so earlier cuts and undo history cannot be inferred from a share string.
 
-The renderer reuses cached closed fragments and exposes cut caps only where original neighbors no longer meet. Undo restores the corresponding shape history, including when the engine's 100-entry undo history rolls over. Visual settings can be changed without changing the puzzle rules.
+## Maintenance and checks
 
-Shape history is cosmetic runtime state, not part of the native shared-state bitmask format. Loading/reloading a saved game begins a new shape baseline from its available stack and freed groups; past cuts cannot be recovered from those bitmasks alone.
+[CubeSession](../web/explorer/cube-session.js) owns initial cells, checkpoints and recoloring. [Family controls](../web/explorer/spatial-family-controller.js) rebase origins when capturing shapes. [Retained Explorer pieces](../web/explorer/retained-pieces.js), [stack provenance](../web/engine/stack-shapes.js) and [the stack renderer](../web/render/retained-stack.js) use that information. Keep origin, solid orientation and coverage data through worker transfers.
 
-## Checks
+After a build, exercise both locks together and separately, replay, manual turns, undo and a profile change.
 
-- `node tests/retained-pieces.mjs`
-- `node tests/retained-stack.mjs`
-- `node tests/retained-stack-engine.mjs` (requires built Wasm)
-- `node tests/frontend-smoke.mjs` (requires current build; mock WebGL)
-- PowerShell: `$env:FAMILY_LOCK_ONLY='1'; node tests/explorer-smoke.mjs` (requires current build; real packing data, mock DOM/WebGL)
+```powershell
+node tests/family-lock.mjs
+node tests/explorer-explode.mjs
+node tests/retained-pieces.mjs
+node tests/retained-stack.mjs
+node tests/retained-stack-engine.mjs
+node tests/free-placement.mjs
+node tests/explorer-worker-smoke.mjs
+node tests/explorer-smoke.mjs
+```

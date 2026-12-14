@@ -1,8 +1,8 @@
 # Startup setting identification numbers
 
-Use the end-of-line `SID` numbers in `web/ui/startup-defaults.js` when proposing a menu. For example: "Put SID 6001 under Controls > Turn animations." These are documentation identifiers, not storage keys, engine bits, DOM IDs, or array positions.
+The `SID` comments in [startup-defaults.js](../web/ui/startup-defaults.js) identify authored settings for design and review. For instance, SID 6001 is the turn animation speed under Camera & input. Storage keys, native rule bits and DOM IDs have their own contracts. See [startup and reset behavior](SETTINGS_DEFAULTS.md) and [editor ownership](SETTINGS_REFACTOR_PLAN.md).
 
-IDs stay attached to their full setting paths even if settings move or defaults change. Never renumber existing IDs or reuse retired IDs. Give new settings the next unused ID in their range, then run `node tools/generate-setting-ids.mjs` to update this index. A renamed setting keeps its ID if its meaning stays the same.
+Keep existing IDs when moving or renaming a setting without changing its meaning. Reserve retired IDs. Allocate the next unused ID in the appropriate range for a new setting. Edit the authored source and run `node tools/generate-setting-ids.mjs` after any required settings generation. Everything below the generated marker comes from [the inventory](../tools/settings-inventory.mjs) and [the generator](../tools/generate-setting-ids.mjs).
 
 | Range | Scope |
 | --- | --- |
@@ -12,13 +12,13 @@ IDs stay attached to their full setting paths even if settings move or defaults 
 | 4001-4999 | Shared appearance defaults |
 | 5001-5999 | Display defaults |
 | 6001-6999 | Controls, Bluetooth and animation |
-| 7001-7999 | Orbit and mouse |
+| 7000-7999 | Touch camera mode, orbit and mouse |
 | 8001-8999 | Modern game defaults |
 | 10001-10999 | Explorer defaults |
 | 11001-11999 | Free Placement rules |
 | 90001+ | Legacy-only / no modern behavior |
 
-Each empty per-view object is an override profile, not a single widget. Refer to its SID plus a field path (for example, SID 1001 / extraCornerColor). Its fields inherit shared defaults until overridden. The layer-order list is one ordered setting; its strings are layer identifiers, not individually numbered settings.
+Each per-view object has a profile SID. Pair that SID with the field name, such as SID 1001 / `extraCornerColor`. An empty profile inherits its base values. The layer-order list has a single SID for the entire ordering.
 
 Shared appearance, model, assembly, palette and opacity defaults seed the seven profile editors. The game and Explorer read those fallback values from their owners. The packing picker owns the filter inputs.
 
@@ -40,7 +40,7 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | Wireframes | `wire<category>`, `wireOpacity<category>`, `wireWidth`, `wireColor`, `wireFollowShader` | All profiles |
 | Outlines | `outline<category>`, `outlineOpacity<category>`, `outlineWidth`, `outlineColor`, `outlineFollowShader`, `wireMergeWhole`, `wireMergeSet`, `wireMergeAcross`, `wireMergeLayers` | Across-set merging requires same-set merging and stays inside one cube. Across-view merging is independent and applies between opted-in views on the same canvas. Each outer cube is a separate view. |
 | Material, lighting and model tuning | Keys listed under `appearance` in the SID table | Each profile accepts its own overrides |
-| Exploded scene | `explodeSpacing`, `explodeOuterGrids`, `explodeMenus` | Family Explorer owns scene layout. Family Explorer outer cubes owns the satellites' appearance. |
+| Exploded scene | `explodeSpacing`, `explodeOuterGrids`, `explodeMenus` | Family Explorer owns scene layout. The outer cube profile controls how the six outer cubes look. |
 | Reset and inheritance | **Reset this view**, **Use Active appearance** | Each profile has a reset. Reconstructed pieces also have the inheritance action. |
 
 ## Authored settings
@@ -416,10 +416,7 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | game | Viewport & interface / Face map Faces & middle slices | Readout | `faceMapSizeValue` |
 | game | Session & tools | Readout | `pieces`, `clears`, `capacityLabel`, `capacity`, `inventory` |
 | explorer | Explorer / viewport | Action | `previous`, `random`, `next`, `familyLockShapes`, `familyLockColors`, `familyFacemaps`, `familyExplode`, `familyDemo`, `practiceViewStart`, `practiceViewTarget`, `practiceDemonstrate`, `practiceScramble`, `viewSolved`, `viewScrambled`, `playSolution` |
-| explorer | Choose packing | Action | `resetPackingFilters`, `closePackingPicker`, `exploreFamily`, `back100`, `back10`, `forward10`, `forward100`, `Go</button
-                  ><span id="jumpStatus" role="status"></span>
-                </form>
-              <div class="picker-family-status"><p id="filterFamilyStatus" role="status">All families</p><button id="clearFilterFamily" class="reset-families" type="button" title="Remove only the family restriction">Reset families`, `clearFilterFamily`, `Load pair`, `practiceRandom`, `practiceSwap`, `resetPieceFilters` |
+| explorer | Choose packing | Action | `resetPackingFilters`, `closePackingPicker`, `exploreFamily`, `back100`, `back10`, `forward10`, `forward100`, `Go`, `clearFilterFamily`, `Load pair`, `practiceRandom`, `practiceSwap`, `resetPieceFilters` |
 | explorer | Choose packing | Readout | `status`, `colorStatus`, `familySummary`, `jumpStatus`, `filterFamilyStatus`, `practiceStatus`, `rangeFilterSummary`, `rangeStateO`, `rangeStateT`, `rangeStateJ`, `rangeStateL`, `rangeStateS`, `rangeStateZ`, `rangeStateJL`, `rangeStateSZ`, `rangeStateB`, `rangeStateF`, `rangeStateD`, `rangeStateExtraSingle`, `rangeStateExtraDomino`, `rangeStateExtraV`, `rangeStateExtraBar`, `rangeStateExtraCore`, `rangeStateExtraCenters`, `rangeStateExtraEdges`, `rangeStateExtraCorners`, `rangeStateFacebound`, `rangeStateSurfaceNonface`, `rangeStateCorePieces`, `rangeStateInventory2edges2corners`, `rangeStateInventory3edges1corner`, `rangeStateInventory1center1edge2corners`, `rangeStateInventory1center2edges1corner`, `rangeStateInventory1center3edges`, `rangeStateInventory2centers1edge1corner`, `rangeStateInventory2centers2edges`, `rangeStateInventory1core1center1edge1corner`, `rangeStateInventory1core1center2edges`, `rangeStateInventory1core2centers1edge`, `rangeStateInventory1core3centers`, `rangeStateInventory2edges2cornersBranchJL`, `rangeStateInventory3edges1cornerBranchB`, `rangeStateInventory1center1edge2cornersBranchT`, `rangeStateInventory1center2edges1cornerBranchDFJLOSZ`, `rangeStateInventory1center3edgesBranchT`, `rangeStateInventory2centers1edge1cornerBranchB`, `rangeStateInventory2centers2edgesBranchDFJL`, `rangeStateInventory1core1center1edge1cornerBranchDF`, `rangeStateInventory1core1center2edgesBranchBT`, `rangeStateInventory1core2centers1edgeBranchDFOSZ`, `rangeStateInventory1core2centers1edgeBranchJL`, `rangeStateInventory1core3centersBranchT`, `rangeStateInventory1core3centersBranchB` |
 | explorer | Choose packing | Packing filter or selection | `familySelect`, `navigationTarget`, `datasetSelect`, `familyBag`, `spatialComposition`, `planarSpanning`, `corePieceType`, `oneOfEach`, `allSurfaceIdentities`, `officialOnly`, `surfaceOnly`, `nonSurfaceOnly`, `nonFaceboundSurface`, `iTunnelOnly`, `somaVOnly`, `somaSetOnly`, `dominoGapOnly`, `extraEdges`, `extraCorners`, `extraCenters` |
 | explorer | Choose packing | Session or command input | `sourceLine`, `practiceA`, `practiceB`, `filterPreset` |

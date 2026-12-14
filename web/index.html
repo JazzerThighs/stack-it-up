@@ -324,7 +324,7 @@
 </p>
 <fieldset id="setup-piecePoolOptions">
 <legend>Queue pieces</legend>
-<p class="muted">Applies to the next game. B, D and F spawn and lock outside the core.</p>
+<p class="muted">Applies to the next game. Branch and both screws normally use surface cells. When space runs out, they can also fit through the core.</p>
 <div class="queue-piece-columns"><div class="queue-piece-column"><h4>O / T</h4><label><input type="checkbox" id="setup-poolPiece1" checked /> O</label><label><input type="checkbox" id="setup-poolPiece2" checked /> T</label></div><div class="queue-piece-column"><h4>J / L / S / Z</h4><label><input type="checkbox" id="setup-poolPiece4" checked /> J</label><label><input type="checkbox" id="setup-poolPiece3" checked /> L</label><label><input type="checkbox" id="setup-poolPiece5" checked /> S</label><label><input type="checkbox" id="setup-poolPiece6" checked /> Z</label></div><div class="queue-piece-column"><h4>Spatial</h4><label><input type="checkbox" id="setup-poolPiece7" checked /> Branch</label><label><input type="checkbox" id="setup-poolPiece8" checked /> Right screw</label><label><input type="checkbox" id="setup-poolPiece9" checked /> Left screw</label></div><div class="queue-piece-column"><h4>Free choices</h4><label><input type="checkbox" id="setup-poolPiece10" /> J/L</label><label><input type="checkbox" id="setup-poolPiece11" /> S/Z</label></div></div>
 <p id="setup-piecePoolNote" class="setting-reason">J/L and S/Z accept either shape, including when rebuilding to their original shape.</p>
 </fieldset>
@@ -531,7 +531,7 @@
 </p>
 <fieldset id="piecePoolOptions">
 <legend>Queue pieces</legend>
-<p class="muted">Applies to the next game. B, D and F spawn and lock outside the core.</p>
+<p class="muted">Applies to the next game. Branch and both screws normally use surface cells. When space runs out, they can also fit through the core.</p>
 <div class="queue-piece-columns"><div class="queue-piece-column"><h4>O / T</h4><label><input type="checkbox" id="poolPiece1" checked /> O</label><label><input type="checkbox" id="poolPiece2" checked /> T</label></div><div class="queue-piece-column"><h4>J / L / S / Z</h4><label><input type="checkbox" id="poolPiece4" checked /> J</label><label><input type="checkbox" id="poolPiece3" checked /> L</label><label><input type="checkbox" id="poolPiece5" checked /> S</label><label><input type="checkbox" id="poolPiece6" checked /> Z</label></div><div class="queue-piece-column"><h4>Spatial</h4><label><input type="checkbox" id="poolPiece7" checked /> Branch</label><label><input type="checkbox" id="poolPiece8" checked /> Right screw</label><label><input type="checkbox" id="poolPiece9" checked /> Left screw</label></div><div class="queue-piece-column"><h4>Free choices</h4><label><input type="checkbox" id="poolPiece10" /> J/L</label><label><input type="checkbox" id="poolPiece11" /> S/Z</label></div></div>
 <p id="piecePoolNote" class="setting-reason">J/L and S/Z accept either shape, including when rebuilding to their original shape.</p>
 </fieldset>
@@ -936,7 +936,7 @@
 <fieldset>
 <legend>Queue search</legend>
 <label><input id="queueForecast" type="checkbox" /> Check for queue dead ends (experimental)</label>
-<p class="muted">Checks legal continuations through the visible queue, including automatic placements. Marks only proven dead ends; large searches may be inconclusive.</p>
+<p class="muted">Checks the visible queue in order, including automatic placements and excluding Hold. A large search may be inconclusive.</p>
 <p id="forecastStatus" role="status" aria-live="polite">
 </p>
 <button id="forecastReplay" disabled>Inspect / replay found path</button>
@@ -1058,7 +1058,7 @@
             <div class="help-grid">
               <section>
                 <h2>Your first placement</h2>
-                <p>Turn cube's sides to align the active cubies with the desired shape. Look at <strong>Build</strong> for the shape you need. Slices & Wide Turns are needed to move centers relative to the Stack.</p>
+                <p>Look at <strong>Build</strong> for the shape you need. Turn layers to bring four active cubies together. Use a slice or wide turn to move centers relative to the stack. Press C or select <strong>Hold</strong> to swap once per placement.</p>
               </section>
               <section>
                 <h2>Read the stack</h2>
@@ -1077,12 +1077,12 @@
               <section>
                 <h2>Clear a plane to make room</h2>
                 <p>A plane is a 3-by-3 layer through the cube. Under full-plane rules, filling all nine cells of an eligible face or middle slice clears that layer from the stack. If ring clears are enabled, filling its eight perimeter cells is enough. Several planes can clear on one placement.</p>
-                <p>Your gravity rules determine how the remaining pieces fall. If your rules release pieces, the white cubies move with the active ones. Fit those groups into empty cells too. When early locking is enabled, use <strong>Lock white pieces</strong> to place a ready group before finishing the Build shape.</p>
+                <p>Gravity can move whole layers or connected fragments. Released groups move with the active cubies. Fit each group into empty cells and meet its reconstruction rules before the Build piece can lock. Older saves with early locking may also offer <strong>Lock white pieces</strong>.</p>
               </section>
               <section>
                 <h2>Play into the center</h2>
                 <p>The Branch and the two Screw shapes extend through three dimensions. Even a flat piece can fit through the core when the outside is crowded. If pale spheres appear with an orientation selector, cycle through the previews and confirm the fit you want.</p>
-                <p>When the incoming piece has no legal placement left, the game ends in <strong>Top out</strong>. Undo your last turn to try a different placement, or start a new game. The keyboard shortcut for Undo is Ctrl+Z (Cmd+Z on Mac).</p>
+                <p>When the incoming piece has no legal placement left, the game ends in <strong>Top out</strong>. Start a new game or use Undo if available. Ctrl+Z (Cmd+Z on Mac) undoes moves within a turn. Enable For Science to undo completed placements.</p>
               </section>
             </div>
           </details>

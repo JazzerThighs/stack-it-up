@@ -1,60 +1,66 @@
-# Cultivating startup defaults
+# Settings and startup defaults
 
-Edit `createStartupDefaults()` in `web/ui/startup-defaults.js`.
-It runs once when the application modules load, before stored preferences are read.
-The game and explorer apply their own control defaults before starting their controllers.
-Opening settings, switching apps, or wrapping an existing explorer never reapplies them.
+The gear opens shared settings on all four integrated screens. Search by a control label or select a category. The gear remembers the last live page. The Bluetooth shortcut opens Input directly. On screens at least 900 CSS pixels wide, drag the settings title bar to move the panel. See [settings ownership](SETTINGS_REFACTOR_PLAN.md) for the six categories and standalone differences.
 
-| Group | What to customize |
+## Customize startup values
+
+Edit `createStartupDefaults()` in [startup-defaults.js](../web/ui/startup-defaults.js). Its return value is created once per module instance. The app applies defaults before reading valid stored preferences. A restored Stack It Up game brings its own rules and queue. Opening settings, searching, switching screens and mounting Explorer leave existing choices intact.
+
+| Group | Purpose |
 | --- | --- |
-| `appearance` | Lighting, Jelly/Tengen tuning, cubie scale, ASCII, dithering and transparency tuning |
-| `palette` | Piece-letter to hex-color mapping |
-| `display` | Assembly and size for game active/stack, family, practice start and target cubes; UI theme |
-| `controls`, `orbit` | Shared input, feedback, camera and mouse settings |
-| `game` | Game rules, queue pool, game model/effect, transparency, grids and hints |
-| `freePlacement` | Bag piece IDs, randomizer, clears, gravity direction and timing |
-| `viewAppearance` | Per-view overrides for the seven appearance profiles |
-| `explorer` | Demo turn duration in milliseconds, camera spin in degrees per second, initial filter ranges, mode, explorer model/effect, colors, transparency and visible cubes |
-| `layerOrder` | Rendering layers, front to back; keep each layer exactly once |
+| `appearance` | Shared lighting, cubie geometry and scale, extra colors, ASCII, dithering and transparency tuning |
+| `palette` | Six-digit hex colors by physical piece letter |
+| `display` | Base assembly choices, viewport sizes, facemap sizing, overlap thickness and UI theme |
+| `controls` | Turn timing, Bluetooth, projection, hover, guides and turn width |
+| `orbit` | Mouse assignments, touch mode flags, axis selection, initial angles, snapping and response |
+| `game` | Stack It Up setup, next-game pool, viewport defaults, model and compatibility values |
+| `freePlacement` | Independent pool of IDs 1–9, randomizer, clears and gravity |
+| `explorer` | Initial filters and standalone mode, demo timing and spin, color assignment, visible cubes and inherited appearance |
+| `viewAppearance` | Overrides for the seven profiles below |
+| `layerOrder` | Front-to-back game layer IDs, each present once. Enable `game.customLayers` to apply the custom order. |
 
-For example, change `appearance.cubieScale` from `100` to `80`,
-`game.modelShape` to `gameboy`, or `explorer.countMinO` to `2`.
-Edit the corresponding literal inside the function; do not add calls to UI setters.
-Appearance switches use numeric 0/1, ordinary switches use booleans,
-and selects use their option values. The schema files list legal choices and ranges.
+For example, set `appearance.cubieScale` to `80` for thinner cubies or set `game.modelShape` to `'gameboy'` for the game model. Set `explorer.countMinO` to the string `'2'` for an initial count limit. Numeric sliders take numbers unless the authored control uses a string. Appearance switches use 0/1 and ordinary switches use booleans. Use the select's option value. For touch camera mode edit `touchCameraMode` near the top of the function. `'classic'` selects free orbit and `'confined'` selects XYZ Orbit. Mouse bindings remain independent.
 
-Saved preferences override these defaults. Preference-reset buttons use the curated
-values. A restored/shared puzzle still restores its own rules and state. Reduced-motion
-preferences can disable animations. An explicit classic-collection URL overrides the
-initial dataset. Commands such as selecting a filter preset or resetting filters keep
-their stated behavior; they are not startup-default application.
+**Effective values.** Schema defaults, authored choices and valid saved values apply in that order. Shared controls normalize numeric ranges. In this checkout `controls.turnAnimationSpeed` is authored as `10` and [the control schema](../data/controls-settings.json) caps it at `4`. The effective fresh value and control-store reset are **4×**. Filter presets, `?packings=classic`, reduced motion and a game import can independently change what is shown.
 
-No settings regeneration is required just to change this function. Rebuild with
-`npm run build` to update the running `dist` application. Run `npm run test:settings`
-to check the configuration. Schemas still own control labels, validation and generated
-HTML; a newly added schema field falls back to its schema default until you add an
-override to this function.
+A value-only edit needs a rebuild for `dist/`. New schema fields, routes or IDs can also require generation. Follow [the development table](DEVELOPMENT.md). Keep end-of-line SIDs stable. Refer to [the SID index](SETTING_IDS.md) when planning changes. Profile subfields use the profile's SID plus the field name. The 90000 series contains compatibility values. Modern editors can inherit live defaults with ordinary IDs even when no backing input exists.
 
-## Tests do not prescribe your preferences
+### Camera and interface defaults
 
-Startup, fallback and reset tests compare against the curated defaults, including
-palette colors. They validate supported keys, types and values, not a particular
-choice of color, effect, camera, size or game rule. `tests/defaults-customization.mjs`
-runs those contracts with alternate preferences in isolated processes and is part
-of the settings CI suite. It does not edit your defaults file.
+The default mouse bindings use the left button to turn layers, the right button for free orbit and both buttons together for XYZ Orbit. The touch **XYZ Orbit** switch changes background drags. It leaves mouse assignments alone. Free Placement handles active-piece drags separately. The authored camera uses `orbitHorizontal`, `orbitVertical` and `orbitRoll` in degrees relative to F forward and U up. Those settings also define the Reset view and XYZ snap orientation.
 
-Gameplay, input and rendering scenarios import `tests/fixtures/behavior-defaults.mjs`
-before loading application modules. Its JSON profile supplies explicit, repeatable
-test inputs; it is not the product default policy. Built-app smoke tests apply it to
-their own module instances. The real-browser test serves that profile from its local
-test server without modifying `dist` or the published application. When adding a
-scenario, explicitly configure any required settings rather than assuming the user's
-startup choices. Keep startup-policy tests separate from this scenario fixture.
+The **Black and White** interface theme (`display.uiTheme = 'monochrome'`) styles the interface. The puzzle palettes below determine the piece colors separately.
 
-## One settings dialog
+## Profiles and reset behavior
 
-The gear opens the same navigator in all four modes. Family Explorer & Solver contains demo playback, visible cubes, color assignment and model export. Both games can edit Explorer preferences before loading the packing data. Export and Choose Packing load the controller when needed. Shared input, theme and appearance editors have one home. Standalone Explorer retains its own settings surface.
-The Stack It Up queue pool is a device preference for the next game. The choose-next option travels with the saved game. New Game opens a separate draft of the game rules and queue choices. Cancel discards the draft. Start applies the selected rules once.
+| Menu label | Key | Where the value is used |
+| --- | --- | --- |
+| Active (Game) | `active` | Current piece in both games, Hold and queue palette |
+| Reconstructed pieces (Game) | `reconstructed` | Released groups in Stack It Up. Shares the Active viewport. |
+| Stack (Game) | `stack` | Placed pieces in both games |
+| Family Explorer | `family` | Central cube and Explode layout |
+| Family Explorer outer cubes | `familyOuter` | One profile for all six outer projections |
+| Start Cube (2 Packing) | `start` | Solver Start and the standalone Scrambled cube |
+| Target Cube (2 Packing) | `target` | Solver Target and the standalone catalog Target |
+
+An uncustomized Reconstructed profile follows Active, and uncustomized outer cubes follow Family Explorer. A first edit captures a full independent profile. **Use Active appearance** restores live inheritance for Reconstructed. **Reset this view** writes the published profile. Focus a supported control to see its published default. **Reset this setting** or **Alt+Backspace** invokes that control's edit path.
+
+**Cube size** changes framing. **Cubie size** (`cubieScale`) changes geometry. For Explode, **Exploded cube spacing** (3–8 cubies, initially 4), **Show outer cube grids** and **Show outer cube controls** are on Family Explorer. Styling the outside projections uses the outer profile. Expensive geometry sliders can preview a value during dragging and commit on release.
+
+## Composition, transparency and lines
+
+Choose separate representations for **Detected whole tetracubes**, **Cubie fragments** and **Extra cubies**. Whole geometry follows the current detection or [retained cuts](RetainedShapes.md). Extras have no whole-piece geometry. The facemaps use the matching view and category.
+
+Each profile has independent controls for whole pieces, individual/disconnected cubies and extras. **Transparency** owns model opacity. **Wireframes** and **Outlines** each have their own enable switches, opacity, color, thickness and shader-following option. **Edit model opacity** returns to Transparency. At 0% model opacity the fill disappears. Visible outlines can remain. Legacy `*Transparency` defaults run in the opposite direction to model opacity.
+
+**Dither-style transparency** starts enabled. It uses pixel coverage with depth testing. **Transparency grain** sets the pixel pattern size and **Opacity response** adjusts coverage. Turn the option off for smooth blending and depth sorting in supported styles. The Dithered screen shader and recent-placement ghost still use pixel coverage. See [the draw pipeline](../web/render/pipeline.js) for these exceptions.
+
+| Outline merge control | Scope |
+| --- | --- |
+| Whole tetrominos | Group the complete accepted piece into one outline |
+| Same set | Merge overlapping outlines within a set |
+| Across sets | Combine sets within the same cube. Requires same-set merging. |
+| Across views | Opt in each participating view on the same canvas. Each Explode satellite is treated as a separate view. |
 
 ## Wrong shapes in Stack It Up
 
@@ -66,7 +72,7 @@ Reconstructed pieces use their own allowed shapes regardless of whether the curr
 
 ## Combining shaders
 
-Open **Settings > Cube Appearances**, choose a view and open **Shader gallery**. The Combinations category replaces all four stages. Switch the gallery category to change just one stage. For example, choose **Arcade cabinet** and then change Surface shader to **Wood grain**. The CRT screen and EGA colors stay in place. The [gallery samples](../web/ui/shader-gallery.png) use a fixed scene so you can compare effects. Your own lighting, palette and tuning affect the live result.
+Open **Settings → Cube Appearances**, choose a view and open **Shader gallery**. The Combinations category replaces all four stages. Switch the gallery category to change just one stage. For example, choose **Arcade cabinet** and then change Surface shader to **Wood grain**. The CRT screen and EGA colors stay in place. The [gallery samples](../web/ui/shader-gallery.png) use a fixed scene so you can compare effects. Your own lighting, palette and tuning affect the live result.
 
 Use **Shader combinations** for precise control. Each view has four stages.
 
@@ -92,7 +98,7 @@ From left to right, the same angular T piece uses Default, Crystal, Hologram, an
 - Duotone maps shadow and highlight values to **Drawing ink** and **Paper**. Use **Hue shift angle** for Hue shift, or choose **Color splash target** to keep one family of hues in an otherwise grayscale scene.
 - The Outlines and Wireframes pages have separate switches to apply the model shader to those lines. Model opacity remains on the Transparency page.
 
-For startup overrides, the following example gives the active piece both effects with slow animation.
+To give Active both effects with slow animation, replace its empty entry inside `viewAppearance` and keep the existing SID comment.
 
 ```js
 active: {
@@ -100,46 +106,24 @@ active: {
   illustrationShader: 'hologram',
   shaderSpeed: 0.5,
   shaderSpace: 'piece'
-}
+}, // SID 1001: viewAppearance.active
 ```
 
 ## Cube appearance palettes
 
-Settings > Cube Appearances groups Active (Game), Reconstructed pieces (Game), Stack (Game), Family Explorer, Family Explorer outer cubes, Start Cube (2 Packing), and Target Cube (2 Packing). Each page has a Color palette selector above the composition controls. Presets are authored in web/render/palette-presets.js; individual color edits show Custom. Selecting a preset affects only that view and is saved with its appearance profile. Standard Tetris is the startup palette; saved preferences still take precedence.
+Each profile's **Color palette** selector sits above the composition controls. [Palette presets](../web/render/palette-presets.js) update all nine piece swatches in the current view. Individual edits can produce a Custom palette. Standard Tetris is the startup palette. Saved preferences take precedence.
 
-Piece color swatches sit directly below each view palette selector, followed
-by Extra Corners, Extra Edges, Extra Centers and Extra Core. The shared
-`appearance.extraCornerColor`, `extraEdgeColor`, `extraCenterColor` and
-`extraCoreColor` defaults in startup-defaults.js are white, white, black and
-grey respectively. Each view can override these independently. Presets affect
-piece colors only; Reset this view restores authored extra-color defaults.
-Old saved profiles inherit missing extra-color fields, while historical extra
-color markers in packing data no longer override type-based rendering.
+Extra Corners, Extra Edges, Extra Centers and Extra Core follow the piece swatches. Their shared `appearance` keys are `extraCornerColor`, `extraEdgeColor`, `extraCenterColor` and `extraCoreColor`. The defaults are white, white, black and grey. Each profile can override them separately. Changing a piece preset leaves extras intact. **Reset this view** restores the authored extra colors. Older profiles inherit missing fields, and historical packing markers do not override the cell-type colors.
 
-## Bluetooth gesture timing
+## Device preferences and session state
 
-`controls.bluetoothSliceWindow` and `controls.bluetoothWideWindow` in
-startup-defaults.js set the authored slice-pairing and gyro-assisted wide-turn
-completion windows in milliseconds. Saved controls override these values;
-each Bluetooth timing slider has its own reset button. Zero disables the
-corresponding recognizer. Timing changes recognition latency, not animation
-speed; `controls.turnAnimationSpeed` remains independent. See BLUETOOTH.md for
-direction rules, gyro tolerance, timing tradeoffs and physical validation.
+- **Game rules** edits the running Stack It Up rules. The pool is for the next game. Choose-next travels with the session. New Game copies rules into a separate draft and Cancel discards it.
+- **Reset Free Placement rules** restores its pool, randomizer, clear and gravity choices. Bag changes redeal the previews while preserving the current and held pieces.
+- **Family Explorer & Solver** exposes Demo duration (100–2,000 ms) and spin (0–360 degrees per second), packing colors, export and the picker. Reset demo settings restores the authored duration and spin. Visible cubes applies to standalone catalog browsing. Filter inspection is saved separately from the interactive query.
+- **Camera & input** persists the two gesture windows in milliseconds. Zero disables that recognizer. Recognition timing, gyro smoothing, game animation and Demo timing are separate controls. See [Bluetooth](BLUETOOTH.md).
 
-## Stable setting IDs for menu design
+## Test a change
 
-Every authored setting has an end-of-line `SID` comment in `startup-defaults.js`. Use these numbers to describe menu layouts; see [the complete setting ID index](SETTING_IDS.md). IDs in the 90000+ range are legacy-only or have no modern behavior. Shared defaults that seed modern views retain their IDs. The index also identifies superseded controls and native compatibility defaults. Keep IDs stable when reordering settings or changing defaults.
+Run `npm run test:settings`. [Alternate-default tests](../tests/defaults-customization.mjs) exercise customized profiles in isolated processes without editing the authored file. Startup and reset tests compare with the current policy. Gameplay and renderer scenarios use [explicit fixtures](../tests/fixtures/behavior-defaults.mjs) loaded before application modules. The browser test injects a scenario profile into its own local server. A scenario value is insufficient evidence of the shipped default.
 
-Use Active appearance makes reconstructed pieces follow the current piece again, including future edits. Reset this view restores the authored appearance for that profile.
-
-Free Placement rules can be edited before starting a Free Placement game. Reset Free Placement rules restores the authored pool, randomizer, clear and gravity options. A running game deals a new preview queue if its bag configuration changes. Reset demo settings restores the authored turn duration and spin speed. Both commands save the restored values on the current device.
-
-When adding a startup setting, assign its SID in the defaults function and run `node tools/generate-setting-ids.mjs`. The settings suite verifies the index against every authored key, including the Touch Camera Mode choice.
-
-Family Explorer outer cubes follow the center appearance until first customized. One outer profile styles all six satellites. Spacing, outer grid visibility, and physical controls belong to the exploded scene under Family Explorer.
-
-## Device preferences and resets
-
-The viewport store owns the integrated layout, facemaps, grid, hint, motion and layer settings. The Explorer preferences store owns demo timing, color assignment, visible cubes and filter inspection. Each store resolves valid saved fields over the authored defaults. The existing demo, inspect and top-out keys continue to work. Packing filters are interactive query inputs, and a restored game supplies its own session rules.
-
-Focus a settings control to see its published default. **Reset this setting** or **Alt+Backspace** applies that value through the same handler as an edit. A profile reset applies the published profile, while **Use Active appearance** makes reconstructed pieces follow future Active edits.
+After rebuilding, exercise fresh and saved preferences, a scoped reset and a screen switch. For a different device preference, check storage and inheritance before changing schema values.

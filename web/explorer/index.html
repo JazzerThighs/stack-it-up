@@ -536,7 +536,7 @@
 <div class="count-row" id="rangeCardInventory1core3centersBranchB"><div class="range-card-heading"><span>1 core + 3 centers · B</span><output id="rangeStateInventory1core3centersBranchB">Any</output></div><label><span class="count-label">Minimum</span><input aria-label="1 core + 3 centers · B Minimum" id="countMinInventory1core3centersBranchB" type="number" min="0" max="6" value="0"></label><label><span class="count-label">Maximum</span><input aria-label="1 core + 3 centers · B Maximum" id="countMaxInventory1core3centersBranchB" type="number" min="0" max="6" value="6"></label><div class="range-strip" aria-hidden="true"><span id="rangeTickInventory1core3centersBranchB0">0</span><span id="rangeTickInventory1core3centersBranchB1">1</span><span id="rangeTickInventory1core3centersBranchB2">2</span><span id="rangeTickInventory1core3centersBranchB3">3</span><span id="rangeTickInventory1core3centersBranchB4">4</span><span id="rangeTickInventory1core3centersBranchB5">5</span><span id="rangeTickInventory1core3centersBranchB6">6</span></div></div></div></details>
 <!-- transition-counts:end --></div></section>
           <label><input id="familyInspectFilters" type="checkbox" checked /> Inspect current cube when filters change</label>
-<p class="muted">Family Explorer keeps your cube and turns. Filters change shape recognition; Random and navigation load matching packings.</p>
+<p class="muted">Family Explorer keeps your cube and turns. Filters change shape recognition. Random and navigation load matching packings.</p>
 <details class="picker-count-group"><summary>Collection and additional filters</summary>
 <fieldset class="family-controls">
                   <legend>Collection</legend>
@@ -557,8 +557,9 @@
                     <legend>Spatial pieces and composition</legend>
                     <p class="muted">
                       B = branch, D = right screw, F = left screw. Lowercase
-                      b/d/f means core occupancy only. J/L and S/Z counts
-                      combine their spatially equivalent forms.
+                      b/d/f means core occupancy only. J/L and S/Z totals include both
+                      letters and their non-facebound forms. Specific J, L, S
+                      and Z counts require the named facebound letter.
                     </p>
                     <label
                       >Spatial composition<select id="spatialComposition">
@@ -649,11 +650,12 @@
                       gap</label
                     >
                     <p class="settings-help">
-                      Two extras share a face; one extra remains. Inspired by
-                      the Diabolical Cube's dicube.
+                      At least two extras share a face. This includes a straight
+                      triple or a V. For an isolated pair, set the 2-fragment
+                      extra cubie count to one.
                     </p>
                     <p class="settings-help">
-                      Extras count as empty space. Filters combine; incompatible
+                      Extras count as empty space. Filters combine. Incompatible
                       choices return no matches.
                     </p>
                   </fieldset>
@@ -695,9 +697,9 @@
             <p>
               Drag to turn. Joined pieces are sliced at the turning layer. Shape
               detection follows each physical piece, regardless of its color or
-              original letter. Completed shapes use canonical colors; separated
-              cubies keep their assigned ID colors. Optional solid shapes
-              distinguish IDs in Settings.
+              original letter. Canonical colors follow detected shapes. Multicolor
+              keeps each physical set distinct. Use Explode to inspect one set
+              at a time, or choose Balls &amp; Solids in Cube Appearances to distinguish sets by shape.
             </p>
             <p id="familyExploreLetters"></p>
             <div id="familyExploreMatches"></div>
@@ -997,8 +999,7 @@
         </nav>
 
         <p id="emptyView" class="empty-view" hidden>
-          All cube views are hidden. Enable a cube in Settings → Views & camera
-          to continue exploring.
+          All cube views are hidden. Enable a cube under Visible cubes in Settings.
         </p>
         <section id="scrambledPanel" class="cube-card">
           <h2>Scrambled cube</h2>

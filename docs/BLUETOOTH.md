@@ -1,178 +1,80 @@
-# Smartcube game controls
+# Smartcube controls
 
-Build with `npm ci --ignore-scripts` and `node tools/build.mjs`, then serve with
-`node tools/serve.mjs`. Use Chrome or Edge on localhost or HTTPS with Bluetooth
-available. In Game Settings > Controls select Bluetooth, wake your cube,
-and click Connect. Pairing always requires a user gesture; loading a saved game
-never connects a device. The selector is a live session control and starts in
-Manual on every page load.
+Use the integrated [Stack It Up app](../README.md) on HTTPS or [localhost](http://127.0.0.1:4173/) with Web Bluetooth available. The app starts in **Manual** mode on each page load. A saved game never connects a device automatically.
 
-If Connect fails immediately without a device picker, open the localhost URL
-directly in standalone Chrome or Edge. Check the site's Bluetooth permissions
-and Windows Bluetooth switch. The status preserves the browser's error name,
-message and connection stage; `NotFoundError` does not prove that you cancelled
-the picker. After failure, an optional adapter availability check adds a note
-if the browser reports Bluetooth unavailable. A positive availability result
-does not prove the radio is powered on or that the cube can connect.
+## Connect and calibrate
 
-If automatic address detection fails, enter the cube's Bluetooth MAC address
-(AA:BB:CC:DD:EE:FF) and retry. The library may cache verified addresses locally.
-The MAC address is used after device selection, not as a discovery filter.
-If the picker does not list the cube, disconnect it from phone apps, wake it,
-and enable Show all Bluetooth devices before clicking Connect. This bypasses
-name/manufacturer filters; select the cube, not another nearby device. If it
-still does not appear, compare the same localhost page in Chrome or Edge to
-isolate browser-specific discovery issues.
-Close settings holding the cube in a comfortable neutral pose. The first gyro
-sample anchors the current game camera; Recenter gyro anchors it again. Both
-the active-cube and stack views follow the same orientation, including roll.
+1. Open **Stack It Up Game**, **Explorer** or **Solver**. Select the Bluetooth icon in the top bar. It switches the input selector to Bluetooth and opens **Camera & input → Input** in the shared settings dialog.
+2. Wake the cube, disconnect it from other applications and select **Connect**. Choose the device in the browser picker. Check the status below the connection controls. Close Settings to begin calibration on the board.
+3. Keep the same grip. Turn the upper face clockwise and undo it (**U U′**). Repeat for the front (**F F′**) and right (**R R′**). These reports establish the face mapping. They leave the on-screen puzzle untouched.
+4. Hold U up, F forward and R right. The display starts front-facing. Drag the displayed cube to match your natural viewing angle. Shift-drag or use Roll for tilt. Wait for a fresh gyro sample and select **Confirm alignment**. The confirmation requires a drag. Cancel returns to manual input.
 
-Physical U/D/F/B/R/L clockwise and counterclockwise turns request the matching
-regular game moves through the calibrated face mapping, adjusted by recognized slices as described below. Ordinary gyro rotation does not relabel faces; manual
-wide-turn preferences do not change the mapping. The physical sticker state
-is not imported or reset. Manual controls remain available for hold, choices,
-undo and other commands. Turns rejected by game rules clear pending input.
-Turns received during animation are serialized (at most 64 queued); input is
-ignored while the game is hidden or a settings/new-game dialog is open.
-Switching to Manual or disconnecting clears pending input. A committed game
-turn finishes its animation even if the device disconnects.
+The connection transfers turns and orientation. It does not import the physical stickers. Keep using the app for choices, Hold, Undo and other game actions.
 
-`web/input/bluetooth-cube.js` owns mapping, calibration and connection lifetime;
-`web/ui/bluetooth-controls.js` owns pairing UI. Commands use the existing game
-controller and gyro uses the shared game camera callback. The build bundles
-[poliva/smartcube-web-bluetooth](https://github.com/poliva/smartcube-web-bluetooth)
-at commit `2077416d6c828ec926dee424cf1bbfe4c0f25a47` from its TypeScript source,
-including dependencies, into a local lazy-loaded module. No runtime CDN is used.
-The dependency's MIT license is copied alongside the bundle.
+| Action | What it changes |
+| --- | --- |
+| **Calibrate Cube** | Restarts the face sequence and neutral-angle step. Close the panel to continue. |
+| **UFR Reset** | Repeats the three face/undo pairs, clears the accumulated face correction and retains the saved neutral angle. |
+| **Gyro Reset** | Repeats only the grip adjustment with the calibrated U/F/R orientation. Keeps the face mapping and committed correction. |
+| **Disconnect** or **Manual** | Stops device input and discards pending turns. A committed animation can finish. |
 
-Run `node tests/bluetooth-cube.mjs`, `npm run test:input`, build, and run
-`npm run test:browser`. Automated tests use simulated device events. Physical
-pairing, firmware compatibility and gyro direction still require physical-cube testing:
-check all six faces and their inverses, rapid turns, yaw/pitch/roll in both
-views, recenter, disconnect/reconnect, and switching back to Manual.
+## Which board receives input?
 
-## Gyro and gesture monitor
+| Screen | Face reports | Gyroscope |
+| --- | --- | --- |
+| Stack It Up Game | Regular face commands plus eligible slice pairs and wide gestures | Active and stack views share the calibrated pose, including roll |
+| Family Explorer | Regular face turns through the family cube's normal turn and history path | Calibrated grip with optional packing autocompensation |
+| A to B Solver | **Turns** selects Start by default or Target. Only the selected endpoint receives face turns. | Both Solver cubes follow the same grip |
+| Free Placement Game | Manipulate the piece with drag or axis controls. There is no physical turn destination here. | The smartcube controller does not drive this screen. |
 
-From the Bluetooth icon, choose **Open gyro & gesture monitor**. The input menu closes so the board can keep receiving turns during calibration and play. Drag the sphere or focus it and use the arrow keys to inspect it from another angle. Clear layer checkboxes to isolate a frame. A single visible layer expands to fill the diagram.
+Explorer and Solver keep opposite reports separate and expand doubles into quarter turns. They use the accumulated face correction from accepted game gestures. The packing camera converts the game frame with a half turn about Y. The Solver's turn destination is independent of **Change cube** in the packing picker.
+
+Settings, calibration, hidden or unavailable boards and screen changes can suspend play input. Changing the target discards stale turns. Commands serialize through the current board. Rejected moves and queue overflow clear pending input. The queue limit is 64 waiting commands.
+
+## Tune recognition in Stack It Up
+
+These are the current [authored defaults](../web/ui/startup-defaults.js) for fresh controls. Saved preferences override them. The timing sliders have separate resets. A zero pairing window disables its recognizer.
+
+| Setting | Fresh value | Effect |
+| --- | --- | --- |
+| Slice pairing window | 125 ms (0–150) | Allows consecutive opposite-face quarter turns in opposite notation directions to form M, E or S or an inverse |
+| Wide turn pairing window | 250 ms (0–500) | Looks for a sudden rise in core rotation speed before or after a live face report |
+| Wide turn motion sensitivity | 3 (1–5) | Higher values accept smaller increases in velocity |
+| Slice return angle tolerance | 25° | Guides the camera return after a slice. A timed pair can register at any gyro angle. |
+| Regular gyro tightness / slice and wide turn return tightness | 4× / 4× | Separately tune normal tracking and the return after a gesture when smoothing is enabled |
+| Gyro easing time | 180 ms | Shapes the visual approach to the measured pose |
+| Gyro autocompensation in Explorer and Solver | On | Allows a resting grip on a packing screen to refine the shared drift correction |
+
+**Slice pairing.** Two eligible reports take priority over a wide turn. The controller compares cube timestamps when both are finite and falls back to positive local or receipt intervals when available. A local timer bounds the actual wait. Doubles, unrelated axes and same-face reports do not form slices. Gyro samples can help estimate the starting grip, but a missing angle does not veto an eligible pair.
+
+**Wide turns.** The face supplies the opposite wide layer and direction. A burst can come from device velocity or changes in angular speed estimated from raw gyro samples. Orientation alone cannot trigger a turn. Each sensitivity step changes the threshold by one velocity level or 100 degrees per second. A recovered face report with a null local timestamp cannot pair with a current burst. A burst is consumed once.
+
+**Latency and correction.** A single face can wait up to the larger enabled window. Another unrelated turn can flush it sooner. Shorten the windows if normal turns lag or merge unexpectedly. A coincident regrip and face report can look like a wide gesture. Accepted slice and wide commands move centers relative to the fixed stack and update the correction used by later turns and gyro poses. A rejected command leaves that correction unchanged.
+
+**Animation speed** changes playback separately from recognition. Stack It Up accelerates animation under backlog while preserving command order. The turn speed slider spans 0.25×–4×. See [effective defaults](SETTINGS_DEFAULTS.md) for the current range normalization.
+
+## Inspect gyro movement
+
+Select **Open gyro & gesture monitor**. The settings panel closes so the board can receive turns. Drag the sphere or focus it and use the arrow keys to change the inspection angle. Isolate a layer with its checkbox to enlarge it. The diagram uses +X toward L, +Y toward U and +Z toward B. Opposite axes point to R, D and F.
 
 | Layer | What it shows |
 | --- | --- |
-| Raw gyro | The device quaternion converted to game XYZ axes, before U/F/R calibration or grip alignment. The readings also show the original packet in device coordinates. |
-| Calibrated | The physical pose in the calibrated game frame, including the current face correction. |
-| Neutral zone | Face-axis projections of the configured angular radius around the nearest of 24 neutral orientations. Dots show the measured axes. The controller checks the complete pose, its speed and its steady-hold time. |
-| Gamefield | The actual orientation displayed on the active game or packing board, including any smoothing. |
-| Gesture zone | The expected core endpoint for the pending face or a recently classified turn. At rest the turn selector previews a quarter turn from the reference grip. Dots show the current core axes in that frame. |
+| Raw gyro | Device quaternion converted to game axes before face calibration and grip alignment |
+| Calibrated | Physical pose in the calibrated frame, including face correction |
+| Neutral zone | Angular radius around the nearest of 24 neutral orientations. The controller checks the full pose including roll, speed and steady-hold time. |
+| Gamefield | Current displayed orientation including applied correction and smoothing |
+| Wide / slice zone | Expected endpoint for a pending or recent gesture. At rest, choose a preview turn to inspect reference geometry. |
 
-Each shell labels X, Y and Z in the shared game frame. Positive directions point toward L, U and B, respectively. Opposite faces point toward R, D and F. The packing camera is converted to this same frame for comparison.
+**Live readings and thresholds** exposes sensor values, motion changes, angular error, hold time, pairing windows and presentation lag. **Neutral hold** tracks the delay before drift correction. **Wide burst** compares the speed rise to the sensitivity threshold. Reference zones remain available without a device. The 24 resting orientations used for drift correction are separate from the explicit U/F/R grip requested by Gyro Reset.
 
-The Neutral hold meter fills as the steady-hold delay elapses. The Wide burst meter compares motion against the sensitivity threshold and marks a burst for the configured wide pairing window. Expand **Live readings and thresholds** to compare neutral error, speed, hold time, device velocity, pose-speed rise, pairing windows and presentation lag. A wide turn requires a face event and a speed burst. Slice pairing uses opposing face reports, with the angular tolerance guiding the visual return. With the cube disconnected, the panel offers reference zones and leaves sensor readings empty.
+## Connection problems
 
-## Animation timing
+- **No device picker.** Check site permissions, the operating system's Bluetooth switch and browser support. Open the app directly on localhost or HTTPS. Compare Chrome or Edge with your usual browser. Keep the reported connection stage and error name. A `NotFoundError` alone does not establish that you cancelled.
+- **Picker opens but the cube is missing.** Wake it, disconnect other apps, enable **Show all Bluetooth devices** and try Connect again. Choose your cube from the broader list.
+- **Address detection fails.** Enter the device MAC in `AA:BB:CC:DD:EE:FF` form and retry. The address is used after selection. The input offers a local history with individual delete buttons.
 
-Turn animation speed (beside Animations in game settings) controls manual
-turns from 0.25x to 4x. Reset turn speed restores the authored startup default.
-Bluetooth commands use shorter visual stages and speed up further when moves
-wait in the queue. Timing reacts each frame, including during an existing turn;
-placement/clear effects remain ordered and also accelerate to clear the backlog.
-No moves are discarded for catch-up. Rendering costs and display refresh still
-limit actual latency, and the existing overload safeguard remains in place.
+## Implementation and evidence
 
-## Recenter during play
+[Bluetooth controller](../web/input/bluetooth-cube.js), [calibration](../web/input/cube-calibration.js), [pairing](../web/input/slice-pairing.js), [wide-turn math](../web/input/wide-turns.js), [neutral correction](../web/input/gyro-neutral.js) and [smoothing](../web/input/gyro-smoothing.js) own the signal path. [Controls](../web/ui/bluetooth-controls.js), [monitor](../web/ui/bluetooth-monitor.js) and [spheres](../web/ui/bluetooth-spheres.js) own the interface. [package.json](../package.json) pins smartcube-web-bluetooth. The build bundles its TypeScript entry and copies dependency licenses into the release.
 
-Use Recenter gyro beside the lower HUD view/undo buttons while holding your
-natural pose. The next orientation sample anchors the current displayed view;
-face mapping and puzzle state stay unchanged. The button is disabled until a
-cube is connected and calibrated. Use Calibrate cube in settings to change
-U/F/R identities instead.
-
-## Slice recognition
-
-In Game Settings > Controls > Input, select Bluetooth and tune Slice pairing
-window (0-150 ms). The authored default is 40 ms; 0 disables recognition and
-removes the pairing wait. Reset slice timing restores the startup default.
-This preference is saved locally. Larger values tolerate slower paired turns
-but delay unmatched turns and may combine intentional outer-layer sequences.
-
-Only two consecutive quarter turns on opposite faces, with opposite notation
-directions, can pair. They submit one M/E/S command (or inverse), subject to
-the same rules and bandaging checks as a manual slice. Double turns, same-face
-turns and unrelated axes do not pair. The code derives direction from the
-game's coordinate tables, including its historical R/L naming.
-
-Two such outer turns equal an inverse middle-layer turn plus a whole-cube
-rotation. Accepted pairs accumulate that rotation in the virtual-to-device
-frame: subsequent face turns are remapped and gyro output is compensated.
-Recenter preserves the correction; recalibration resets it. This preserves
-the labeled cubie transformation instead of merely relabeling two animations.
-Rejected slices clear waiting input and do not change the correction.
-
-Cube timestamps are used for intervals when both are finite and nondecreasing.
-This distinguishes close turns from widely separated moves in one Bluetooth
-batch. Otherwise positive local timestamp/receipt intervals are used; recovered
-events with missing timing and unstamped same-tick batches cannot pair.
-A local monotonic timer always bounds how long an unmatched move waits. At the
-exact boundary a pair is possible only if its event arrives before the timeout
-flush. No device time is subtracted from the local monotonic clock.
-
-Disconnect, input suspension and recalibration discard any waiting partner.
-Physical testing should check both directions of M/E/S, later ordinary face
-turns, gyro alignment, fast independent outer turns, and the smallest usable
-window for the cube. An eligible face pair commits a slice as soon as the second report arrives.
-Gyro evidence helps recover the starting grip even if the wrist began moving
-before the first report. Missing or off-axis gyro samples still allow a slice.
-
-**Slice return angle tolerance** guides the camera return following a slice.
-
-With smoothing enabled, **Slice and wide turn return tightness** controls how
-quickly the view settles after recognition (1x to 8x, default 2x). This return
-follows the shortest arc and discards momentum from the gesture. Ordinary
-gyro tracking has its own **Regular gyro tightness** (1x to 8x, default 1x).
-It scales the response to your grip within the configured speed and acceleration limits.
-
-## Camera alignment across views
-
-Game, Family Explorer and both Solver cubes use the same calibrated grip and
-carry forward the face mapping from accepted game slices and wide turns.
-Packing geometry uses the opposite local X and Z axes. Its camera applies a
-half turn about Y so each named face appears in the same camera position as
-in Game. The Solver turn selector chooses which cube receives moves while
-both follow the grip. Packing autocompensation controls whether a resting grip
-in those views can refine the shared drift correction.
-
-## Wide turns and center movement
-
-Recognized slices call the same engine M/E/S commands as the manual controls.
-They move active centers relative to the fixed placed stack. Wide turns likewise
-call the actual two-layer commands, including their middle-layer centers.
-
-**Wide turn pairing window** allows a burst of core motion up to 150 ms before
-or after a live face report by default (adjustable from 0 to 500 ms, zero
-disables it). The face report supplies the opposite wide layer and direction.
-The gyro supplies evidence of a sudden speed increase on any axis. GAN packets
-can supply velocity directly, and consecutive orientations also provide an
-angular speed estimate. The detector uses raw samples before display smoothing.
-A sampled quarter-turn endpoint is unnecessary.
-
-**Wide turn motion sensitivity** ranges from 1 to 5 (default 3). Higher values
-accept smaller speed increases. Each step lowers the threshold by one GAN
-velocity level or 100 degrees/s for the orientation-derived estimate.
-Recovered face events with null local timestamps cannot be matched to current
-gyro samples. Recognized motion is consumed once. An eligible two-face slice
-pair takes precedence, so the slice window is reserved before committing a
-wide turn. An unmatched face waits up to the larger enabled window, or flushes
-when an unrelated turn arrives. Larger windows increase ordinary input latency.
-The timing controls govern recognition, not animation playback speed.
-
-After admission, the same cumulative correction used by slices compensates
-gyro and later face mapping. Rejected commands apply no correction and clear
-waiting gestures. Suspension, disconnect, calibration and recenter discard
-uncommitted gesture evidence. Ordinary regripping plus a coincidentally matching
-face turn is observationally identical to a wide turn; reduce the window or
-disable detection if that is unwanted.
-
-`tests/wide-turns.mjs` checks directions, timing, slice precedence and all 24
-frames, then drives the Bluetooth controller through the real game controller
-and compiled Wasm engine. It verifies that slices and wide moves relocate an
-active center exactly as manual commands do while leaving stack cells fixed;
-all regular face commands leave the center in place. Physical cube and visual
-validation remain required, particularly gyro accuracy and useful timing.
+After a build, run `npm run test:input`, `node tests/topbar.mjs` and `npm run test:browser`. The automated devices use simulated reports. Physical validation remains open for pairing and reconnect, firmware-specific timing, all six face pairs, M/E/S and wide turns in both directions, grip drift, both resets and exclusive Solver routing. Record the cube model, firmware, browser and effective settings with results.

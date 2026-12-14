@@ -1,163 +1,104 @@
-<!-- Snapshot/event offsets are generated from data/engine-abi.json. Run node tools/generate-abi.mjs after schema edits. -->
-# Wasm ABI v4
+# Wasm interface and saved state
 
-C ABI exports with linear-memory buffers; no wasm-bindgen or JS rules engine.
-Call pointer exports before their length exports, then copy before another call can
-allocate/grow memory.
+The browser loads `cube_stack.wasm`. [src/abi.rs](../src/abi.rs) exposes numeric C ABI functions and reusable linear-memory buffers. [transport.js](../web/engine/transport.js) validates and copies results. The [generated signatures](../web/engine/wasm-exports.d.ts) list every export.
 
-Commands: `game_init(seed)`, `game_turn(0..29)`, `game_choose(0..5)`, `game_hold()`,
-`game_undo()`, `game_set_gravity(0..2)`, `game_set_fragments(0|1)`.
-Turn, choose, hold and undo return 1 when accepted, otherwise 0.
+| Contract | Current format | Source |
+| --- | --- | --- |
+| Live Stack It Up snapshot | ABI 4, 226 unsigned 32-bit words | [engine-abi.json](../data/engine-abi.json) |
+| Animation events | 86 words per record for either board | Same ABI schema |
+| Free Placement result | 82 words on a successful placement | [Native entry point](../src/abi.rs) and [transport](../web/engine/transport.js) |
+| Native Stack It Up save | Imports v1–v8, exports v2–v8 according to state | [game-contract.json](../data/game-contract.json) and [sharing.rs](../crates/puzzle-core/src/engine/sharing.rs) |
+| Share text | `StackItUp-state` v1, dimensions `[3,3,3]` | [game/session.js](../web/game/session.js) |
+| Device autosave | `stack-it-up.saved-game.v1` with numeric words | [local-game.js](../web/ui/local-game.js) |
 
-`state_ptr()` / `state_len()` expose 226 u32 words:
+Each version has its own purpose. A v4 runtime snapshot can accompany a v8 native payload inside a v1 share envelope. Appearance and input storage use independent preference formats.
 
-| Slots | Meaning |
+## Reading memory
+
+Pointers are byte addresses. Word lengths count elements. Call the pointer-producing function before its matching length function and copy the view before another export can reuse a buffer or grow memory. The save exporter instead returns the length first. Use the generated [S, S_LENGTH, E and E_LENGTH constants](../web/engine/snapshot.js) for offsets.
+
+### Stack It Up snapshot
+
+`state_ptr()` and `state_len()` describe the following layout. Each cell mask uses bit `x*9 + y*3 + z`, with the core at bit 13.
+
+| Slots | Contents |
 | --- | --- |
-| 0–26 | Stack colors: 0 empty; 1–6 O/T/L/J/S/Z |
-| 27–53 | Original placement IDs |
-| 54–55 | Active mask, current piece |
-| 56–61 | Next six pieces |
-| 62–68 | Pieces, clears, score, gravity face+1, top-out, winning moves, undo count |
-| 69–79 | Last face/piece, cleared faces, revision, occupancy, ABI=4, auto fills/tiers, clear count, pending faces, last mask |
-| 80–133 | Six outside-view face maps |
-| 134–139 | Letter display masks |
-| 140–151 | Edge/corner inventories |
-| 152–157 | Pending masks by face |
-| 158–165 | Gravity mode, floating mask, credits, perk enabled, float count, float overlaps, held piece, hold used |
+| 0–26, 27–53 | Board piece IDs (0 empty, 1–9 resolved pieces) and physical placement IDs |
+| 54–55, 56–61 | Active mask, current queue ID and next six IDs |
+| 62–68 | Pieces, clears, score, gravity face plus one, top-out, winning move bits, history depth |
+| 69–74 | Last face plus one, last piece, cleared plane bits, revision, occupied count including floating cubies, ABI version |
+| 75–79 | Automatic placement count and tier bits, clear count, pending choice bits, last placement mask |
+| 80–133 | Six face maps of nine cell indices, in native face order U D F B R L |
+| 134–139, 140–151 | Six classic display masks, then classic edge/corner inventory pairs. Use the [catalog](3d-implementation.md) for other pieces. |
+| 152–157 | Unique face-choice masks only |
+| 158–165 | Gravity mode, floating mask, fragment credits, fragment flag, floating count and overlaps, held ID, Hold used |
+| 166–171 | Legacy bandage and random-cubie flags, rebuild mode, rebuild mask, pending reconstruction indicator, allowed-move bits |
+| 172–198, 199–225 | Rebuilding piece color by cell, then connected white band ID by cell |
 
-`events_ptr()` / `events_len()` expose records of **86 words**: kind, mask, face+1,
-board[27], ids[27], origins[27], floating mask, fragment credits. Kinds: 1 target lock,
-2 clear, 3 gravity, 4 fragment lock, 5 fragment release.
+Slot 170 is zero when reconstruction is ready. Otherwise it reports the combined count of rebuild IDs and free groups. It is unsuitable for counting only the failed groups. Slot 68 is history depth. Use `game_can_undo()` for actual permission.
 
-`previews_ptr(move)` / `previews_len()` expose triples: destination mask, piece code,
-source active mask. The browser adapter deduplicates destinations and unions sources.
+The transport decorates each copy with `gameplayRules`, `canUndo`, `rebuildIds` and `groupRequirements`. `active_group_at(cell)` returns a physical ID for a whole group or a high-bit-tagged fragment index. `rebuild_id_at` remains available for compatibility. `group_requirement_at` uses bits 0–8 for allowed shapes and bits 16–21 for connected, scattered, single, domino, bar and V respectively. Consult the group ID to distinguish absence from an empty allowed-shape mask. [Presentation](../web/engine/presentation.js) adds visual history, rotations and origin metadata outside the fixed snapshot.
 
-`mesh_ptr()` / `mesh_len()` expose interleaved f32 position, normal, RGB: nine floats
-per vertex. `test-api` fixture exports are excluded from the distributed release.
+### Commands and choices
 
-## ABI 4 additions
+- `game_init(seed)` starts Stack It Up. `game_turn(move)`, `game_hold()`, `game_choose(id)` and `game_undo()` return 1 on acceptance and 0 on rejection. Numbered moves 0–14 cover six faces, three slices and six wide turns. Add 15 for the opposite direction. Use [notation helpers](../web/engine/coordinates.js) for displayed directions.
+- `game_piece_pool()` exposes the enabled mask. `game_set_piece_pool(mask, redeal)` accepts a nonempty subset of `0x7ff` subject to game guards. Bit `id-1` selects a queue ID. A full redeal belongs before the first placement. IDs 10 and 11 are J/L and S/Z choices. Only IDs 1–9 appear as resolved board colors.
+- Pending choices use IDs 0–5 for a face with exactly one fit. Same-face alternatives and spatial fits receive consecutive IDs from 6. Check all six face slots, then enumerate `game_choice_mask(id)` from 6 until zero. `game_choice_piece(id)` supplies the resolved shape. Slot 78 sets bit `min(id,31)` and cannot encode all candidate details. Spatial locks have no last face.
+- A core inventory uses active bit 13. Enumerate `game_core_option(i)` from zero until a zero mask. `game_select_core(mask,0)` previews. `game_select_core(mask,1)` confirms subject to occupancy and reconstruction. The JS adapter exposes `game_preview_core` and `game_place_core`.
+- `previews_ptr(move)` and `previews_len()` return triples of destination mask, piece code and source mask. The adapter deduplicates destinations and unions sources.
+- `game_debug_piece(held,piece)` and `game_set_next(piece)` handle explicit piece selection. Keep debug permission and the session's choose-next flag distinct.
 
-The snapshot now has 226 words. Offsets 0–165 and the 86-word animation event
-format remain unchanged. `game_set_modes(bandaged, random_cubies, rebuild_mode)`
-sets independent flags and reconstruction 0=off, 1=all, 2=random per cleared face.
+### Events, meshes and Free Placement
 
-| Offset | Meaning |
+`events_ptr()` selects the Stack It Up trace. `free_events_ptr()` selects Free Placement. Read the shared `events_len()` immediately after the desired pointer. Each record contains kind, mask, face/plane field, 27 board values, 27 placement IDs, 27 origins, floating mask and fragment credits. Kinds 1–5 represent target lock, clear, gravity, fragment lock and release. The free board records clear and gravity events during resolution.
+
+`mesh_ptr()` and `mesh_len()` expose interleaved float32 positions, normals and RGB, nine floats per vertex. The `band_mesh_*_ptr` family supplies connected geometry at different levels of style tuning. Copy using `band_mesh_len()` before another mesh request. Test-only fixtures stay out of release builds.
+
+`free_game_reset()` clears the separate board. `free_game_place(piece,mask,config,slice_gravity,random_face)` accepts a physical catalog ID, legal four-cell placement and no stack overlap. The JS caller supplies the configured clear/gravity bits and a random face. Rejection returns zero. Success returns one and writes the following result at `game_transfer_ptr()`.
+
+| Words | Meaning |
 | --- | --- |
-| 166 | White bandaging enabled |
-| 167 | Random single-cubie release enabled |
-| 168 | Reconstruction mode |
-| 169 | Reconstruction cubie mask |
-| 170 | Number of reconstruction groups not yet valid |
-| 171 | Bitset of bandage-legal moves (30 bits) |
-| 172–198 | Reconstruction color by cubie cell; zero otherwise |
-| 199–225 | Connected white band id per cell; zero if unbandaged |
+| 0–26 | Settled board colors |
+| 27 | Cumulative planes cleared |
+| 28–54 | Settled placement IDs |
+| 55–81 | Pre-resolution cell index for each resulting position, used to restore retained mesh segments |
 
-Bandage/reconstruction identities, RNG and flags live in State and are cloned by
-undo/prediction. `engine/modes.rs` owns release ordering, connections, move legality
-and reconstruction recognition. No JavaScript gameplay fallback was added.
+Copy all 82 words immediately. The same transfer area is used for Stack It Up import/export. Free Placement queue, Hold, randomizer and drag pose live in [the browser controller](../web/free-placement/controller.js). See [Gameplay rules](GAMEPLAY_RULES.md).
 
-## Early band locking extension
+## Rule configuration
 
-Snapshot layout remains ABI v4. New frontend builds also require `game_set_early_lock(enabled)`, `game_lock_band(cell)` (returns success), `band_mesh_ptr(mask)` and `band_mesh_len()`. The mesh is a connected white rounded surface, copied before another mesh call. Early locking preserves the current piece and defers clear resolution until normal placement. The option is enabled by default; the browser enables bandaging by default on game startup.
+`game_configure_rules(word)` validates the current Stack It Up rules. `game_rules()` returns that word or `0xffffffff` for legacy mode. [gameplay-settings.js](../web/ui/gameplay-settings.js) and [rules.rs](../crates/puzzle-core/src/engine/rules.rs) consume generated constants. At least one clear type is required and enabled release needs an eligible size.
 
-Slice clears: `game_set_slice_clears(1)` requires every cell (default); `2` requires surface cells only. `0` is retained for old-rule regression fixtures. `game_slice_clear_mode()` reports the current mode, including after Undo. Snapshot slot 71 and last-clear event ids now include internal X/Y/Z planes at bits/ids 6, 7, 8. Each distinct plane counts once; cell deletion uses their union.
+| Bits | Meaning in the configured word |
+| --- | --- |
+| 0 | For Science |
+| 1–4 | Full face, ring face, full slice, ring slice |
+| 5, 6–7, 8 | Gravity enabled, direction (toward, away, down, random), after every turn/placement |
+| 9, 10–13 | Release enabled and eligible sizes 1 through 4 |
+| 14, 15 | Require connection at lock, legacy facebound restriction |
+| 16–17 | One attempt per plane, one per new piece, or all after a clear |
+| 18–19 | Equal by group, random cell, largest first, smallest first |
+| 20 | At most one cell of fall per event |
+| 21–23 | Queue-enabled shapes, original shape choices, modern shape-rule semantics |
+| 24 | Move whole layers |
 
-Additional ABI-v4 snapshot ranges: 166 bandaging; 167 random singles; 168 rebuild
-mode; 169 rebuilding mask; 170 pending rebuild count; 171 allowed moves; 172-198
-rebuild colors by cell; 199-225 white band IDs by cell.
+Slice-triggered gravity is a separate flag. Plane IDs 0–5 are faces and 6–8 are the X, Y and Z middle planes. In the save, 9 indicates no remembered plane. Legacy setters for bandaging, early lock, slice mode and release policies remain for old games and configuration compatibility. The older `game_set_release_rules` selection codes include a cubie-weighted option. Use the table above for the modern word.
 
-`rebuild_id_at(cell)` returns the physical placement ID for a freed whole-piece
-cubie, or zero. This presentation-only accessor does not alter the snapshot size
-or saved-state transport. The JS adapter attaches its 27 values as `rebuildIds`
-on each snapshot; animation copies and turns explicitly preserve that metadata.
+## Native saves and browser envelopes
 
+`game_export()` returns a word count. Copy that many unsigned values from `game_transfer_ptr()`. To import, write up to 512 unsigned words and call `game_import(length)`. The generated validator checks section sizes, counts, version and complete consumption. Native decoding checks semantics before replacing state.
 
-Random release rules retain the 226-word ABI-v4 snapshot. `game_set_release_rules(trigger, bandaged, scattered, selection)` accepts triggers 0=off, 1=per cleared plane, 2=per placement turn; selection 0=uniform eligible group, 1=occupied-cubie weighted, 2=one uniform cell among all 27 (no retry), 3=largest connected group, 4=smallest. `game_release_rules()` returns trigger in bits 0-1, bandaging in bit 2, scattered locking in bit 3, and selection in bits 4-6. Offset 170 includes random groups awaiting reconnection. Offset 199 remains authoritative for actual band membership, independent of the legacy bandage option at 166.
+| Version | Added capability |
+| --- | --- |
+| 1 | Base header, board, placement IDs, queue, floating cubies, rebuild IDs, bands and last clears |
+| 2 | Slice gravity and single-cell fall flags |
+| 3 | Release options, last release turn and free-group masks |
+| 4 | Configured rule word and remembered plane |
+| 5 | Spatial pieces and piece pool. Legacy mode can use the sentinel rule word. |
+| 6 | New reconstruction semantics with the v5 layout |
+| 7 | Eleven queue options, free-choice origin pairs and plane gravity |
+| 8 | One original shape mask per free group. Older imports derive fragment origins from the loaded position. |
 
-State transport v3 appends random-release options, the last placement-turn counter that received the perk (u32::MAX means none), and the released-group masks after the v2 gravity flags. Default legacy configurations continue to export v2. Imports accept v1/v2/v3. Group masks rotate with floating cubies, survive undo and sharing, and disappear on locking. The forecast uses this same transport and native transitions; the once-per-turn marker is part of its search key.
+The share codec writes hexadecimal `words` plus preview masks and `chooseNext`. Loading validates the format, dimensions, version and hex words, then passes the words to the engine. Editing preview masks alone has no effect. Local autosave stores numeric words. Neither form carries the previous browser session's undo stack, GPU resources or historical cuts.
 
-
-## Spatial piece extension
-
-The scalar snapshot remains 226 words, version 4. Piece IDs now also include 7=B, 8=D, 9=F. A new browser checks for `game_set_piece_pool` before use.
-
-- `game_piece_pool()`: enabled queue types as a nine-bit mask (bit zero is O).
-- `game_set_piece_pool(mask, redeal)`: validates a nonempty subset of 511; redeal is permitted only before any placed pieces. Without redeal, keeps current and held pieces and replaces the future queue. Participates in undo.
-- `game_choice_mask(choice)`: returns the candidate mask or zero. IDs 0..5 select a unique placement on a face. Spatial placements and same-face alternatives receive consecutive IDs starting at 6. Enumerate those until the first zero mask. `game_choice_piece(choice)` returns the resolved piece ID, including the letter of a free pair. Snapshot word 78 is now a choice bitset. The six masks at 152..157 remain face-only.
-- `game_choose(choice)`: accepts either kind of pending choice. Spatial locks leave LAST_FACE zero and carry LAST_MASK as normal.
-
-State transport v5 preserves existing header/variable sections, writes the v3 release extension and v4 rules/plane tail, and then appends `piece_pool`. In v5, rules `0xffffffff` means legacy mode. Classic states with the default classic pool retain legacy transport versions. Import validates v5 IDs, pool, and non-core spatial active inventory. Readers supporting only v1..v4 must reject v5 rather than reinterpret it.
-
-## Reconstruction shape rules
-
-State transport v6 uses the v5 payload layout, including the queue pool. Rules
-bit 23 marks the new reconstruction semantics; bit 21 restricts four-cubie
-reconstructions to queue-enabled shapes, and bit 22 requires their original
-shape. Both restrictions apply when both are set. Bit 14 still requires
-face-to-face connectivity. When it is off, the shape restrictions are ignored.
-With connectivity on, groups smaller than four need only reconnect within their
-own group; four-cubie groups must form a catalog tetracube. Bit 15 no longer
-restricts modern reconstructions to one outer face. Original shape is captured
-from the released geometry, with its prior shape ID preferred where applicable.
-Legacy transports retain their previous reconstruction rules. Older readers
-must reject v6 rather than reinterpret it.
-
-`active_group_at(cell)` provides presentation identity for all freed cubies.
-Partial groups use the high bit plus their group index; whole groups retain
-their physical placement IDs. The browser uses these values in `rebuildIds`
-to assign distinct solids to freed groups, including partial fragments.
-
-## Free queue choices and plane gravity
-
-Queue/hold IDs 10 and 11 represent J/L and S/Z choices. They are queue options,
-not new geometric catalog entries. Queue pools now accept bits 0–10. Placement
-uses the union of both choices, retaining the planar automatic fallback tiers.
-Board and fragment color IDs remain 1–9. The selected face determines the placed
-shape/color. An ID-to-choice map preserves the original free choice through
-release, reconstruction, gravity, undo and state sharing. Reconstruction queue
-constraints accept either constituent when the corresponding free option is enabled.
-
-Rules bit 24 selects plane gravity (enabled in new-game UI defaults). A nonempty
-layer perpendicular to gravity moves only into a completely empty adjacent layer;
-its occupied cells keep their offsets, colors and IDs. The existing one-cell
-limit applies independently to each moving layer. With this bit off, legacy
-fragment gravity remains available.
-
-Transport v7 retains the v6 layout and appends a count followed by (placement ID,
-original queue choice) pairs for surviving free-origin pieces. It supports an
-11-bit pool and queue/hold values up to 11, while stack/floating colors stay bounded
-to nine. Previous transport versions retain their rules and do not gain plane gravity.
-
-
-### Fragment shape origins (transport v8)
-
-Version 8 appends one original mask per `free_groups` entry after the v7 free-choice origins. The original masks remain fixed while current group masks turn. One-, two-, and three-cell fragment shapes are compared by sorted squared pairwise distances, so V and bar differ but translated/rotated copies match. Versions 1–7 still load; their fragment origins are captured from the loaded arrangement before the next move.
-
-`game_can_undo()` reports whether the last history entry is available under the current rules. Non-debug undo cannot cross a placement-count boundary; history depth stays unchanged for renderer orientation tracking.
-
-`group_requirement_at(cell)` returns allowed tetromino bits 0–8, or one of bits 16 (connected), 17 (scattered), 18 (single), 19 (domino), 20 (bar), 21 (V). Zero means no group or no permitted four-cell shape. The frontend combines this with `active_group_at` to distinguish those cases.
-
-## Crowded-core placement choices
-
-An active inventory containing bit 13 is a special core-choice inventory. These
-pale spheres may overlap the stack initially. Normal spawns still exclude the
-core and require mutually adjacent centers. Stack overlap is allowed when no
-empty-slot inventory satisfies this constraint; overlap with freed cubies is not
-introduced by normal spawning.
-
-`game_core_option(index)` enumerates currently stack-free core masks (zero ends
-this list). `game_select_core(mask, place)` previews a listed mask when `place=0`
-and confirms it when nonzero. Confirmation also requires all freed groups to be
-ready and unblocked. Both operations follow the existing undo rules. A preview never locks by itself;
-ordinary turns may still complete the selected shape. The selector can change the
-center/edge/corner composition of this special inventory to cover every core fit.
-
-The existing active mask carries this mode through shared states; validation
-accepts the core compositions of the current queue piece. No snapshot words or
-transport fields were added. Forecast search and replay include explicit core
-confirmation as a legal action.
-
-Spawn decisions count distinct placement masks across all tiers. A sole fit is
-automatic when freed groups can lock; unresolved freed groups still prevent lock.
-Multiple core-only fits wait for a player decision. Branch and both screws now
-have core fallbacks as well as their ordinary surface placements.
+After schema or signature changes follow the [regeneration table](DEVELOPMENT.md). Run `npm run test:core`, rebuild, then run `npm run test:engine` and `npm run test:game`. [Sharing regressions](../tests/sharing.rs) cover version compatibility and rejected input. [Free Placement tests](../tests/free-placement.mjs) cover board isolation and placement.

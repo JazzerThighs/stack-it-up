@@ -77,7 +77,9 @@ export async function settingsInventory(){
         const [type,key]=item;
         const group=[scope,route,type].join('|');
         if(!groups.has(group))groups.set(group,[]);
-        const label=id??html.slice(match.index+match[0].length).split('</button>')[0].trim();
+        // A closing tag can wrap before '>'. Keep anonymous button labels in one table cell.
+        const label=id??html.slice(match.index+match[0].length).split(/<\/button\s*>/i,1)[0]
+          .replace(/<[^>]*>/g,' ').replaceAll('&amp;','&').replace(/\s+/g,' ').trim();
         groups.get(group).push(label);
         if(key && !['New Game draft','HUD shortcut'].includes(type) && !routes.has(key))routes.set(key,route);
       }

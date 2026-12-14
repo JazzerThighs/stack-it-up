@@ -1,10 +1,38 @@
-# Rendering audit: Jelly
+# Jelly rendering audit
 
-## Findings and measurements
+The original audit identified CPU clipping and capping as the largest cost in a sampled connected Jelly piece. Three changes followed. Explorer preserves cached mesh identity, the clipper avoids most temporary allocations, and connected packing views prepare geometry in workers. The figures below come from the checked-in historical reports. Use a fresh run to evaluate today's build.
 
-CPU fragment preparation, especially JavaScript clipping/capping, dominated the sampled connected Jelly piece. Rust mesh generation is significant but was not the largest measured stage. GPU performance and whole-app latency remain unmeasured.
+## Reproduce the CPU check
 
-Device: AMD Ryzen 7 3700X 8-Core Processor, win32/x64, Node v25.3.0.
+From the app checkout, [build](../DEVELOPMENT.md) release Wasm and pass a separate output path.
+
+```powershell
+npm run build
+npm run bench:geometry -- "$env:TEMP\stack-geometry.json"
+npm run test:render
+```
+
+**Omitting the output path overwrites the tracked [original baseline](geometry-baseline.json).** [The Node benchmark](../../tools/benchmark-geometry.mjs) reads `dist/cube_stack.wasm` and the source JS modules, warms Wasm, then takes five samples per case with a fresh piece cache for each cold sample. It also times warm lookups and repeated preparation with and without a copy. The report records runtime, CPU, Wasm SHA-256, mesh bytes, triangle counts, medians and maxima. This sample size is too small for a dependable p95.
+
+Use the [interactive browser probe](BROWSER_BENCHMARK.md) for worker queues, command-to-draw latency, uploads and tracked buffer counts. Its two recorded 15-cycle Jelly scenarios passed the cycle-10 to cycle-15 buffer comparison on that build. Neither benchmark measures full application input-to-presentation latency.
+
+## Current rendering path
+
+| Stage | Where the work happens | What can trigger new work |
+| --- | --- | --- |
+| Surface generation | [Rust mesh](../../crates/puzzle-core/src/mesh.rs) samples a scalar field and extracts triangles with marching tetrahedra. Shared crossing edges get ten refinement iterations. Normals use six field evaluations. Corner O uses an 80 by 40 parametric surface. | A different shape mask, scale, bevel, opening, profile or elbow setting can invalidate geometry. |
+| Transport and color | [Transport](../../web/engine/transport.js) copies synchronous Wasm output. [Piece meshes](../../web/render/piece-mesh.js) cache raw and colored surfaces. Each vertex has nine floats for position, normal and RGB, with separate coverage. | Changing colors or coverage can require new composite data even with cached raw geometry. |
+| Closed fragments | [Cell fragments](../../web/render/cell-fragments.js) and [slice mesh](../../web/render/slice-mesh.js) clip triangles against cell boundaries, weld intersections, assemble loops and close cut faces. | Turning can expose caps. Rejoining hides internal faces. The cache depends on immutable array identity. |
+| Packing preparation | [Geometry worker](../../web/workers/geometry-worker.js) uses its own Wasm. [Preparation](../../web/workers/geometry-preparation.js) constructs geometry and motion partitions. [The client](../../web/workers/geometry-client.js) retains one running request and one replaceable queued request per owner. | A new revision can replace queued work or make a running result stale. Already running synchronous Wasm can finish. Transfer copies preserve the worker's cache. |
+| Draw and turn | [PackingCube](../../web/explorer/cube-view.js) waits for motion geometry and applies transforms to prepared buffers. [Worker integration](../../web/explorer/worker-geometry.js) keeps the last ready scene during preparation and supports retry. | A finished turn can change recognition, membership or exposed surfaces. Retained assembly reuses original cuts. Whole assembly can create new shapes. |
+
+The worker path covers connected packing, Family Explorer and Solver views. Synchronous preparation remains available. [Game rendering](../../web/render/renderer.js), clear effects and optional hover or guide geometry have separate main-thread work. See [architecture](../ARCHITECTURE.md) for worker lifetimes, Explode, outlines, shader stages and [retained geometry](../RetainedShapes.md).
+
+## What the measurements showed
+
+### Original CPU baseline
+
+The [original samples](geometry-baseline.json) used Node v25.3.0 on Windows x64 with an AMD Ryzen 7 3700X. Each column reports the median CPU time in milliseconds. **Composite includes native generation**, so adding those two columns would double-count it.
 
 | Shape/settings | Native mesh (ms) | Composite incl. native (ms) | Fragment preparation (ms) |
 | --- | ---: | ---: | ---: |
@@ -13,84 +41,19 @@ Device: AMD Ryzen 7 3700X 8-Core Processor, win32/x64, Node v25.3.0.
 | Jelly L, profile 6 | 57.6 | 86.6 | 373.5 |
 | Jelly single cubie | 3.0 | 12.1 | 0.3 |
 
-These are medians of five samples using release Wasm in Node, after a Wasm warmup. Each cold case uses a fresh piece-cache module. Composite includes native generation: do not add those two columns together. These are individual CPU stages, not browser frame times or full-packing measurements. Five samples are insufficient for a dependable p95.
+Reducing scale also reduces the sampling step down to the 40% clamp. With comparable bounds the lattice can contain about 15.6 times as many points at 40% as at 100%. Runtime depends on the field, triangles and cuts as well. The current slider commit policy and worker queue limit repeated requests but each newly requested mesh still has a computation cost.
 
-See [raw samples](geometry-baseline.json) for runtime/device, maxima, mesh bytes, triangle counts and Wasm SHA-256. Reproduce after building with `npm run bench:geometry`.
+### Preserving mesh identity
 
-## Architecture
+[Explorer mesh assembly](../../web/explorer/exploration-mesh.js) returns a lone cached part directly. The old single-part join copied the array, causing a fragment cache miss even when the content was unchanged. Multiple parts still need joining.
 
-```mermaid
-flowchart TD
-  A["Puzzle state, assembly and style"] --> B["Piece meshes: Rust/Wasm Jelly or JS models"]
-  B --> C["JS colors, coverage and cached cell fragments"]
-  C --> D["Stationary or rotating draw packets"]
-  D --> F["WebGL retained buffers and transforms"]
-```
+Repeated lookup and fragment preparation of the same L took **351.04 ms** median through the previous copy path and **0.16 ms** with preserved identity in the original run. This comparison applies to reusable cached geometry. [The cache regression test](../../tests/explorer-mesh-cache.mjs) covers reuse, coverage and invalidation when size or color changes.
 
-- **Jelly — crates/puzzle-core/src/mesh.rs:** Builds a smooth scalar occupancy field over each piece and samples a regular 3D lattice. Marching tetrahedra extracts triangles. Shared crossing edges undergo ten field-refinement iterations; normals use six additional field evaluations per unique sampled vertex. The field includes powers and exponentials. Corner-O instead uses an 80 by 40 parametric surface. Output is unindexed triangles, with position, normal and RGB: nine floats per vertex.
-- **Transport and coloring — web/engine/transport.js and web/render/piece-mesh.js:** Wasm runs synchronously and its result is copied. Raw and colored caches retain meshes. The coloring path builds growable JS arrays before converting to Float32Array, and attaches transparency coverage.
-- **Turn preparation — web/render/cell-fragments.js and slice-mesh.js:** Repeated triangle clipping against cubie boundaries creates closed pieces. Intersection points are welded, boundary loops assembled, and caps triangulated. This uses many arrays, string keys and maps. Closed caps are needed to show newly exposed surfaces during a turn.
-- **Animation — web/explorer/cube-view.js:** A state signature decides when to rebuild. Motion buffers are prepared lazily for an axis/layer partition; subsequent animation frames apply GPU rotation matrices. Turn completion may require new detection/assembly and new fragments. Retained assembly preserves the original cut pieces; whole-piece assembly can rebuild currently detected shapes. These are different visual semantics and must stay distinct. The game renderer shares mesh helpers and the packet pipeline.
+### Reducing fragment allocations
 
-## Confirmed defect and applied correction
+The clipper now classifies triangles before allocating intersection vertices. It skips discarded triangles and writes uncut triangles, clipped geometry and caps directly to growable geometry and coverage buffers. Welding avoids temporary coordinate arrays. The change preserves cap triangulation, tolerances, winding and ownership interpolation.
 
-The explorer called `joinMeshes(compositeParts(...))` for complete four-cell pieces. Even when there was only one cached part, joining copied it into a new array. The fragment cache keys on array identity, so it recut identical geometry after a state/signature rebuild.
-
-`web/explorer/exploration-mesh.js` now returns the cached part directly when there is one part. Multiple parts still join normally. Geometry remains immutable. The regression test covers identical-state reuse, unchanged geometry and coverage, closed-fragment reuse, and invalidation on color/size changes.
-
-Repeated preparation of the same L-shaped piece: **351.04 ms median** with the previous copy path; **0.16 ms** with preserved identity. This includes explorer piece lookup and fragment-cache access, not full rendering.
-
-The benchmark reproduces the previous copy path alongside the fixed path. This improvement applies to geometry still in cache. It does not remove cold generation, all uploads, or genuinely new shapes after turns.
-
-## Why these interactions lag
-
-1. Jelly geometry changes invalidate the geometry/style keys, regenerate surfaces and recut fragments. These sliders already commit expensive changes on release, rather than every input tick. Ordinary input debouncing is not the main missing optimization.
-2. Packing selection changes masks and positions, missing raw, colored or fragment caches. The fixed identity bug also forced unnecessary clipping on otherwise reusable geometry.
-3. A turn needs caps and motion buffers; the final state can produce newly detected shapes.
-4. Reducing cubie scale shrinks the sampling step while retaining broad grid bounds. At 40% scale, comparable bounds can contain about 15.6 times as many lattice samples. This is not a prediction of 15.6 times runtime; the measured fragment cost nevertheless increased substantially.
-5. Caches do not share a session memory budget. Raw geometry is limited to 192 entries; colored geometry budgets 16 MiB and fragments 24 MiB. These counters omit attached coverage arrays and some retained source memory. Eviction is generally insertion-order, not true LRU. This justifies measuring churn and retained resources; it does not prove a leak.
-
-## Recommended next architecture, in priority order
-
-### Full preparation service in a dedicated worker
-
-Move the entire CPU sequence—mesh generation, clipping/capping—off the main thread. Moving only native Jelly generation leaves the largest measured stage blocking input.
-
-Send immutable topology, geometry settings and a revision. Return transferable typed arrays. Accept only the current revision, then upload and draw on the main thread. Use a separate Wasm instance for geometry, without racing the live game engine's memory. Keep the previous valid scene while its replacement is prepared; coalesce requests and bound the queue.
-
-Sending cancellation messages does not interrupt synchronous Wasm already running. Initially cancellation means dropping queued work and stale output, or terminating an owned worker when justified. Define transfer ownership so transferring a result does not accidentally detach cached buffers. A worker improves responsiveness, not necessarily total computation time.
-
-Instrument stage duration, cache hit/miss/eviction counts, transferred bytes, upload bytes and input-to-present latency before and after this change.
-
-### Reduce fragment work and preserve stable geometry identity
-
-Keep cached meshes/fragments stable through assembly. If profiling confirms allocations dominate clipping, move that operation into efficient typed-array/native code. Consider generating cell-owned surfaces and caps directly, avoiding repeated clipping; preserve concave loops, watertight cuts and coverage anchors with the existing geometry tests.
-
-Separate geometry from RGB where feasible. Cache canonical shapes under proper cube rotations/translations, preserving chirality. Retained cuts and newly detected whole pieces require different keys; do not reuse a nominal tetromino mesh for an arbitrary disconnected fragment.
-
-### Bound quality and retained resources
-
-Separate quality from cubie size. Use measured error limits or adaptive sampling rather than shrinking the entire uniform sampling grid indefinitely. Preview/final quality is an option, but visually verify narrow bevels, holes and elbows; preserve the fixes for earlier tears and elbow artifacts.
-
-Use byte-accounted LRU caches including coverage and source meshes. Track live renderer buffers and dispose resources on eviction/destruction. Do not simply enlarge caches before measuring why requests miss.
-
-## Remaining performance validation
-
-This is an initial CPU baseline and one targeted fix, not a complete performance assessment. Still run named-browser small/large-family scenarios, cold/warm settings and packing changes, and 1/10/15 playback cycles. Record p50/p95 input-to-present latency, long tasks, peak/retained memory, GPU buffers/uploads and worker cancellation. Confirm stable resource plateaus and visual correctness.
-
-The previously failing local CDP startup requires resolution or execution in the user's working browser environment before claiming real-browser results. Mock-WebGL tests establish behavior, not GPU speed.
-
-## Worker implementation update
-
-The first rollout of the recommended preparation service is implemented for connected packing, family and practice cubes. Generation, clipping/capping, and motion preparation run in a dedicated worker. The UI keeps the last ready mesh, coalesces requests and rejects stale replies; turns wait for prepared motion geometry. Explicit buffer/coverage transfer copies preserve worker-owned caches, and worker failure has a visible retry action.
-
-Game placement/clear rendering and optional hover/guide geometry are follow-up integrations. Workers improve responsiveness; this change does not claim lower total generation time or completion of the browser latency/resource-plateau gate. See the worker ownership and test details in `../ARCHITECTURE.md`.
-
-## Fragment preparation optimization
-
-`slice-mesh.js` now classifies triangles before allocating intersection vertices. Uncut triangles copy directly into growable typed geometry/coverage buffers; discarded triangles allocate nothing. Cut triangles and caps write into those same buffers, eliminating the intermediate 12-float JavaScript array and its second splitting pass. Welding also avoids temporary coordinate arrays. Cap triangulation, tolerances, winding and ownership interpolation are unchanged.
-
-Same-device before/after runs (five cache misses per case, Node v25.3.0, Ryzen 7 3700X) are recorded separately in `geometry-fragments-before.json` and `geometry-fragments-after.json`. The original baseline remains intact. Median closed-fragment preparation:
+The [before](geometry-fragments-before.json) and [after](geometry-fragments-after.json) reports used the same machine and Node version, with five cache misses per case. These are median closed-fragment preparation times from a separate comparison.
 
 | Case | Before | After | Speedup |
 | --- | ---: | ---: | ---: |
@@ -99,6 +62,10 @@ Same-device before/after runs (five cache misses per case, Node v25.3.0, Ryzen 7
 | Jelly L, profile 6 | 371.6 ms | 39.6 ms | 9.4× |
 | Single cubie (no cuts) | 0.307 ms | 0.303 ms | unchanged |
 
-An isolated comparison against the pre-change implementation passed 390 byte-exact geometry and coverage comparisons: scaled/profiled Jelly, concave and disconnected pieces, individual planes and successive cell cuts, with explicit and inferred ownership. The old implementation was used only for this experiment, not added as a second production/reference renderer. `tests/slice-mesh.mjs` provides permanent analytic checks for volume, closed cuts, repeated clipping, colors, interpolated ownership and immutable inputs. Existing rendering tests cover exposed caps and all turn directions.
+The original isolated comparison recorded 390 byte-exact geometry and coverage matches across scaled, profiled, concave and disconnected cases, single planes, successive cuts and both ownership paths. [Slice tests](../../tests/slice-mesh.mjs) retain analytic volume, closure, repeated clipping, color, interpolation and input immutability checks. The figures above measure a CPU stage only.
 
-These timings measure CPU preparation only, not browser frame rate. Native meshing and resource accounting remain separate optimization work; browser and playback validation is still outstanding.
+## Remaining questions
+
+- **Memory.** Raw geometry has a 192-entry limit. Colored geometry targets 16 MiB and fragments 24 MiB. These are separate insertion-order caches per module instance. Some coverage, retained sources, workers, textures and driver allocations fall outside the counters. Measure churn, retained bytes and disposal before changing budgets.
+- **Responsiveness.** Measure cold and warm changes, first hover, arbitrary paths, repeated view switches, both games' clears, Explode and layered effects. Separate worker time, upload, draw submission and actual presentation. Compare equivalent hardware and fixtures.
+- **Quality.** If testing adaptive sampling or shape reuse, verify narrow bevels, holes, elbows, chirality, retained cuts, coverage anchors and newly exposed surfaces. Preserve exact orientation and owner information in any cache key.

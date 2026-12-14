@@ -1,73 +1,105 @@
 # Development workflow
 
-## Pick the smallest meaningful check
+Run commands in the folder containing [package.json](../package.json), [Cargo.toml](../Cargo.toml) and [results.7z](../results.7z). Use the [architecture map](ARCHITECTURE.md) for ownership and the [implementation plan](IMPLEMENTATION_PLAN.md) for current verification gaps.
 
-Start with the behavior a player can observe, the view and input that trigger it, and how to tell it is fixed. On an orientation or slice-direction change, for example, name the expected front/up faces or moved cubies and verify through the input and rendering paths. Success in a coordinate helper alone cannot establish what the player sees.
+## Build from a checkout
 
-| Change | First check | Broaden when |
+The Pages workflow uses Node 22 and Rust 1.91.1. Install Node with npm, Rust through rustup, the native platform linker and 7-Zip. Windows can use `C:\Program Files\7-Zip\7z.exe`. Other installations can put `7z` or `7zz` on PATH or set `SEVEN_ZIP` to the full executable path. Linux CI installs `p7zip-full`.
+
+```powershell
+npm ci --ignore-scripts
+rustup target add wasm32-unknown-unknown
+npm run build
+npm start
+```
+
+The install needs access to the pinned npm dependencies and smartcube source archive. The main Rust workspace builds offline. The first build verifies and converts the [packing archive](../data/README.md). Later builds can reuse the local cache. The independent [clue analyzer](../tools/packing-clues/README.md) has its own Cargo manifest and dependencies.
+
+Use [localhost](http://127.0.0.1:4173/) with WebGL 2, WebAssembly, module workers, Web Crypto and gzip `DecompressionStream`. Use the screen fragments `#game`, `#free-placement` and `#solver`, or `?packings=classic` for the planar collection. The standalone page is [explorer/index.html](http://127.0.0.1:4173/explorer/index.html). The server uses the `PORT` environment variable or 4173. Stop it with Ctrl+C.
+
+`npm start` has no watcher or build step. [start.ps1](../start.ps1) builds and opens port 4173. [build.mjs](../tools/build.mjs) checks generated settings, rule metadata, ABI, Wasm types, strict JS types and piece catalog, compiles release Wasm, replaces `dist/`, copies `web/`, bundles the smartcube dependency and licenses, converts data and [versions the release](../tools/version-build.mjs). Let it finish before starting tests or other builds that read or replace that directory.
+
+## Choose the check
+
+Start with a reproducible screen, input and expected result. Focused suites use [tools/test.mjs](../tools/test.mjs) and [the suite manifest](../tools/test-suites.json). They do not rebuild. Build first for release Wasm, distributed modules or packing data. A useful default after a source change is `npm run build` followed by the focused suite. Run individual tests from the root with `node tests/<name>.mjs`.
+
+| Change | Start here | Additional targeted checks |
 | --- | --- | --- |
-| Rules, identities or serialized state | `npm run test:core` | Rebuild and run `npm run test:engine` when the native/browser boundary changes. |
-| Game or explorer behavior | Run the owner test listed below | Run `test:game` or `test:explorer` via npm for initialization, view switching and integration. |
-| Defaults, menus or input | `npm run test:settings` or `npm run test:input` | Exercise game and explorer startup for shared controls, including saved preferences. |
-| Mesh or worker changes | `npm run test:geometry-worker` or `npm run test:render` | Use the [browser benchmark](performance/BROWSER_BENCHMARK.md) for performance claims and an actual browser for appearance. |
-| Release or cross-cutting changes | `npm test` builds artifacts and runs the full manifest | Run `npm run test:browser` against the finished build. Record hardware-dependent checks separately. |
+| Piece identities, rules, gravity, state versions | `npm run test:core` | `cargo test --offline -p cube-stack --test core_choices` or substitute the relevant Rust test name |
+| Wasm, provenance, forecast, commands | `npm run test:engine` | `npm run typecheck` and `node tests/game-controller.mjs` |
+| Either game, session or screen switching | `npm run test:game` | `node tests/free-placement.mjs`, `node tests/face-map.mjs` and `node tests/group-requirements.mjs` |
+| Catalog, filters, family or Solver | `npm run test:explorer` | `node tests/packing-data.mjs`, `node tests/filter-counts.mjs`, `node tests/practice-path.mjs` and `node tests/explorer-explode.mjs` |
+| Preference ownership, defaults, menus | `npm run test:settings` | `node tests/settings-authoring.mjs` and both application smoke tests after a build |
+| Gestures and smartcube | `npm run test:input` | `node tests/wide-turns.mjs` uses real Wasm. Record [physical checks](BLUETOOTH.md) separately. |
+| Geometry preparation, GLB or 3MF | `npm run test:geometry-worker` | `node tests/model-export.mjs` and `node tests/printable-cube.mjs` |
+| Shaders, outlines, lighting, meshes | `npm run test:render` | `node tests/view-appearance.mjs`, `node tests/view-effects.mjs` and actual browser inspection |
+| Release or cross-cutting change | `npm test` followed by `npm run test:browser` | Check the Pages selection below. Run `node tests/explorer-explode.mjs` separately for the packer. |
 
-Run commands from the repository root. See [README](../README.md) for setup. Focused suites do not build automatically. Run `npm run build` first for tests consuming release Wasm or `dist/`, including the wide-turn input test. A build replaces `dist/`, so let it finish before starting browser checks. Use the [suite manifest](../tools/test-suites.json) to find individual tests. Keep the task's reproduction, commands run, result and any unverified view or device together in the handoff.
+`npm test` runs the `all` array, starting with a build. The runner prints each command, inherits its output and stops at the first failure. The aggregate does **not** include `tests/real-browser.mjs` or `tests/explorer-explode.mjs`. The smoke tests `frontend-smoke.mjs` and `explorer-smoke.mjs` import real modules with [mock DOM/WebGL](../tests/fixtures/browser.mjs). Keep each in its own process.
 
-## Workflow evaluation
+## Reproduce the Pages checks
 
-| Finding | Action and rationale |
-| --- | --- |
-| Root agent instructions mixed project rules with per-module history and commands. | Keep the root entry short. Consult only the relevant owner notes below and the [architecture](ARCHITECTURE.md) before widening the search. This follows OpenAI's repository-map approach. [Harness engineering](https://openai.com/index/harness-engineering/) |
-| An older root backlog mixed shipped behavior, possible bugs and design questions with an active milestone plan. | Track milestones in the [implementation plan](IMPLEMENTATION_PLAN.md). Consult [maintenance notes](MAINTENANCE_NOTES.md) for invariants and decision criteria. Describe the actual symptom and acceptance condition when selecting work, as recommended in [GitHub's Copilot guidance](https://docs.github.com/en/copilot/tutorials/optimize-ai-usage). |
-| The aggregate suite consumed a release Wasm artifact before building and ran display settings twice. | Build first in the aggregate manifest. Keep focused commands available for fast iteration. |
-| The conflict scan read the entire ignored packing-clue export into memory and failed once it exceeded 2 GiB. | Skip the root enumerator output while continuing to check source files, including untracked work. |
-| The [Pages workflow](../.github/workflows/pages.yml) maintains a separate selection of test commands and runs on main pushes or manual dispatch. | Next improvement: define a named release suite in the existing manifest and call it from CI. Compare its command coverage with today's workflow before switching. A pull-request check could then reuse it without granting deployment permissions. |
-| Browser mocks, actual WebGL and physical smartcubes provide different evidence. | Report which one was exercised. Promote repeated compatibility failures into owner-level tests, and keep device-dependent acceptance in the milestone plan. |
+[pages.yml](../.github/workflows/pages.yml) runs on pushes to `main` and manual dispatch. It has a separate test list. Its build job uploads `dist/` only after the browser gate. The dependent deployment job publishes that artifact. A local run does not deploy.
 
-## Owner modules and compatibility rules
+The following PowerShell sequence follows the workflow's checks after dependency and toolchain installation. For exact Rust parity install `rustup toolchain install 1.91.1 --profile minimal --target wasm32-unknown-unknown` and use `$env:RUSTUP_TOOLCHAIN = '1.91.1'` in that shell. Use Node 22 for parity. Host OS, installed browser and graphics support can still differ from Ubuntu CI.
 
-Paths below are relative to the repository root.
+```powershell
+$checks = @(
+  'node tools/check-conflicts.mjs'
+  'node tools/generate-pieces.mjs --check'
+  'node tests/piece-catalog.mjs'
+  'node tools/test.mjs settings'
+  'cargo test --workspace --offline'
+  'node tools/build.mjs'
+  'node tests/engine-contract.mjs'
+  'node tests/frontend-smoke.mjs'
+  'node tests/packing-data.mjs'
+  'node tests/packing-performance.mjs'
+  'node tests/model-export.mjs'
+  'node tests/explorer-model.mjs'
+  'node tests/official-presentation.mjs'
+  'node tests/explorer-smoke.mjs'
+  'node tests/family-exploration.mjs'
+  'node tests/version-build.mjs'
+  'node tests/render-performance.mjs'
+  'node tests/spatial-rendering.mjs'
+  'node tests/solid-identities.mjs'
+  'node tests/real-browser.mjs'
+)
+foreach ($check in $checks) {
+  $program, $arguments = $check -split ' ', 2
+  $commandArgs = $arguments -split ' '
+  Write-Host "> $check"
+  & $program @commandArgs
+  if ($LASTEXITCODE -ne 0) { throw "Failed ($LASTEXITCODE) running $check" }
+}
+```
 
-### Rules, contracts and engine
+[The browser test](../tests/real-browser.mjs) starts its own loopback server and isolated headless Chrome or Edge profile with software WebGL. Set `BROWSER_PATH` to an installed executable if auto-detection fails. The harness supplies explicit scenario preferences and a Bluetooth replay adapter. It exercises loading, navigation, narrow layouts, appearances, export, playback controls and graphics recovery. It cannot establish hardware GPU speed or pair a physical device.
 
-- Rules and deterministic computation: `crates/puzzle-core/src/`.
-- ABI layout source: `data/engine-abi.json`; regenerate with `node tools/generate-abi.mjs`. Never edit generated ABI constants directly.
-- Engine type checks: `npm ci` once, then `npm run typecheck`. Native signature changes require `npm run types:generate`. Strict checking covers transport, presentation/provenance, game commands and explorer mode transitions.
-- Wasm transport: `src/abi.rs` and `web/engine/transport.js`.
-- Engine presentation/history: `web/engine/presentation.js`; browser compatibility facade: `web/engine/wasm.js`.
-- Piece catalog source: `data/pieces.json`; regenerate with `node tools/generate-pieces.mjs`.
-- Rule/control bits and state/share version metadata: `data/game-contract.json`; regenerate with `node tools/generate-game-contract.mjs`. Counted/versioned state framing is schema-generated; semantic state validation remains in native sharing.rs. Never conflate ABI, native-state and share-envelope versions.
+## Edit the source of truth
 
-### Game and explorer
+| Edit | Regenerate | Derived files or consumers |
+| --- | --- | --- |
+| [Piece definitions](../data/pieces.json) | `npm run catalog:generate` | `crates/puzzle-core/src/pieces.rs`, `web/engine/pieces.js` |
+| [Snapshot and events](../data/engine-abi.json) | `node tools/generate-abi.mjs` | `src/abi_layout.rs`, `web/engine/snapshot.js` and `snapshot.d.ts` |
+| [Rules and state framing](../data/game-contract.json) | `node tools/generate-game-contract.mjs` | `crates/puzzle-core/src/game_contract.rs` and `web/engine/game-contract.js` |
+| [Native exports](../src/abi.rs) | `npm run types:generate` | `web/engine/wasm-exports.d.ts`. Check signatures with `npm run typecheck`. |
+| `data/{appearance,display,controls,orbit}-settings.json` and marked control sources | `npm run settings:generate` | `web/ui/*-schema.js`, marked HTML and CSS blocks, picker counts, setup draft and embedded Explorer routes |
+| [Defaults](../web/ui/startup-defaults.js), control inventory or routes | `node tools/generate-setting-ids.mjs` | [Setting IDs](SETTING_IDS.md). Changing only a value generally leaves the index unchanged. |
+| Updated transition walkthrough | `node tools/import-transition-branches.mjs ../tetracube-transitions/tetracube-transitions.html` | `web/explorer/transition-branches.js`. The sibling input is only needed to reimport. Regenerate settings, then the SID index. |
 
-- Game command ownership: `web/game/controller.js`; UI effects: `web/ui/game-effects.js`. Keep engine mutations out of effects. Test controller changes with `node tests/game-controller.mjs`.
-- Game session setup/sharing: `web/game/session.js`; setup control reader: `web/ui/game-setup.js`; dialog bindings: `web/ui/session.js`. Test with `node tests/game-session.mjs`.
-- Game UI: `web/app.js`, `web/ui/`, `web/input/`.
-- Explorer: `web/explorer/`. Family ledger/caches: `family-session.js`; path-worker lifecycle: `web/workers/task.js`. Test with `tests/family-session.mjs` and `tests/worker-task.mjs`.
-- Explorer transition filters use `web/explorer/transition-branches.js`. Refresh it with `node tools/import-transition-branches.mjs ../tetracube-transitions/tetracube-transitions.html`, then run `node tools/generate-settings.mjs` to update the picker. The importer follows the walkthrough's turn permutations from its whole-piece placements. The worker counts the six piece descriptors in each family invariant and skips the extras descriptor. Verify with `node tests/filter-counts.mjs`.
-- Explorer catalog selection/navigation policy: `web/explorer/packing-selection.js`; DOM adapter: `spatial-explorer.js`. Test with `node tests/packing-selection.mjs`. Reject stale query results before applying them to the model.
-- Practice playback sequencing/cancellation: `web/explorer/playback-controller.js`; UI callbacks: `web/explorer/views.js`. Test with `node tests/playback-controller.mjs`; worker lifecycle remains in `web/workers/task.js`.
-- Explorer turn history and generated undo floors: `web/explorer/cube-session.js`. Do not mutate history in views. Test with `tests/cube-session.mjs`.
-- Explorer mode lifecycle: `web/explorer/view-controller.js`; game/application DOM switches: `web/ui/view-switching.js`. Tests: `view-controller.mjs`, `view-switching.mjs`.
+For settings, edit the live `gameplaySettings` section of [web/index.html](../web/index.html), the source groups of [Explorer HTML](../web/explorer/index.html) and [Explorer route definitions](../web/ui/explorer-settings-routes.js). Edit `web/ui/game-settings.css` and `web/ui/explorer-settings.css` for generated navigation styles, and `web/ui/settings-components.css` for shared components. [Filter counts](../web/explorer/filter-counts.js) owns count definitions and presets. The generated slots are checked into source control. Review the resulting diff and run `npm run test:settings`.
 
-### Workers and rendering
+The QR dialog uses the two PNGs in `web/images/`. [The header test](../tests/topbar.mjs) compares them byte-for-byte with the PNGs under `docs/` and checks both destinations. [generate-qr.py](../tools/generate-qr.py) handles the separate SVG files.
 
-- Persistent worker RPC: `web/workers/rpc.js`; stale UI result guards: `web/workers/latest-request.js`. Test with `tests/worker-rpc.mjs`.
-- Rendering: `web/render/` and explorer retained geometry.
-- Extruded text cubies: `web/render/text-mesh.js` (initial [] glyphs). Tests: `node tests/text-style.mjs`; shared game/explorer model dispatch belongs in piece-mesh.js and explorer geometry adapters.
-- Geometry preparation workers: `web/workers/geometry-preparation.js`, `geometry-worker.js`, `geometry-client.js`; explorer adapter: `web/explorer/worker-geometry.js`. Run `npm run test:geometry-worker` after changes. Keep transfer copies/coverage explicit, preserve cache ownership, reject stale revisions, and terminate workers before destroying renderer resources. The current rollout covers connected explorer cubes; game/hover integration is separate.
+## Troubleshooting and release
 
-### Settings and input
+- **Stale generated file.** Use the matching command above. A stale SID index is checked by the settings suite independently of the build. Rebuilding alone cannot repair a stale source file.
+- **Failed command.** Rerun the printed command directly. For native failures, for example, use `cargo test --offline -p cube-stack --test modes -- --nocapture`. For browser failures, keep the last passing step and the full exception or process log. A closed debugging pipe during launch requires checking browser startup before attributing it to a page.
+- **Failed packing load.** Run `node tools/verify-data-source.mjs`, check 7-Zip, then rebuild. Check `dist/build-info.json` and its `assets` directory. Serve `.bin.gz` files as raw bytes. Browser code validates compressed sizes and hashes before decompression.
+- **Static deployment.** Publish the entire finished `dist/` with Wasm served as `application/wasm`. The integrated and standalone HTML entry points use a common content-hashed release tree. Keep relative asset URLs for Pages subpaths. A hard refresh can clear an old entry page.
+- **Portable archive.** `python tools/package.py` rebuilds and writes `../stack-it-up-rust.zip` under a `stack-it-up/` prefix. It skips `.git`, `target`, `node_modules`, `__pycache__` and `.packing-cache`. It walks the filesystem independently of Git ignore rules, so use a clean source tree to avoid bundling multi-gigabyte analysis output or local logs.
+- **Documentation.** Follow links from the [README](../README.md), verify any command lists against the manifest and workflow, then run `node tools/generate-setting-ids.mjs --check`, `node tools/check-conflicts.mjs` and `git diff --check`. Rebuild for in-app help or files under `web/`.
 
-- Shared appearance schema: `data/appearance-settings.json`; regenerate with `npm run settings:generate`. Generated control blocks/browser schema are not edited manually. Preference storage: `web/ui/settings-store.js`; profile controls and commit timing: `web/ui/view-appearance.js`; shared tuning styles: `web/ui/settings-components.css`. Run `npm run test:settings`. Preserve legacy preferences; keep settings versions separate from engine saves/ABI.
-- Shared display schema: `data/display-settings.json`; the same settings generator owns assembly/size/theme controls and reusable assembly labels. Preserve legacy alias precedence, display range rejection and key-specific notifications. Test with `tests/display-settings.mjs`.
-- Input preference schemas: `data/controls-settings.json`, `data/orbit-settings.json`. Generate with the shared settings tool. Keep gesture routing and derived orbit availability in `web/input/`; mode flags must publish atomically. Run `npm run test:input` after input preference changes.
-- Settings navigation CSS sources: `web/ui/game-settings.css`, `web/ui/explorer-settings.css`. The settings generator expands marked stylesheet blocks in place to preserve cascade order. Do not hand-edit those generated blocks. `tests/settings-authoring.mjs` verifies schema-only additions and stale-output detection in a temporary project.
-- Startup default policy: `web/ui/startup-defaults.js`, documented in `docs/SETTINGS_DEFAULTS.md`. Defaults precede saved preferences; never reapply on menu open or tab changes. The integrated menu binds through `web/ui/shared-settings.js`. Both entry points use the routes in `web/ui/explorer-settings-routes.js`. Run `npm run test:settings`, then build and game/explorer smoke tests after changing initialization.
-- Tests must not pin curated startup preferences to literal values. Startup/reset tests use the current authored defaults; behavior scenarios import `tests/fixtures/behavior-defaults.mjs` before application modules (and configure built module instances explicitly). Keep invalid-value, persistence and behavior assertions. `tests/defaults-customization.mjs` checks alternate preferences without editing the author's file.
-
-### Browser checks
-
-- Browser smoke setup: `tests/fixtures/browser.mjs`; use its options instead of copying DOM/WebGL/frame mocks. Keep browser application smoke runs in separate processes.
-- Real-browser gate: `npm run test:browser` after building. Uses installed Chrome/Edge or `BROWSER_PATH`, an isolated temporary profile and actual WebGL. Never silently skip a missing/crashing browser.
+For measurements see the [browser benchmark](performance/BROWSER_BENCHMARK.md) and [Jelly audit](performance/RENDERING_AUDIT.md). Keep benchmark reports separate from functional smoke results.
