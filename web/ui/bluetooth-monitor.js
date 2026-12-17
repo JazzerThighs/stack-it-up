@@ -15,7 +15,7 @@ export function bindBluetoothMonitor(root,controller){
   const dwell=panel.querySelector('[data-dwell]'),rise=panel.querySelector('[data-rise]');
   const hold=panel.querySelector('[data-hold]'),burst=panel.querySelector('[data-burst]');
   const visible=new Set(Object.keys(layerColors));
-  let yaw,pitch,drag,timer,fields;
+  let yaw,pitch,drag,timer,fields,paused=false;
   function reset(){[yaw,pitch]=defaultView;}
   reset();
   function initialize(){
@@ -51,7 +51,7 @@ export function bindBluetoothMonitor(root,controller){
   function orbit(dx,dy){yaw+=dx;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy));refresh();}
   function refresh(){
     clearTimeout(timer);
-    if(panel.hidden || root.hidden)return;
+    if(paused || panel.hidden || root.hidden)return;
     const s=controller.diagnostics(Number(face.value)),c=controlSettings,n=s.neutral,g=s.gesture;
     const statusText=!s.connected?'Reference zones · waiting for a Bluetooth cube':
       (s.calibration==='ready'?s.board+' · calibrated':s.calibration+' · '+(['U','F','R'].filter(f=>s.faces[f]).length)+'/3 faces')+
@@ -93,6 +93,12 @@ export function bindBluetoothMonitor(root,controller){
   panel.addEventListener('keydown',event=>{
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close.onclick();}
   });
-  root.addEventListener('visibilitychange',()=>{if(!panel.hidden)refresh();});
+  return {
+    setPaused(value) {
+      paused = value;
+      if (paused) { drag = null; clearTimeout(timer); }
+      else if (!panel.hidden) refresh();
+    },
+  };
 }
 

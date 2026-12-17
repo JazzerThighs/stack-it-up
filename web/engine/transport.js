@@ -32,11 +32,24 @@ export function adaptTransport(w) {
       });
     return out;
   }
+  /** @param {unknown} data @param {(len:number)=>number} load */
+  function importWords(data, load) {
+    if (!Array.isArray(data) || data.length > 512 || !data.every(v => Number.isInteger(v) && v >= 0 && v <= 0xffffffff)) return false;
+    const ptr = w.game_transfer_ptr();
+    new Uint32Array(w.memory.buffer, ptr, data.length).set(data);
+    return !!load(data.length);
+  }
   const api = {
     resetFreeGame: w.free_game_reset,
-    /** @param {number} piece @param {number} mask @param {number} rules @param {boolean} sliceGravity */
-    placeFreePiece(piece, mask, rules, sliceGravity = true) {
-      if (!w.free_game_place(piece, mask, rules, Number(sliceGravity), Math.floor(Math.random()*6))) return null;
+    exportFreeState() {
+      const len = w.free_game_export();
+      return Array.from(words(w.game_transfer_ptr(), len));
+    },
+    /** @param {unknown} data */
+    importFreeState(data) { return importWords(data, w.free_game_import); },
+    /** @param {number} piece @param {number} mask @param {number} rules @param {boolean} sliceGravity @param {number} randomFace */
+    placeFreePiece(piece, mask, rules, sliceGravity = true, randomFace = Math.floor(Math.random()*6)) {
+      if (!w.free_game_place(piece, mask, rules, Number(sliceGravity), randomFace)) return null;
       return words(w.game_transfer_ptr(), 82);
     },
     game_init: w.game_init,
@@ -54,12 +67,7 @@ export function adaptTransport(w) {
       return Array.from(words(w.game_transfer_ptr(), len));
     },
     /** @param {unknown} data */
-    importState(data) {
-      if (!Array.isArray(data) || data.length > 512 || !data.every(v => Number.isInteger(v) && v >= 0 && v <= 0xffffffff)) return false;
-      const ptr = w.game_transfer_ptr();
-      new Uint32Array(w.memory.buffer, ptr, data.length).set(data);
-      return !!w.game_import(data.length);
-    },
+    importState(data) { return importWords(data, w.game_import); },
     game_core_option:w.game_core_option,
     game_preview_core:/** @param {number} mask */ mask=>w.game_select_core(mask,0),
     game_place_core:/** @param {number} mask */ mask=>w.game_select_core(mask,1),

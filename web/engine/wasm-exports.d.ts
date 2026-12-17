@@ -2,6 +2,8 @@
 export interface WasmExports {
   memory: WebAssembly.Memory;
   free_game_reset(): void;
+  free_game_export(): number;
+  free_game_import(len: number): number;
   free_game_place(piece: number, mask: number, config: number, slice_gravity: number, random_face: number): number;
   game_init(seed: number): void;
   game_turn(m: number): number;

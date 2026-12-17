@@ -1,6 +1,6 @@
 # Family Explorer and A to B Solver
 
-[Open Family Explorer](https://jazzerthighs.github.io/stack-it-up/) or [start the Solver](https://jazzerthighs.github.io/stack-it-up/#solver). Both use the same [tetracubes-v2 catalog](../data/README.md), packing picker and cube controls. The integrated screen selector calls the two modes Explorer and Solver. The code calls them `family` and `practice`.
+In the screen menu beside the title, choose **Tetracube Packing Family Explorer** or **A to B Solver**. Both use the same local [tetracubes-v2 catalog](../data/README.md), packing picker and cube controls. The selector shows Explorer or Solver for the active screen. The code calls them `family` and `practice`.
 
 ## Read a packing
 
@@ -13,6 +13,19 @@ Start at **family 562, line 50152**. Turn a face, then undo it. Watch three sepa
 - **Packings encountered** records visits in the current session. It shows a recent window of up to 50 entries. Catalog navigation and the working turn history have separate owners.
 
 Drag a sticker to turn a layer. Drag outside the cube or right-drag to orbit with the default bindings. **Regular turns / Wide turns** changes outer-layer width. On a focused interactive canvas use **U D F B L R M E S** and Shift for inverses. **Home** or **Reset view** restores the camera. **Undo** reverses a turn. **Reset** restores the puzzle checkpoint. **Hide controls** collapses the family toolbar.
+
+On phones and windows up to 600 CSS pixels wide, Explorer places the wrapping controls below the cube. When **Facemaps** is on, scroll the sticker grid between the cube and the controls. **Hide controls** gives more room to the puzzle. The **Controls** button restores the toolbar. Older WebViews without CSS subgrid keep the overlay layout.
+
+## Resume a packing
+
+In the main app, Family Explorer and Solver remember separate workspaces. Switching to Solver leaves your Family locks in place for the next visit. Each screen remembers its own collection, filters and cameras, including a current line excluded by the filters. The separate catalog page and explicit collection links leave these saves alone.
+
+- **Family Explorer** restores the current position, the original cuts, the Reset position, shape and color locks, and the captured starter. Explode retains set locks and folded menus. Leaving partway through an Explode command rolls the whole command back. The app recalculates Detected and checks which packings fit.
+- **Solver** restores both source lines, both cubes, the selected tab and the smartcube turn destination. It checks compatibility again before enabling Demonstrate. The selected turn destination does not reconnect the device.
+- **Playback** stops on interruption. Ordinary turns, Demo and Solver playback resume at the last completed turn. Start playback again when ready.
+- **Undo** after restart retains up to 1,024 turns per cube and up to 128 grouped Explode actions. The app keeps groups intact, so a long group can shorten this history. The turn counter and Reset position survive the limit.
+
+The app checks the saved lines against the local catalog and can use the previous complete generation if the latest record is damaged. If a write fails, choose **Retry** after making storage available. When both records are unreadable, **Save current position** starts a new save. A newer format, an unverifiable catalog or progress written by another window blocks replacement of the existing records.
 
 ## Find a packing
 
@@ -72,6 +85,10 @@ These per-set locks constrain the packing search. The toolbar's **Lock Shapes** 
 4. **Demonstrate path** constructs and verifies quarter turns from the current Start position to Target. Stop playback to take control. Once the target matches, **Scramble** starts from Target and plays 20 random moves on Start while preserving Target.
 
 Compatibility compares each physical set's corner and edge counts and its center/core positions, plus a separate extras group, under a common proper rotation. A **comparison only** pair can be viewed without a guaranteed path. Matching tests physical membership under 24 whole-cube rotations. Retained cut orientations and palette equality are outside that test. A verified solution establishes reachability. It does not establish a shortest path, a family diameter or an original graph edge.
+
+## If the catalog cannot open
+
+Explorer and Solver share the local catalog. The worker checks the first family as well as the index. If either fails at startup, choose **Retry loading packings** to retry the requested screen. You can also open either game without waiting for the catalog. A repeat integrity failure calls for a clean build or replacement of the damaged app files. Keep the player profile. See [build checks](DEVELOPMENT.md#troubleshooting-and-release).
 
 ## Standalone Explorer
 

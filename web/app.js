@@ -1,5 +1,4 @@
 import {viewport,bindViewportControls} from './ui/viewport-preferences.js';
-import {subscribeViewAppearance} from './ui/view-appearance.js';
 import {initializeTopbar} from './ui/topbar.js';
 import {gamePrintSnapshot} from './explorer/print-kit/snapshot.js';
 import {initializeSharedSettings,openSharedSettings} from './ui/shared-settings.js';
@@ -7,9 +6,13 @@ import {bindBluetoothControls} from './ui/bluetooth-controls.js';
 import {catchUpRate} from './input/animation-timing.js';
 import {stopOrbitMotion} from './input/settling-orbit.js';
 import {applyStartupDefaults,startupDefaults} from './ui/startup-defaults.js';
-import {createPieceHud} from './ui/piece-hud.js';
+import {bindGameHud} from './ui/game-hud.js';
 import {bindFreeGame} from './free-placement/controller.js';
-import {bindGameViewSwitching,bindApplicationTabs} from './ui/view-switching.js';
+import {bindGameViewSwitching} from './ui/view-switching.js';
+import {bindNavigation} from './shell/navigation.js';
+import {createScreenHost} from './shell/screens.js';
+import {bindLifecycle} from './platform/lifecycle.js';
+import {handleBack} from './shell/back.js';
 import {createGameSession} from './game/session.js';
 import {readGameSetup} from './ui/game-setup.js';
 import {createGameController} from './game/controller.js';
@@ -20,9 +23,10 @@ import {createGameFacemaps} from './ui/face-map.js';
 import {groupRequirementsText} from './ui/group-requirements.js';
 import {openSettingsPage} from './ui/settings-pages.js';
 import {startupCheck,startupError,packingProgress} from './ui/startup.js';
+import {IDENTITY} from './render/transforms.js';
 import {installRecovery} from './render/recovery.js';
 import {createLocalGame} from './ui/local-game.js';
-import {pieces,isSpatial} from './engine/queue-pieces.js';
+import {pieces} from './engine/queue-pieces.js';
 import {spatialPreview} from './ui/spatial-preview.js';
 import {initializeGameplay,writeGameplay,refreshGameplay} from './ui/gameplay-settings.js';
 import { createReplay } from './ui/forecast-replay.js';
@@ -51,16 +55,9 @@ const $ = (id) => document.getElementById(id);
 bindViewportControls($);
 const names = ["", ...pieces.map(p=>p.letter)];
 
-const groups = {
-  face: [0, 1, 2, 3, 5, 4],
-  slice: [6, 7, 8],
-  wide: [9, 10, 11, 12, 14, 13],
-};
 let engine,
   state,
-  mode = "face",
   renderers = [],
-  pending = false,
   meshRevision = -1,
   busy = false;
 const freeRenderers=[];
@@ -75,90 +72,58 @@ function saveLocalGame() {
   if (session?.started && !localGame.save())
     $('graphicsStatus').textContent = 'Local saving is unavailable. Use Copy state in settings to keep your game.';
 }
-globalThis.addEventListener?.('pagehide', saveLocalGame);
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveLocalGame(); });
 const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
-const animations={get checked(){return viewport.values.animations && !reducedMotion.matches;}};
-const moveButtons = [];
-const {queueShapes,refresh:refreshHud}=createPieceHud($);
-$('holdPiece').onclick=holdPiece;
-function refreshPiecePreviews() {
-  if (state) refreshHud(state[S.PIECE],state[S.HELD],state.subarray(S.QUEUE,S.QUEUE+5));
-}
-subscribeViewAppearance((id, field) => {
-  if (id === 'active' && (!field || field === 'palette')) refreshPiecePreviews();
-});
+const animations={get checked(){return !screens.paused && viewport.values.animations && !reducedMotion.matches;}};
+const hud = bindGameHud({$, play, holdPiece, names, getState: () => state});
 const forecastReplay = createReplay({engine:()=>engine, refresh:()=>update(), isBusy:()=>busy || session?.starting,
   closeSettings:()=>$("settingsDialog").close(),
   act:step=>commands.replay(step)});
 const queueForecast = createForecast({enabled:{get checked(){return viewport.values.queueForecast;}}, status:$("forecastStatus"),
-  onWitness:forecastReplay.setWitness, targets:[$("target"), ...queueShapes.map(q=>q.item)]});
+  onWitness:forecastReplay.setWitness, targets:[$("target"), ...hud.queueShapes.map(q=>q.item)]});
 const updateFaceMaps=createGameFacemaps([$('net'),$('stageNet')]);
-for (let m = 0; m < 30; m++) {
-  const b = document.createElement("button");
-  b.className = "move" + (notationMove(m) >= 15 ? " prime" : "");
-  b.textContent = formatMove(m, "′");
-  b.dataset.move = m;
-  b.addEventListener("click", () => play(m));
-  moveButtons.push(b);
+function refreshForecast() {
+  if (engine && state && screens.isActive('game') && !forecastReplay.suppress()) queueForecast.update(engine);
 }
-function selectMode(next) {
-  mode = next;
-  document.querySelectorAll("[data-mode]").forEach((b) => {
-    const selected = b.dataset.mode === mode;
-    b.setAttribute("aria-selected", String(selected));
-    b.tabIndex = selected ? 0 : -1;
-  });
-  $("moves").setAttribute("aria-labelledby", `tab-${mode}`);
-  $("moves").replaceChildren(
-    ...groups[mode].map((m) => {
-      const pair = document.createElement("div");
-      pair.className = "move-pair";
-      pair.append(moveButtons[notationMove(m)], moveButtons[notationMove(m + 15)]);
-      return pair;
-    }),
-  );
-  $("moves").style.gridTemplateColumns = `repeat(${groups[mode].length},1fr)`;
-}
-document.querySelectorAll("[data-mode]").forEach((b) => {
-  b.onclick = () => selectMode(b.dataset.mode);
-  b.onkeydown = (e) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    e.preventDefault();
-    const modes = Object.keys(groups),
-      i = modes.indexOf(mode),
-      next =
-        e.key === "Home"
-          ? 0
-          : e.key === "End"
-            ? 2
-            : (i + (e.key === "ArrowRight" ? 1 : 2)) % 3;
-    selectMode(modes[next]);
-    $(`tab-${mode}`).focus();
-  };
-});
-function invalidate() {
-  if (pending) return;
-  pending = true;
-  requestAnimationFrame(() => {
-    pending = false;
-    if (!$('freePage').hidden) {
-      freeGame.draw();
-      if (animations.checked && !document.hidden && freeGame.animating()) invalidate();
-      return;
-    }
-    if ($("gamePage").hidden) return;
-    renderers.forEach((r) => r.draw());
-    if (
-      !busy &&
-      animations.checked &&
-      !document.hidden &&
-      state?.[54] &&
-      !state?.[66]
-    )
+const packings = {
+  open: () => $('explorer').views?.setActive(true),
+  pause: () => $('explorer').views?.setActive(false),
+  cancelGesture: () => $('explorer').views?.cancelGesture?.(),
+  dispose: () => $('explorer').disposeExplorer?.(),
+};
+const screens = createScreenHost({
+  game: {
+    open: refreshForecast,
+    cancelGesture() {
+      if (renderers.some(view => view.cancelDrag?.())) { invalidate(); return true; }
+      if (!renderers[0]?.preview) return false;
+      renderers[0].preview = 0;
+      renderers[0].setState(state);
       invalidate();
-  });
-}
+      return true;
+    },
+    pause() {
+      queueForecast.stop();
+      renderers.forEach(view => view.cancelDrag?.());
+      animationController.finish();
+    },
+    draw() {
+      renderers.forEach(view => view.draw());
+      return !busy && animations.checked && state?.[S.ACTIVE] && !state[S.OVER];
+    },
+  },
+  free: {
+    open: () => freeGame.show(),
+    cancelGesture: () => freeGame.cancelGesture(),
+    pause: () => freeGame.pause(),
+    draw() {
+      freeGame.draw();
+      return animations.checked && freeGame.animating();
+    },
+  },
+  explorer: packings,
+  solver: packings,
+});
+const invalidate = screens.invalidate;
 function snapshot() {
   return engine.snapshot();
 }
@@ -168,79 +133,14 @@ function update(message) {
   writeGameplay(engine.game_rules());
   $("sliceGravity").checked=!!(engine.game_gravity_rules() & 1);
   refreshSettings();
-  $("fragmentBadge").hidden = !state[S.FLOATING_COUNT];
-  $("fragmentBadge").textContent =
-    `${state[S.FLOATING_COUNT]} freed cubies${state[S.REBUILD_PENDING] ? " · rebuilding" : ""}`;
-  const p = state[S.PIECE];
-  refreshPiecePreviews();
-  $("holdStatus").textContent = state[S.HOLD_USED]
-    ? "After placement"
-    : state[S.HELD]
-      ? "Swap"
-      : "Empty";
-  $("holdPiece").setAttribute(
-    "aria-label",
-    `Hold / swap: ${names[state[S.HELD]] || "empty"}${state[S.HOLD_USED] ? ", available after placement" : ""}`,
-  );
-  $("pieceName").textContent = names[p];
-  $("target").setAttribute("aria-label", `${names[p]} tetromino`);
-  const edges = pieces[p-1].surfaceInventory[1],
-    corners = pieces[p-1].surfaceInventory[2];
-  $("inventory").textContent =
-    `${p<=6 ? 1 : pieces[p-1].surfaceInventory[0]} center(s), ${edges} edge(s), ${corners} corner(s)`;
-
-  if (!forecastReplay.suppress()) queueForecast.update(engine);
-  $("score").textContent = state[S.SCORE].toLocaleString();
-  $("pieces").textContent = state[S.PIECES];
-  $("clears").textContent = state[S.CLEARS];
-  $("capacity").value = state[S.OCCUPIED_COUNT];
-  $("capacity").textContent = `${state[S.OCCUPIED_COUNT]} of 27 cells occupied`;
-  $("capacity").setAttribute(
-    "aria-valuetext",
-    `${state[S.OCCUPIED_COUNT]} of 27 cells occupied`,
-  );
-  $("capacityLabel").textContent = `${state[S.OCCUPIED_COUNT]} / 27 cells`;
-  $("undo").disabled = busy || !state[S.UNDO_COUNT];
-  $("new").disabled = busy;
-  $("emptyStack").hidden = !!state[S.OCCUPIED_COUNT];
-  let wins = 0;
-  moveButtons.forEach((b, m) => {
-    const win = !!(state[S.WINNING_MOVES] & (1 << m));
-    wins += win;
-    b.classList.toggle("winning", win);
-    b.disabled = busy || !!state[S.OVER] || !!state[S.PENDING_FACES];
-    const label = `${formatMove(m, " prime")}${win ? " — places the current piece" : ""}`;
-    b.setAttribute("aria-label", label);
-    b.title = label;
-  });
-  document.querySelectorAll("[data-mode]").forEach((b) => {
-    const n = groups[b.dataset.mode].reduce(
-      (n, m) =>
-        n +
-        !!(state[S.WINNING_MOVES] & (1 << m)) +
-        !!(state[S.WINNING_MOVES] & (1 << (m + 15))),
-      0,
-    );
-    b.querySelector("span").textContent = n ? `${n} ✓` : "";
-  });
-  $("hint").textContent = state[S.PENDING_FACES]
-    ? "Choose a placement, or undo to keep turning."
-    : state[S.OVER]
-      ? "Top out. Undo a turn or start a new game."
-      : wins
-        ? `${wins} winning turn${wins === 1 ? "" : "s"} available. Look for ✓ in any tab.`
-        : "Keep turning. A ✓ will mark a move that places this piece.";
-  $("message").textContent = state[S.PENDING_FACES]
-    ? "This piece has multiple placements. Choose where to place it."
-    : state[S.OVER]
-      ? "Top out: no face, surface, or internal placement fits."
-      : message || ((state[S.ACTIVE]&(1<<13)) ? "Core choice: use the arrows to preview an orientation, then Place here." : isSpatial(p) ? `Build ${names[p]} around the core.` : `Build ${names[p]} on any free face.`);
+  hud.render(state, busy, message);
+  refreshForecast();
   $("groupRequirements").textContent=groupRequirementsText(state,renderers[0]);
   updateFaceMaps(state);
   syncOverlayControls();
   syncChoices();
   renderers.forEach((r) => r.setState(state));
-  if (meshRevision !== state[S.REVISION]) {
+  if (renderers.length && meshRevision !== state[S.REVISION]) {
     const mesh = engine.mesh();
     renderers.forEach((r) => r.setMesh(mesh));
     meshRevision = state[S.REVISION];
@@ -289,7 +189,7 @@ function syncChoices() {
     }
   }
   for (const button of spatialButtons.slice(count)) button.hidden = button.disabled = true;
-  if (state[S.PENDING_FACES]) selectMode("face");
+  if (state[S.PENDING_FACES]) hud.selectMode("face");
 }
 const faceButtons = faceLabels.map((label, f) => {
   const b = document.createElement("button");
@@ -329,9 +229,7 @@ function setBusy(value) {
   spatialButtons.forEach(b=>b.disabled=value||b.hidden);
   refreshSettings();
   syncOverlayControls();
-  moveButtons.forEach(
-    (b) => (b.disabled = value || !!state[S.OVER] || !!state[S.PENDING_FACES]),
-  );
+  hud.setBusy(state, value);
   faceButtons.forEach(
     (b, f) => (b.disabled = value || !(state[S.PENDING_FACES] & (1 << f))),
   );
@@ -347,14 +245,13 @@ function undo(){return commands.undo();}
 async function newGame(readControl=$) {
   if (busy || session?.starting) return;
   bluetoothCube.suspend();
-  animationController.clearGhost();
-  renderers[0].ghost = null;
-  renderers[0].preview = 0;
+  clearGamePreview();
   const config=readGameSetup(readControl,crypto.getRandomValues(new Uint32Array(1))[0]);
   if(!gameSession.start(config))return;
   for (const renderer of renderers) renderer.resetView();
   setLockMode(false);
   update();
+  if (!renderers.length || $("gamePage").hidden) return;
   setBusy(true);
   try {
     await animate(280, (t) =>
@@ -394,7 +291,7 @@ $("resetView").onclick = () => {
 };
 document.addEventListener("keydown", (e) => {
   if (
-    !engine ||
+    !engine || screens.paused ||
     busy || session?.starting || $("stateDialog").open ||
     $("gamePage").hidden ||
     $("settingsDialog").open || $("qrDialog").open ||
@@ -430,6 +327,8 @@ document.addEventListener("keydown", (e) => {
 });
 bindGameViewSwitching({$,getRenderers:()=>renderers,animations,refreshSettings,syncFaceMapLayout});
 const context = {
+  get visible() { return screens.isActive('game'); },
+  get freeVisible() { return screens.isActive('free'); },
   get lockMode() { return lockMode && engine.game_early_lock(); },
   lockBand,
   debugPiece:(held,piece)=>commands.debugPiece(held,piece),
@@ -468,7 +367,7 @@ const animationController = createAnimations(context);
 context.animationRate = duration => catchUpRate(duration, bluetoothCube?.animationBacklog);
 commands=createGameController({
   engine:()=>engine,state:()=>state,isBusy:()=>busy||!!bluetoothCube?.calibrating,isStarting:()=>!!session?.starting,
-  isLockMode:()=>context.lockMode,isTurnLocked:()=>lockMode,setBusy,copyState,
+  isLockMode:()=>context.lockMode,isTurnLocked:()=>lockMode,setBusy,copyState,onCommit:saveLocalGame,
   effects:createGameEffects({
     $,state:()=>state,renderers:()=>renderers,names,animate,resolveAnimations,update,invalidate,syncChoices,
     clearGhost:()=>animationController.clearGhost(),
@@ -529,10 +428,9 @@ $("stageUndo").onclick = undo;
 $("overUndo").onclick = undo;
 viewport.subscribe(key=>{
   if(key==='topOutNewGame')syncOverlayControls();
-  if(key==='queueForecast' && engine)queueForecast.update(engine);
+  if(key==='queueForecast')refreshForecast();
   if(key==='placementGlow')invalidate();
 });
-document.addEventListener("visibilitychange", invalidate);
 // Wrap complete revolutions without changing the visible orientation.
 
 function wrapOrbitAngle(angle) {
@@ -554,7 +452,7 @@ function orbitCamera(dx, dy, orientation, targets=renderers) {
   invalidate();
 }
 function packingBluetoothTarget(useTarget) {
-    if (document.hidden || $('explorerPage').hidden || !$('startupScreen').hidden ||
+    if (screens.paused || document.hidden || $('explorerPage').hidden || !$('startupScreen').hidden ||
         $('settingsDialog').open || $('qrDialog').open) return null;
     const screen = $('solverTab').getAttribute('aria-current') === 'page' ? 'solver' : 'explorer';
     return $('explorer').physicalTurnTarget?.(screen, useTarget);
@@ -563,12 +461,12 @@ const selectedPackingCube = () => packingBluetoothTarget($('solverTurnTarget').g
 bluetoothCube = bindBluetoothControls({
   play: move => commands.play(move),
   explorerTurnTarget: selectedPackingCube,
-  active: () => !!engine && !!state && !!renderers.length && !document.hidden &&
+  active: () => !!engine && !!state && !!renderers.length && screens.isActive('game') && !document.hidden &&
     !$('gamePage').hidden && !$('qrDialog').open && !$('settingsDialog').open &&
     !session?.starting,
   orientation: () => {
     const cube = selectedPackingCube();
-    return cube ? flipCameraFrame(cube.orientation) : renderers[0].orientation;
+    return cube ? flipCameraFrame(cube.orientation) : renderers[0]?.orientation ?? IDENTITY;
   },
   rotate: orientation => {
     stopOrbitMotion();
@@ -579,7 +477,7 @@ bluetoothCube = bindBluetoothControls({
     const start = packingBluetoothTarget(false);
     const target = packingBluetoothTarget(true);
     const packingPose = flipCameraFrame(orientation);
-    if (start) { start.orientation = packingPose; start.invalidate(); }
+    if (start) { start.orientation = packingPose; start.invalidate(); start.onCamera?.(); }
     if (target && target !== start) { target.orientation = packingPose.slice(); target.invalidate(); }
   },
 });
@@ -602,38 +500,52 @@ $('bluetoothOpen').onclick = () => {
   openSharedSettings('cubeInputSettings');
 };
 initializeGameplay(context);
-selectMode("face");
+function clearGamePreview() {
+  animationController.clearGhost();
+  if (renderers.length) {
+    renderers[0].ghost = null;
+    renderers[0].preview = 0;
+  }
+}
+
+// A game can be restored, exported and kept in memory without its WebGL contexts.
+function ensureGameViews() {
+  if (renderers.length) return;
+  const onOrbit = orbitCamera;
+  renderers = [
+    new Renderer($("control"), $("controlLabels"), {
+      onOrbit,
+      onLayout: layoutCubeControls,
+    }),
+    new Renderer($("stack"), $("stackLabels"), { stack: true, onOrbit }),
+  ];
+  syncDisplaySettings();
+  for(const r of renderers)r.wideTurns=controlSettings.wideTurns;
+  renderers[0].onState=updateFaceMaps;
+  syncFaceMapLayout();
+  refreshSettings();
+  const stage = document.querySelector(".views");
+  const resizeStage = () => {
+    const rect = stage.getBoundingClientRect();
+    stage.classList.toggle("vertical", rect.height > rect.width);
+    invalidate();
+  };
+  const stageObserver = new ResizeObserver(resizeStage);
+  stageObserver.observe(stage);
+  resizeStage();
+  const observer = new ResizeObserver(invalidate);
+  renderers.forEach((r) => observer.observe(r.canvas));
+  if (state) update($('message').textContent);
+}
+
 async function start() {
   try {
     startupCheck('engine','Loading and validating the Rust/Wasm engine');
     engine = await createEngine();
+    freeGame.prepare();
     startupCheck('engine','Rust/Wasm engine ready',true);
-    startupCheck('graphics','Creating WebGL views and compiling shaders');
-    const onOrbit = orbitCamera;
-    renderers = [
-      new Renderer($("control"), $("controlLabels"), {
-        onOrbit,
-        onLayout: layoutCubeControls,
-      }),
-      new Renderer($("stack"), $("stackLabels"), { stack: true, onOrbit }),
-    ];
-    startupCheck('graphics','WebGL views and shaders ready',true);
-    syncDisplaySettings();
-    for(const r of renderers)r.wideTurns=controlSettings.wideTurns;
-    renderers[0].onState=updateFaceMaps;
-    syncFaceMapLayout();
-    refreshSettings();
-    const stage = document.querySelector(".views");
-    const resizeStage = () => {
-      const rect = stage.getBoundingClientRect();
-      stage.classList.toggle("vertical", rect.height > rect.width);
-      invalidate();
-    };
-    const stageObserver = new ResizeObserver(resizeStage);
-    stageObserver.observe(stage);
-    resizeStage();
-    const observer = new ResizeObserver(invalidate);
-    renderers.forEach((r) => observer.observe(r.canvas));
+    startupCheck('graphics','Preparing the active screen');
+    if (!$('gamePage').hidden) ensureGameViews();
     $("new").disabled = false;
     const saved = localGame.restore();
     if (saved.restored) {
@@ -645,11 +557,14 @@ async function start() {
       startupCheck('saved',saved.error ? 'Saved game could not be restored; ready for a new game' : 'No saved game; ready for a new game',true);
       if (!$("gamePage").hidden) session.setup();
     }
+    if (!$('freePage').hidden) freeGame.show();
+    startupCheck('graphics',renderers.length || freeRenderers.length
+      ? 'Game views and shaders ready' : 'Game views load when opened',true);
     installRecovery();
     // Publish readiness only after the initial animation and setup navigation
     // settle; consumers must not race the setup dialog opening afterward.
     $("engineStatus").textContent = "Ready";
-    if (!$('freePage').hidden) freeGame.show();
+    navigation.ready();
   } catch (error) {
     startupError(error);
     $("message").textContent = error.message;
@@ -658,30 +573,58 @@ async function start() {
   }
 }
 session = initializeSession({model:gameSession, update, newGame, save:saveLocalGame,
-  clearAnimations:()=>{ animationController.clearGhost(); renderers[0].ghost=null; renderers[0].preview=0; setLockMode(false); meshRevision=-1; },
+  clearAnimations:()=>{ clearGamePreview(); setLockMode(false); meshRevision=-1; },
   isBusy:()=>busy});
-start();
 
 export { context };
 
 // Keep game state and explorer settings alive while switching applications.
 const freeGame=bindFreeGame($,context,freeRenderers,syncDisplaySettings,(dx,dy,pose)=>orbitCamera(dx,dy,pose,freeRenderers));
-const setupFreeGame=freeGame.show;
-const selectApplication=bindApplicationTabs({$,mountExplorer,packingProgress,startupCheck,startupError,invalidate,setupFreeGame,
-  setupGame:()=>{if(engine&&!busy&&!session.started&&!session.starting)session.setup();},
+function stopInput() {
+  stopOrbitMotion();
+  bluetoothCube.suspend();
+}
+bindLifecycle({
+  pause() {
+    saveLocalGame();
+    screens.pause();
+    stopOrbitMotion();
+    bluetoothCube.setPaused(true);
+  },
+  resume() {
+    screens.resume();
+    bluetoothCube.setPaused(false);
+  },
+  blur: stopInput,
+  back: () => screens.cancelGesture() || handleBack($),
+  dispose() {
+    screens.dispose();
+    void bluetoothCube.disconnect();
+  },
+});
+const navigation=bindNavigation({$,mountExplorer,packingProgress,startupCheck,startupError,invalidate,
+  selecting(screen) {
+    if (!screens.isActive(screen)) stopInput();
+    screens.selecting(screen);
+  },
+  selected: screens.selected,
+  setupGame() {
+    if (!engine || !state) return;
+    ensureGameViews();
+    if (!busy && !session.started && !session.starting) session.setup();
+  },
 });
 
 $('openPackingPicker').onclick=async()=>{
   $('settingsDialog').close();
   const screen=$('solverTab').getAttribute('aria-current')==='page'?'solver':'explorer';
-  await selectApplication(screen);
+  await navigation.select(screen);
   const picker=$('explorer').shadowRoot?.getElementById('packingPicker');
   if(picker){picker.open=true;picker.querySelector('summary').focus();}
 };
 
-if (['#game','#free-placement'].includes(globalThis.location?.hash)) startupCheck('explorer','Packing explorer loads when opened',true);
-else startupCheck('explorer','Loading packing data, controls and cube views');
-selectApplication(globalThis.location?.hash==='#free-placement'?'free':globalThis.location?.hash==='#game'?'game':globalThis.location?.hash==='#solver'?'solver':'explorer');
+navigation.start();
+start();
 
 function syncFaceMapLayout() {
   const enabled=viewport.values.stageFaceMap,combined=viewport.values.combined;

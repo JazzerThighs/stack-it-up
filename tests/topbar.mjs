@@ -4,6 +4,7 @@ import {createBrowserFixture} from './fixtures/browser.mjs';
 import {initializeTopbar} from '../web/ui/topbar.js';
 const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
 const bar=html.match(/<header class="topbar">([\s\S]*?)<\/header>/)[1];
+assert.match(bar, /<button id="qrOpen"[^>]+aria-label="App and repository QR codes"[^>]*>\s*<img src="\.\/images\/app-icon\.svg"/);
 for(const id of ['qrOpen','screenSelect','gameTab','explorerTab','solverTab','settingsOpen','bluetoothOpen','resetGraphics'])assert(bar.includes(`id="${id}"`),id+' belongs in the header');
 assert.equal((html.match(/id="settingsOpen"/g)||[]).length,1);
 assert(!html.includes('id="bluetoothDialog"'));

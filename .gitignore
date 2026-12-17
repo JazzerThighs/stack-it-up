@@ -2,9 +2,9 @@
 /dist/
 *.zip
 
-
 /.packing-cache/
 packing-clues-free.jsonl
 
 /node_modules/
 
+/.android-local/

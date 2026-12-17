@@ -2,9 +2,11 @@
 
 Run commands in the folder containing [package.json](../package.json), [Cargo.toml](../Cargo.toml) and [results.7z](../results.7z). Use the [architecture map](ARCHITECTURE.md) for ownership and the [implementation plan](IMPLEMENTATION_PLAN.md) for current verification gaps.
 
+Develop the Windows, macOS and Android apps in this checkout. Keep the local browser preview for rapid iteration and repeatable tests. Validate platform behavior in the corresponding installed build. The [release plan](STANDALONE_APP_PLAN.md#m7-package-test-upgrades-and-release) tracks packaging and future iOS work.
+
 ## Build from a checkout
 
-The Pages workflow uses Node 22 and Rust 1.91.1. Install Node with npm, Rust through rustup, the native platform linker and 7-Zip. Windows can use `C:\Program Files\7-Zip\7z.exe`. Other installations can put `7z` or `7zz` on PATH or set `SEVEN_ZIP` to the full executable path. Linux CI installs `p7zip-full`.
+The [standalone workflow](../.github/workflows/validate-app.yml) uses Node 22 and Rust 1.91.1. Install Node with npm, Rust through rustup, the native platform linker and 7-Zip. Windows can use `C:\Program Files\7-Zip\7z.exe`. Other installations can put `7z` or `7zz` on PATH or set `SEVEN_ZIP` to the full executable path. For the native targets, follow [standalone setup](../STANDALONE.md).
 
 ```powershell
 npm ci --ignore-scripts
@@ -15,7 +17,7 @@ npm start
 
 The install needs access to the pinned npm dependencies and smartcube source archive. The main Rust workspace builds offline. The first build verifies and converts the [packing archive](../data/README.md). Later builds can reuse the local cache. The independent [clue analyzer](../tools/packing-clues/README.md) has its own Cargo manifest and dependencies.
 
-Use [localhost](http://127.0.0.1:4173/) with WebGL 2, WebAssembly, module workers, Web Crypto and gzip `DecompressionStream`. Use the screen fragments `#game`, `#free-placement` and `#solver`, or `?packings=classic` for the planar collection. The standalone page is [explorer/index.html](http://127.0.0.1:4173/explorer/index.html). The server uses the `PORT` environment variable or 4173. Stop it with Ctrl+C.
+Use [localhost](http://127.0.0.1:4173/) with WebGL 2, WebAssembly, module workers, Web Crypto and gzip `DecompressionStream`. Use the screen fragments `#game`, `#free-placement`, `#explorer` and `#solver`, or `?packings=classic` for the planar collection. The standalone page is [explorer/index.html](http://127.0.0.1:4173/explorer/index.html). The server uses the `PORT` environment variable or 4173. Stop it with Ctrl+C.
 
 `npm start` has no watcher or build step. [start.ps1](../start.ps1) builds and opens port 4173. [build.mjs](../tools/build.mjs) checks generated settings, rule metadata, ABI, Wasm types, strict JS types and piece catalog, compiles release Wasm, replaces `dist/`, copies `web/`, bundles the smartcube dependency and licenses, converts data and [versions the release](../tools/version-build.mjs). Let it finish before starting tests or other builds that read or replace that directory.
 
@@ -27,55 +29,51 @@ Start with a reproducible screen, input and expected result. Focused suites use 
 | --- | --- | --- |
 | Piece identities, rules, gravity, state versions | `npm run test:core` | `cargo test --offline -p cube-stack --test core_choices` or substitute the relevant Rust test name |
 | Wasm, provenance, forecast, commands | `npm run test:engine` | `npm run typecheck` and `node tests/game-controller.mjs` |
-| Either game, session or screen switching | `npm run test:game` | `node tests/free-placement.mjs`, `node tests/face-map.mjs` and `node tests/group-requirements.mjs` |
-| Catalog, filters, family or Solver | `npm run test:explorer` | `node tests/packing-data.mjs`, `node tests/filter-counts.mjs`, `node tests/practice-path.mjs` and `node tests/explorer-explode.mjs` |
+| Either game, session or screen switching | `npm run test:game` | `node tests/free-session.mjs` exercises restart and interrupted clears. Use `node tests/face-map.mjs` and `node tests/group-requirements.mjs` for display changes. |
+| App launch, pause, resume, Back or Escape | `npm run test:app` after `npm run build:app` | `node tests/app/lifecycle.mjs`, `node tests/bluetooth-cube.mjs` and [phone interruption checks](../tests/app/DEVICE_CHECKS.md#check-the-011-update) |
+| Catalog, filters, family or Solver | `npm run test:explorer` | `node tests/packing-sessions.mjs` checks restart and interrupted playback. Use `node tests/packing-data.mjs`, `node tests/filter-counts.mjs`, `node tests/practice-path.mjs` and `node tests/explorer-explode.mjs` for their individual contracts. |
 | Preference ownership, defaults, menus | `npm run test:settings` | `node tests/settings-authoring.mjs` and both application smoke tests after a build |
 | Gestures and smartcube | `npm run test:input` | `node tests/wide-turns.mjs` uses real Wasm. Record [physical checks](BLUETOOTH.md) separately. |
 | Geometry preparation, GLB or 3MF | `npm run test:geometry-worker` | `node tests/model-export.mjs` and `node tests/printable-cube.mjs` |
 | Shaders, outlines, lighting, meshes | `npm run test:render` | `node tests/view-appearance.mjs`, `node tests/view-effects.mjs` and actual browser inspection |
-| Release or cross-cutting change | `npm test` followed by `npm run test:browser` | Check the Pages selection below. Run `node tests/explorer-explode.mjs` separately for the packer. |
+| Release or cross-cutting change | `npm test` followed by `npm run test:browser` | Check the native build below. Run `node tests/explorer-explode.mjs` separately for the packer. |
 
 `npm test` runs the `all` array, starting with a build. The runner prints each command, inherits its output and stops at the first failure. The aggregate does **not** include `tests/real-browser.mjs` or `tests/explorer-explode.mjs`. The smoke tests `frontend-smoke.mjs` and `explorer-smoke.mjs` import real modules with [mock DOM/WebGL](../tests/fixtures/browser.mjs). Keep each in its own process.
 
-## Reproduce the Pages checks
+### Trace an interruption
 
-[pages.yml](../.github/workflows/pages.yml) runs on pushes to `main` and manual dispatch. It has a separate test list. Its build job uploads `dist/` only after the browser gate. The dependent deployment job publishes that artifact. A local run does not deploy.
+The [Android activity](../src-tauri/gen/android/app/src/main/java/io/github/jazzerthighs/stackitup/MainActivity.kt) forwards pause, resume and a cancellable Back event to the WebView. [Lifecycle handling](../web/platform/lifecycle.js) combines those events with page visibility and navigation. A visible page still waits for a paused activity to resume. Losing focus alone cancels input.
 
-The following PowerShell sequence follows the workflow's checks after dependency and toolchain installation. For exact Rust parity install `rustup toolchain install 1.91.1 --profile minimal --target wasm32-unknown-unknown` and use `$env:RUSTUP_TOOLCHAIN = '1.91.1'` in that shell. Use Node 22 for parity. Host OS, installed browser and graphics support can still differ from Ubuntu CI.
+The [screen host](../web/shell/screens.js) decides which controller is active. Family Explorer and Solver share one owner. The [game HUD](../web/ui/game-hud.js) updates independently of the render loop. Check [Back handling](../web/shell/back.js) for dismissal order. Escape follows the same path if the focused control has not handled it. Use a real phone to verify that an unhandled press reaches Android.
+
+## Reproduce Windows validation
+
+[validate-app.yml](../.github/workflows/validate-app.yml) checks pushes, pull requests and manual runs. There is no publish step. Use Node 22, the Rust 1.91.1 MSVC toolchain with the Wasm target, 7-Zip and WebView2. The host needs access to the locked Rust dependencies on the first build.
 
 ```powershell
-$checks = @(
-  'node tools/check-conflicts.mjs'
-  'node tools/generate-pieces.mjs --check'
-  'node tests/piece-catalog.mjs'
-  'node tools/test.mjs settings'
-  'cargo test --workspace --offline'
-  'node tools/build.mjs'
-  'node tests/engine-contract.mjs'
-  'node tests/frontend-smoke.mjs'
-  'node tests/packing-data.mjs'
-  'node tests/packing-performance.mjs'
-  'node tests/model-export.mjs'
-  'node tests/explorer-model.mjs'
-  'node tests/official-presentation.mjs'
-  'node tests/explorer-smoke.mjs'
-  'node tests/family-exploration.mjs'
-  'node tests/version-build.mjs'
-  'node tests/render-performance.mjs'
-  'node tests/spatial-rendering.mjs'
-  'node tests/solid-identities.mjs'
-  'node tests/real-browser.mjs'
-)
-foreach ($check in $checks) {
-  $program, $arguments = $check -split ' ', 2
-  $commandArgs = $arguments -split ' '
-  Write-Host "> $check"
-  & $program @commandArgs
-  if ($LASTEXITCODE -ne 0) { throw "Failed ($LASTEXITCODE) running $check" }
-}
+npm.cmd ci --ignore-scripts
+node tools/check-conflicts.mjs
+npm.cmd run app:icons
+npm.cmd test
+node tests/explorer-explode.mjs
+npm.cmd run test:app
+cargo test --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+npm.cmd run app:build -- --debug
 ```
 
+Run each command after the previous one succeeds. `npm test` builds `dist/`. `npm run test:app` checks the release assets, worker recovery and [launch behavior](../tests/app/launch.mjs). It covers denied storage, retry, game access and a late failure after a screen change. The Rust tests read Tauri's embedded assets. The final command produces a debug executable and rebuilds the frontend. Run [device checks](../tests/app/DEVICE_CHECKS.md) separately. For browser coverage, run `npm.cmd run test:browser` after building.
+
 [The browser test](../tests/real-browser.mjs) starts its own loopback server and isolated headless Chrome or Edge profile with software WebGL. Set `BROWSER_PATH` to an installed executable if auto-detection fails. The harness supplies explicit scenario preferences and a Bluetooth replay adapter. It exercises loading, navigation, narrow layouts, appearances, export, playback controls and graphics recovery. It cannot establish hardware GPU speed or pair a physical device.
+
+If the browser's GPU process exits with `-1073741790` before game startup in a restricted session, compare the same build in a normal Windows terminal. For Brave installed in Program Files, use **Command Prompt** from the project root.
+
+```cmd
+set "BROWSER_PATH=C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+echo %BROWSER_PATH%
+npm.cmd run test:browser
+```
+
+Keep the executable path with the result. The final line reports the browser's user agent. A complete run ends with `PASS: real` and the tab reuse and recovery summary. The two context loss and restoration checks are intentional. Record the [packaged app result](../tests/app/DEVICE_CHECKS.md) separately.
 
 ## Edit the source of truth
 
@@ -91,15 +89,19 @@ foreach ($check in $checks) {
 
 For settings, edit the live `gameplaySettings` section of [web/index.html](../web/index.html), the source groups of [Explorer HTML](../web/explorer/index.html) and [Explorer route definitions](../web/ui/explorer-settings-routes.js). Edit `web/ui/game-settings.css` and `web/ui/explorer-settings.css` for generated navigation styles, and `web/ui/settings-components.css` for shared components. [Filter counts](../web/explorer/filter-counts.js) owns count definitions and presets. The generated slots are checked into source control. Review the resulting diff and run `npm run test:settings`.
 
-The QR dialog uses the two PNGs in `web/images/`. [The header test](../tests/topbar.mjs) compares them byte-for-byte with the PNGs under `docs/` and checks both destinations. [generate-qr.py](../tools/generate-qr.py) handles the separate SVG files.
+The [cube artwork](../src-tauri/app-icon.svg) follows the Explorer reference for family 2570, line 1597286. The frontend build copies it into the versioned assets for the title bar, startup card and tab icon. After changing the SVG, run `npm run app:icons` to [generate native icons](../tools/generate-app-icons.mjs) and rebuild the app. Android's adaptive foreground has extra space around the cube for launcher masks. Keep the generated Android resources in `src-tauri/gen/android/app/src/main/res/` synchronized with the artwork.
+
+The cube button still opens the QR dialog. Its two PNGs live in `web/images/`. [The header test](../tests/topbar.mjs) compares them byte-for-byte with the PNGs under `docs/` and checks both destinations. [generate-qr.py](../tools/generate-qr.py) handles the separate QR SVG files. During the [website transition](STANDALONE_APP_PLAN.md#retiring-the-website), review the links in [the header](../web/index.html), both image formats and the test expectations together. Scan the final codes on a phone.
+
+The [Android preview workflow](../.github/workflows/android-preview.yml) and the Windows command `tools\android-preview.cmd` use [one builder](../tools/android-preview.py) for the diagnostic and game APKs. It runs [the APK inspector](../tests/app/check-apk.py) against each matching frontend, checks alignment and compares the signing certificates. The [Android activity](../src-tauri/gen/android/app/src/main/java/io/github/jazzerthighs/stackitup/MainActivity.kt) handles insets for both entry pages. See [Android setup](../STANDALONE.md#android-arm64) for prerequisites and [phone checks](../tests/app/DEVICE_CHECKS.md#android-phone) for runtime acceptance.
 
 ## Troubleshooting and release
 
 - **Stale generated file.** Use the matching command above. A stale SID index is checked by the settings suite independently of the build. Rebuilding alone cannot repair a stale source file.
 - **Failed command.** Rerun the printed command directly. For native failures, for example, use `cargo test --offline -p cube-stack --test modes -- --nocapture`. For browser failures, keep the last passing step and the full exception or process log. A closed debugging pipe during launch requires checking browser startup before attributing it to a page.
-- **Failed packing load.** Run `node tools/verify-data-source.mjs`, check 7-Zip, then rebuild. Check `dist/build-info.json` and its `assets` directory. Serve `.bin.gz` files as raw bytes. Browser code validates compressed sizes and hashes before decompression.
-- **Static deployment.** Publish the entire finished `dist/` with Wasm served as `application/wasm`. The integrated and standalone HTML entry points use a common content-hashed release tree. Keep relative asset URLs for Pages subpaths. A hard refresh can clear an old entry page.
-- **Portable archive.** `python tools/package.py` rebuilds and writes `../stack-it-up-rust.zip` under a `stack-it-up/` prefix. It skips `.git`, `target`, `node_modules`, `__pycache__` and `.packing-cache`. It walks the filesystem independently of Git ignore rules, so use a clean source tree to avoid bundling multi-gigabyte analysis output or local logs.
+- **Failed packing load.** On the integrated page, select **Retry loading packings**. Both games remain usable while the catalog is unavailable. For a repeat failure run `node tools/verify-data-source.mjs`, check 7-Zip, then rebuild. Check `dist/build-info.json` and its `assets` directory. Serve `.bin.gz` files as raw bytes. Browser code validates compressed sizes and hashes before decompression.
+- **Static web preview.** Serve the entire finished `dist/` with Wasm served as `application/wasm`. The integrated and standalone HTML entry points use a common content-hashed release tree. Keep relative asset URLs so a subpath or embedded origin works. A hard refresh can clear an old entry page.
+- **Portable archive.** The inherited web utility `tools/package.py` writes a sibling archive with the same name as the upstream utility. Keep it out of native release work. Use the [native build](../STANDALONE.md) instead.
 - **Documentation.** Follow links from the [README](../README.md), verify any command lists against the manifest and workflow, then run `node tools/generate-setting-ids.mjs --check`, `node tools/check-conflicts.mjs` and `git diff --check`. Rebuild for in-app help or files under `web/`.
 
 For measurements see the [browser benchmark](performance/BROWSER_BENCHMARK.md) and [Jelly audit](performance/RENDERING_AUDIT.md). Keep benchmark reports separate from functional smoke results.

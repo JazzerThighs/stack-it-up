@@ -1,13 +1,23 @@
-# Stack It Up
+# Stack It Up standalone
 
-[Open Stack It Up](https://jazzerthighs.github.io/stack-it-up/) to explore a 3×3×3 twisty puzzle, find paths between packings or play either of two games. The app opens in Family Explorer at the official reference packing, **family 562, source line 50152**. The screen menu beside the title switches between four screens.
+Stack It Up is an offline puzzle app. One codebase, `stack-it-up-app`, serves **Windows, macOS and Android**. **iOS is planned for later.** Windows x64 and Android arm64 have local previews. The first Mac build is pending. See [native setup and commands](STANDALONE.md), [the implementation plan](docs/STANDALONE_APP_PLAN.md) and [device checks](tests/app/DEVICE_CHECKS.md).
+
+The installed version opens Family Explorer on first launch and remembers the last screen that opened successfully. Each of the four screens restores its own position when local storage is available. If the packing catalog cannot load, choose **Retry loading packings** or open either game.
+
+**New in 0.1.4** — [Family Explorer and Solver](docs/EXPLORER.md#resume-a-packing) reopen with their own positions, cameras and filters. Explorer retains the locked starter and Explode constraints. Solver retains both endpoints and the turn destination. See the [restart checks](tests/app/DEVICE_CHECKS.md#packing-recovery-in-014).
+
+The 0.1.0 previews passed the [portable Windows test](tests/app/DEVICE_CHECKS.md#windows-portable-game) and the [Android phone check](tests/app/DEVICE_CHECKS.md#android-phone). The user also reported success with [Android 0.1.1](tests/app/DEVICE_CHECKS.md#check-the-011-update). Version 0.1.2 uses the cube from **family 2570, line 1597286** as its logo. Tap the cube beside the title to open the QR codes. See the [logo checks](tests/app/DEVICE_CHECKS.md#check-the-012-logo). The Windows installer still needs its own offline test.
+
+## Explore the four screens
+
+Use the screen menu beside the title to explore the 3×3×3 puzzle, find paths between packings or play either game. The initial reference packing is **family 562, source line 50152**.
 
 | Screen | What to try first |
 | --- | --- |
-| [Tetracube Packing Family Explorer](https://jazzerthighs.github.io/stack-it-up/) | Turn a layer and watch which of the six physical sets still form tetracubes. **Choose packing** filters the catalog. **Explode** separates the six sets around the working cube. |
-| [A to B Solver](https://jazzerthighs.github.io/stack-it-up/#solver) | In **Choose packing**, select **Random pair in same family**. Turn Start to match Target or choose **Demonstrate path** for a verified sequence. The path may be longer than the shortest solution. |
-| [Stack It Up Game](https://jazzerthighs.github.io/stack-it-up/#game) | Turn layers to assemble the **Build** piece in empty stack cells. A single valid placement locks automatically. Preview and select a placement if several fit. |
-| [Free Placement Game](https://jazzerthighs.github.io/stack-it-up/#free-placement) | Switch between **Rotation** and **Translation**, use the ghost to aim, then select **Place piece**. The stack clears completed planes. |
+| [Tetracube Packing Family Explorer](docs/EXPLORER.md) | Turn a layer and watch which of the six physical sets still form tetracubes. **Choose packing** filters the catalog. **Explode** separates the six sets around the working cube. |
+| [A to B Solver](docs/EXPLORER.md) | In **Choose packing**, select **Random pair in same family**. Turn Start to match Target or choose **Demonstrate path** for a verified sequence. The path may be longer than the shortest solution. |
+| [Stack It Up Game](docs/GAMEPLAY_RULES.md) | Turn layers to assemble the **Build** piece in empty stack cells. A single valid placement locks automatically. Preview and select a placement if several fit. |
+| [Free Placement Game](docs/GAMEPLAY_RULES.md) | Switch between **Rotation** and **Translation**, use the ghost to aim, then select **Place piece**. The stack clears completed planes. |
 
 ## Controls and settings
 
@@ -17,9 +27,15 @@
 - The gear opens shared settings. **Cube Appearances** has seven profiles, including separate controls for reconstructed pieces and exploded outer cubes. The Bluetooth shortcut opens connection and calibration. **Reset Graphics** recovers the display without starting a new puzzle.
 - Use **Share / load state** for a Stack It Up game. For a catalog puzzle, keep the dataset name and source line. A GLB or 3MF captures geometry. Each serves a different purpose.
 
-## Run locally
+## Moving from the website
 
-From a source checkout, use Node.js 22 or newer, Rust with the `wasm32-unknown-unknown` target and 7-Zip. The Pages build uses Node 22 and Rust 1.91.1. See [setup and troubleshooting](docs/DEVELOPMENT.md) for archive extraction and browser requirements.
+The legacy site will retire separately. Before it closes, use **Share / load state** in the browser to copy your Stack It Up game. Keep the text until you have loaded and checked the position in the app. For a catalog puzzle, record the dataset and source line. Other modes and preferences do not transfer automatically.
+
+## Preview the interface locally
+
+The installed apps bundle the frontend and catalog. Developers can run that same frontend in a local browser for testing. This checkout publishes no website.
+
+From a source checkout, use Node.js 22 or newer, Rust with the `wasm32-unknown-unknown` target and 7-Zip. The validation workflow uses Node 22 and Rust 1.91.1. See [setup and troubleshooting](docs/DEVELOPMENT.md) for archive extraction and browser requirements.
 
 ```powershell
 npm ci --ignore-scripts
@@ -30,16 +46,16 @@ npm start
 
 Open [the local app](http://127.0.0.1:4173/) or [standalone Explorer](http://127.0.0.1:4173/explorer/index.html). Serve over HTTP so modules, workers, Wasm and the data index can load. `npm start` serves the last build. Rebuild after source changes. On Windows, `.\start.ps1` builds, opens the default local address and starts the server.
 
-If a portable archive already contains `dist/build-info.json`, Node alone can serve that copy with `node tools/serve.mjs`. A fresh Git checkout needs a build. The build packages the local [tetracubes-v2 dataset](data/README.md) of **1,871,891 packings in 2,605 families**. [Classic](https://jazzerthighs.github.io/stack-it-up/?packings=classic) restricts that same catalog to planar pieces.
+If a portable archive already contains `dist/build-info.json`, Node alone can serve that copy with `node tools/serve.mjs`. A fresh Git checkout needs a build. The build packages the local [tetracubes-v2 dataset](data/README.md) of **1,871,891 packings in 2,605 families**. The [local Classic preview](http://127.0.0.1:4173/?packings=classic) restricts that same catalog to planar pieces.
 
-## Check and deploy
+## Check the build
 
 ```powershell
 npm test
 npm run test:browser
 ```
 
-`npm test` builds first and runs the [aggregate manifest](tools/test-suites.json). The separate browser command uses installed Chrome or Edge against the finished build. The [Pages workflow](.github/workflows/pages.yml) has its own selection of checks and deploys `dist/` on successful main pushes or manual runs. See [development](docs/DEVELOPMENT.md) for focused checks, CI reproduction, packaging and how to diagnose failures.
+`npm test` builds first and runs the [aggregate manifest](tools/test-suites.json). The separate browser command uses installed Chrome or Edge against the finished build. The [Windows workflow](.github/workflows/validate-app.yml) checks the app, tests the native host and builds a debug executable. It has no deployment job. See [development](docs/DEVELOPMENT.md) for focused checks, CI reproduction, packaging and how to diagnose failures.
 
 ## Documentation
 

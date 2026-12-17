@@ -25,7 +25,8 @@ const inverse = q => [-q[0],-q[1],-q[2],q[3]];
 export function createBluetoothCube({connect, availability, play, active, explorerTurnTarget = () => null, packingNeutral = () => false, orientation, rotate, status, now = () => performance.now(), sliceWindow = () => 0, wideWindow = () => 0, wideSensitivity, gestureTolerance, neutralTolerance = () => 10, neutralDelay = () => 125, neutralSpeed = () => 2.5, neutralCutoff = () => 6, smoothing = () => true, gestureTightness = () => 2, smoothingTightness, smoothingResponse, smoothingSpeed, smoothingAcceleration, requestFrame = globalThis.requestAnimationFrame?.bind(globalThis), cancelFrame = globalThis.cancelAnimationFrame?.bind(globalThis), setTimer, cancelTimer}) {
   let mode = 'manual', connection, subscription, generation = 0, connecting = false;
   let queue = [], draining = false, reference, base;
-  const hasBoard = () => active() || !!explorerTurnTarget();
+  let paused = false;
+  const hasBoard = () => !paused && (active() || !!explorerTurnTarget());
   let playing = false;
   let correction = [0,0,0,1];
   let calibration = 'disconnected', faces = {}, capture = null, dragged = false, latestGyro, frame;
@@ -222,6 +223,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
   function event(e, token) {
     if (token !== generation || mode !== 'bluetooth') return;
     if (e.type === 'DISCONNECT') { void disconnect('Cube disconnected. Select Connect to reconnect.'); return; }
+    if (paused) return;
     if (e.type === 'GYRO') {const sample=ganQuaternion(e.quaternion);if(sample){latestGyro=sample;sensorPacket=e.quaternion;sampleTime=now();}
       else {
         if(calibration==='ready' && active() && latestGyro && e.velocity)
@@ -309,6 +311,12 @@ export function createBluetoothCube({connect, availability, play, active, explor
     resetUfr() { const started=startCalibration('ufr');if(started)this.beginCalibration();return started; },
     resetGyro() { const started=startCalibration('gyro');if(started)this.beginCalibration();return started; },
     suspend() { clear(); neutral.pause(); stopSmoothing(); },
+    setPaused(value) {
+      if (paused === value) return;
+      paused = value;
+      if (paused) this.suspend();
+      else beginCalibration();
+    },
     recalibrate() { return startCalibration('full'); },
     disconnect,
     setMode(value) {

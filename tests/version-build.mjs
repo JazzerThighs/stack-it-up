@@ -44,7 +44,7 @@ const output=new URL('../dist/',import.meta.url);
 const info=JSON.parse(await readFile(new URL('build-info.json',output),'utf8'));
 for(const entry of ['index.html','explorer/index.html']) {
   const html=await readFile(new URL(entry,output),'utf8');
-  for(const [,url] of html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)) {
+  for(const [,url] of html.matchAll(/(?:src|href)="([^"]+\.(?:js|css|svg))"/g)) {
     assert(url.includes(info.version),`${entry}: unversioned entry asset ${url}`);
     await readFile(new URL(url,new URL(entry,output)));
   }

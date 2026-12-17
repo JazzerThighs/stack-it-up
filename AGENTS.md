@@ -1,6 +1,16 @@
-# Stack It Up project guide
+# Stack It Up standalone project guide
 
 Work in this repository unless the user names another checkout. The [README](README.md) maps the four screens. Match the requested behavior to the current source, relevant tests and saved-state contracts. Keep refactors separate from gameplay changes.
+
+## Standalone boundaries
+
+- Develop the installed apps in `stack-it-up-app`. Windows, macOS and Android are the primary targets. iOS follows later. Start with [native setup](STANDALONE.md) and [the standalone plan](docs/STANDALONE_APP_PLAN.md). Track actual builds and device results separately from planned support.
+- The browser is a local development and regression tool. Keep the [validation workflow](.github/workflows/validate-app.yml) free of Pages deployment. Leave the sibling web checkout, live site and its retirement to the owner. See [transition tasks](docs/STANDALONE_APP_PLAN.md#retiring-the-website) for QR links and existing saves.
+- Use the local CLI via `npm run tauri -- ...`. Keep the native host and its lockfile in `src-tauri/`, separate from the offline Wasm workspace. Keep rules, geometry and the four modes shared with the browser build.
+- After a build, run `npm run test:app` and `cargo test --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol` to compare embedded assets with the verified release. Run builds serially. Use [the device sheet](tests/app/DEVICE_CHECKS.md) to record runtime evidence.
+- Keep [launch preferences](web/platform/launch.js) separate from [screen routing and recovery](web/shell/navigation.js). Preserve explicit browser routes, the installed last-screen preference and both catalog-free game entry points. Check `node tests/app/launch.mjs` after a build. Run `node tests/game-controller.mjs` when changing save timing.
+- Keep [host events](web/platform/lifecycle.js) separate from [screen ownership](web/shell/screens.js) and [Back handling](web/shell/back.js). Guard delayed callbacks after a pause. Run `node tests/app/lifecycle.mjs` after building and `node tests/bluetooth-cube.mjs` for input changes. Test native Back and real backgrounding separately on the phone.
+- The [Android project](src-tauri/gen/android/) contains the activity, launcher resources and Gradle wrapper. Preserve them when updating Tauri. Use [the Windows helper](tools/android-preview.cmd) for the local toolchain or [the preview builder](tools/android-preview.py) with a configured SDK. The [Android preview job](.github/workflows/android-preview.yml) runs only on manual dispatch. Keep `.android-local/`, generated bindings, APKs and signing material out of source control. Record [phone results](tests/app/DEVICE_CHECKS.md#android-phone) separately.
 
 ## Before editing
 

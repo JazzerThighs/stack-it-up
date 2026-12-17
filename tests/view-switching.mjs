@@ -37,7 +37,18 @@ try {
  await choose('free');
  $('freeHudToggle').onclick();
  assert.equal($('freePage').dataset.hud,'full');
- $('screenSelect').onclick();assert(!$('screenMenu').hidden);$('solverTab').listeners.keydown({key:'Escape'});assert($('screenMenu').hidden);
+ let expanded;
+ $('screenSelect').setAttribute=(name,value)=>{if(name==='aria-expanded')expanded=value;};
+ for (const id of ['solverTab','screenSelect']) {
+   $('screenSelect').onclick();
+   assert(!$('screenMenu').hidden);
+   assert.equal(expanded,'true');
+   const escape=Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'});
+   $(id).listeners.keydown(escape);
+   assert(escape.defaultPrevented,'An Escape handled by the menu must not dismiss a second layer');
+   assert($('screenMenu').hidden);
+   assert.equal(expanded,'false');
+ }
  let resolveLoad,calls=[];$('explorer').explorerReady=new Promise(resolve=>resolveLoad=resolve);
  $('explorer').selectScreen=async value=>calls.push(value);
  const stale=choose('solver'),latest=choose('explorer');resolveLoad();await Promise.all([stale,latest]);

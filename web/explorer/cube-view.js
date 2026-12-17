@@ -63,6 +63,7 @@ export class PackingCube extends Renderer {
         if(orientation)view.orientation=orientation.slice();
         else if(controlSettings.freeOrbit)view.orbit(dx,dy);
         else {view.yaw=Math.atan2(Math.sin(view.yaw+dx),Math.cos(view.yaw+dx));view.pitch=Math.max(-1.4,Math.min(1.4,view.pitch+dy));view.resetOrientation();}
+        view.onCamera?.();
         view.invalidate();
       },
       inputContext: context,
@@ -180,15 +181,29 @@ export class PackingCube extends Renderer {
   resetView() {
     super.resetView(true);
     if(this.explode?.enabled)this.explode.resetCamera();
+    this.onCamera?.();
   }
-  setCells(cells, {resetView = true} = {}) {
-    if (resetView) this.resetView();
+  setCells(cells, {resetView = true,restored,explode} = {}) {
+    if (resetView&&!restored) this.resetView();
     this.generation++;
     this.busy = false;
-    this.session.load(cells);
-    this.explode?.loaded();
+    this.completedTurn=null;
+    if(restored){
+      this.session=restored.session;
+      const {orientation,yaw,pitch,roll}=restored.camera;
+      Object.assign(this,{orientation,yaw,pitch,roll});
+    }else this.session.load(cells);
+    this.explode?.loaded(explode);
     this.retainedSource=null;
     this.explorationSignature=null;
+    this.setState(this.cells);
+    this.changed();
+  }
+  interruptTurn(){
+    this.generation++;
+    this.busy=false;
+    this.completedTurn=null;
+    this.explode?.cancel();
     this.setState(this.cells);
     this.changed();
   }
@@ -294,11 +309,12 @@ export class PackingCube extends Renderer {
   checkpoint(){this.session.checkpoint();this.changed();}
   rebaseInitial(){this.session.rebaseInitial();}
   mapCells(transform){this.session.mapCells(transform);}
-  changed() {
+  changed(save=true) {
     if (this.undoButton) this.undoButton.disabled = !this.history.length;
-    this.status.textContent = `${this.history.length} turns`;
+    this.status.textContent = `${this.session.turnCount} turns`;
     this.explode?.refresh();
     this.onChange(this);
+    if(save)this.onCommit?.();
     this.geometry?.refreshStatus();
   }
   async animate(ms, fn) {
@@ -341,18 +357,20 @@ export class PackingCube extends Renderer {
       if(generation!==this.generation)return;
       // Keep displaying the completed turn until the worker uploads its destination.
       this.session.commit(move);
+      this.onCommit?.();
       if(this.geometry)this.completedTurn={key:this.geometry.readyKey,cells:from,destination:this.cells,frame:{kind:'turn',move,t:1}};
       this.setState(this.cells);
       if(this.geometry && await this.geometry.ready() && generation===this.generation)this.completedTurn=null;
       if(generation!==this.generation)return;
       this.busy=false;
-      this.changed();
+      this.changed(false);
       return true;
     } finally {if(generation===this.generation){this.busy=false;this.onAvailabilityChange(this);}}
   }
   undo() {
-    if (this.orbitOnly || this.busy || this.geometry?.pending || !this.history.length) return;
+    if (this.orbitOnly || this.busy || this.geometry?.pending) return;
     if(this.explode?.undo())return;
+    if(!this.history.length)return;
     this.session.undo();
     this.setState(this.cells);
     this.changed();
@@ -363,7 +381,7 @@ export class PackingCube extends Renderer {
     }
   }
   isVisible() {
-    return !document.hidden && !document.getElementById("explorerPage")?.hidden;
+    return !this.paused && !this.destroyed && !document.hidden && !document.getElementById("explorerPage")?.hidden;
   }
   invalidate() {
     if (!this.isVisible()) return;
@@ -388,7 +406,9 @@ export class PackingCube extends Renderer {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    this.unit = (this.zoomScale||1)*Math.max(8, Math.min(rect.width - 32, rect.height - 120) / (this.fitScale || 6.0));
+    // A separate control row already accounts for the HUD in the canvas height.
+    const reserved = this.host.id === 'familyExploreCube' && this.host.clientHeight > rect.height + 48 ? 16 : 120;
+    this.unit = (this.zoomScale||1)*Math.max(8, Math.min(rect.width - 32, rect.height - reserved) / (this.fitScale || 6.0));
     if(this.explode?.enabled)this.unit=this.explode.unit(rect);
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);

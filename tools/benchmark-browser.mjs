@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const build=JSON.parse(await readFile(path.join(root,'build-info.json'),'utf8'));
-const mime={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.wasm':'application/wasm','.css':'text/css','.json':'application/json'};
+const mime={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.wasm':'application/wasm','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
 const html=`<!doctype html><meta charset="utf-8"><title>Milestone 5 browser benchmark</title>
 <style>body{font:16px system-ui;background:#18212a;color:#eee;margin:24px}button,a{font:inherit;color:inherit}#cube{width:640px;height:540px}canvas.packing-canvas{width:640px;height:480px}pre{white-space:pre-wrap}button{background:#345;padding:10px}</style>
 <h1>Rendering performance probe</h1><p>Keep this tab visible. Runs Jelly on the smallest multi-packing and largest families. Fifteen cycles checks resource stability; one cycle is a quick check.</p>

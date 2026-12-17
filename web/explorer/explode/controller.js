@@ -38,11 +38,27 @@ export function installExplode(view, toggle) {
     }
     return (view.zoomScale||1)*Math.max(1,Math.min((rect.width-16)/(2*width),(rect.height-16)/(2*height)));
   }
-  function loaded() {
+  function loaded(state) {
     active=null;
+    hiddenAt=null;
     locks.fill(false);
     actions.length=0;
     owners=outerOwners(pieceMasks(view.initial));
+    if(!state)return;
+    owners=state.owners.slice();
+    locks.splice(0,6,...state.locks);
+    actions.push(...state.actions);
+    hiddenAt=view.cells;
+    if(state.enabled||state.folded.length){
+      if(!layer)mount();
+      state.folded.forEach((value,i)=>{menus[i].folded=value;});
+      setEnabled(state.enabled,state);
+    }
+  }
+  function snapshot(){
+    const keep=enabled||hiddenAt===view.cells;
+    return {enabled,owners:owners.slice(),folded:menus.map(m=>m.folded),savedPose:enabled?savedPose:null,
+      locks:keep?locks.slice():Array(6).fill(false),actions:keep?actions.slice():[]};
   }
   function mount() {
     layer=document.createElement('div');
@@ -58,7 +74,7 @@ export function installExplode(view, toggle) {
       layer.append(panel);
       const menu={panel,tab,commands,folded:matchMedia('(max-width:760px)').matches};
       menus.push(menu);
-      tab.onclick=()=>{menu.folded=!menu.folded;refreshMenus();view.invalidate();};
+      tab.onclick=()=>{menu.folded=!menu.folded;refreshMenus();view.invalidate();view.onCommit?.();};
       commands.onchange=()=>{
         const value=commands.value;
         commands.selectedIndex=0;
@@ -102,36 +118,37 @@ export function installExplode(view, toggle) {
   function undo() {
     if(!enabled||active||!actions.length)return false;
     const action=actions.at(-1);
-    if(view.history.length!==action.end)return false;
+    if(view.session.turnCount!==action.end)return false;
     actions.pop();
-    while(view.history.length>action.start)view.session.undo();
+    while(view.session.turnCount>action.start)view.session.undo();
     locks.splice(0,6,...action.locks);
     view.setState(view.cells);view.changed();
     return true;
   }
+  function cancel(){
+    if(!active)return;
+    while(view.session.turnCount>active.start)view.session.undo();
+    active=null;
+  }
   async function sequence(moves,start=0,pin) {
-    const token={}, generation=view.generation;
-    const action={start:view.history.length,locks:[...locks]};
+    const token={start:view.session.turnCount,locks:[...locks]}, generation=view.generation;
     active=token;
+    let complete=false;
     refreshMenus();
     try {
       for(const move of moves){
         const duration=(moves.length>8?65:180)/controlSettings.turnAnimationSpeed;
-        if(!await view.performTurn(move,start,duration)||generation!==view.generation){
-          if(active===token){
-            while(view.history.length>action.start)view.session.undo();
-            view.setState(view.cells);view.changed();
-          }
-          return false;
-        }
+        if(!await view.performTurn(move,start,duration)||generation!==view.generation||active!==token)return false;
         start=0;
       }
       if(pin)locks[pin.i]=pin.letter;
-      actions.push({...action,end:view.history.length});
+      actions.push({...token,end:view.session.turnCount});
+      complete=true;
       return true;
     } finally {
       if(active===token){
-        active=null;
+        if(complete){active=null;view.onCommit?.();}
+        else {cancel();view.setState(view.cells);view.changed();}
         view.onAvailabilityChange(view);
         refresh();
         view.invalidate();
@@ -168,29 +185,33 @@ export function installExplode(view, toggle) {
     }catch(error){notice.textContent=error.message;}
   }
 
-  toggle.onclick=()=>{
-    if(active||((view.busy||view.orbitOnly)&&!view.demoPlaying))return;
-    enabled=!enabled;
+  function setEnabled(value,restored){
+    enabled=value;
     toggle.setAttribute('aria-pressed',String(enabled));
     if(!layer)mount();
     layer.hidden=!enabled;
     view.host.classList.toggle('exploded',enabled);
     if(enabled){
-      savedPose=view.orientation.slice();
-      view.orientation=sceneOrientation.slice();
+      savedPose=restored?restored.savedPose:view.orientation.slice();
+      if(!restored)view.orientation=sceneOrientation.slice();
       view.dragScale=sceneScale;
       view.pickHit=e=>pickScene(pointerRay(view,e),centers,outerScale);
       view.sliceCandidates=(hit,wide)=>sliceCandidates({project:p=>view.project(atCube(hit.center,p,hit.scale))},hit,wide);
       if(hiddenAt!==view.cells)loaded();
-      refresh();
     }else{
       hiddenAt=view.cells;
-      view.orientation=savedPose;
+      if(!restored)view.orientation=savedPose;
       view.dragScale=1;
       view.pickHit=null;view.sliceCandidates=null;
     }
+  }
+  toggle.onclick=()=>{
+    if(active||((view.busy||view.orbitOnly)&&!view.demoPlaying))return;
+    setEnabled(!enabled);
+    refresh();
     view.setState(view.cells);
     view.invalidate();
+    view.onCommit?.();
   };
   function draw(packets,rect,cells=view.cells,frame=view.currentAnimation) {
     for(const packet of packets)packet.modelScale=sceneScale;
@@ -236,7 +257,7 @@ export function installExplode(view, toggle) {
       panel.style.borderColor=color;
     }
   }
-  return {get enabled(){return enabled;}, get working(){return !!active;}, loaded,refresh,undo,turn:turnPiece,draw,
+  return {get enabled(){return enabled;}, get working(){return !!active;}, loaded,snapshot,cancel,refresh,undo,turn:turnPiece,draw,
     resetCamera(){view.orientation=sceneOrientation.slice();},
     uploadOuter(fragments,fixed){
       fragments.forEach((mesh,i)=>view.upload(outerMeshes[i]??=view.buffer(),mesh));

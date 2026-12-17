@@ -11,7 +11,8 @@ export function bindPieceGestures(renderer,{getMask,getOccupied,canDrag,invalida
   let translating=false, drag=null, frame=0;
 
   function clear() {
-    cancelAnimationFrame(frame);
+    const interrupted = Boolean(frame || drag);
+    if (frame) cancelAnimationFrame(frame);
     frame=0;
     const id=drag?.id;
     drag=null;
@@ -19,6 +20,7 @@ export function bindPieceGestures(renderer,{getMask,getOccupied,canDrag,invalida
     renderer.piecePose=null;
     renderer.setPlacementGhost(0,0);
     invalidate();
+    return interrupted;
   }
   toggle.onclick=()=>{
     clear();

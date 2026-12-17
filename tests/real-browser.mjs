@@ -28,7 +28,7 @@ export async function connectSmartCube(){
     return {unsubscribe(){delete window.replayCubeEvent;}};
   }}};
 }`;
-const mime={'.js':'text/javascript','.html':'text/html','.wasm':'application/wasm','.css':'text/css'};
+const mime={'.js':'text/javascript','.html':'text/html','.wasm':'application/wasm','.css':'text/css','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{try{const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));if(!file.startsWith(root))throw Error('path');res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');if(replayBluetooth && p.endsWith('/vendor/smartcube.js')){res.end(replayAdapter);return;}const body=await readFile(file);res.end(p.endsWith('/ui/startup-defaults.js')?body.toString()+scenarioScript:body);}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
@@ -220,6 +220,7 @@ try{
  await call('Runtime.enable');
  await call('Page.navigate',{url:base+'/#game'});
  await waitFor(()=>evaluate("document.querySelector('#control')?.width>0 && document.querySelector('#engineStatus')?.textContent==='Ready'"),'game startup');
+ await waitFor(()=>evaluate("document.querySelector('#qrOpen img')?.naturalWidth>0 && document.querySelector('#startupScreen img')?.naturalWidth>0"),'cube logo on startup and in the header');
  // Fresh profiles first open the new-game dialog. Complete that user flow
  // before opening Settings; both dialogs share the navigation owner.
  await waitFor(()=>evaluate("document.querySelector('#startupScreen').hidden && document.querySelector('#setupDialog').open"),'initial game setup ready');
@@ -467,7 +468,15 @@ try{
    if(speed.value!==published || spin.value!==previousSpin || document.activeElement!==speed)throw Error('Scoped keyboard reset changed a sibling or lost focus');
  })()`);
  await waitFor(()=>evaluate("document.getElementById('familyDemoSpeed')?.checkVisibility()"),'demo controls load from game settings search');
- await evaluate("document.getElementById('settingsClose').click()");
+ await evaluate(`(()=>{
+   const back=()=>!window.dispatchEvent(new Event('stack-it-up:back',{cancelable:true}));
+   const settings=document.getElementById('settingsDialog');
+   if(!back()||!settings.open||settings.querySelector('.settings-search input').value)
+     throw Error('First Back should clear the search and leave settings open');
+   for(let i=0;i<12&&settings.open;i++)if(!back())throw Error('Back left a settings page open');
+   if(settings.open||back())throw Error('Back should return control to Android at the board');
+ })()`);
+ console.log('PASS: Back clears search, closes settings and yields to the host.');
  await evaluate("document.querySelector('#explorerTab').click()");
  await waitFor(()=>evaluate("!!document.querySelector('#explorer').shadowRoot?.querySelector('#familyExploreCube canvas')"),'explorer startup');
  await evaluate("document.querySelector('#explorer').explorerReady");
@@ -495,6 +504,19 @@ try{
    await cube.geometry.ready();
    return !host.shadowRoot.getElementById('settingsPanel') && cells===cube.cells && mesh===cube.geometry.base;
  })()`),'search and repeated opening preserve Explorer cells and geometry');
+
+ for(const [width,height] of [[320,640],[360,740],[390,844]]){
+   await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+   assert(await evaluate(`(()=>{
+     const root=${familyRoot}, box=selector=>root.querySelector(selector).getBoundingClientRect();
+     const picker=root.querySelector('#packingPicker > summary');
+     const status=box('#familyExploreProgress'),canvas=box('#familyExploreCube > .packing-canvas');
+     const tools=box('#familyViewportControls'),turns=box('#familyViewportControls .packing-move-status');
+     return picker.scrollWidth<=picker.clientWidth+1 && picker.getBoundingClientRect().right<=status.left+1 &&
+       status.right<=innerWidth && canvas.height>100 && canvas.bottom<=tools.top+1 &&
+       turns.right<=box('.family-tools-toggle').left+1 && tools.bottom<=innerHeight+1;
+   })()`),'Explorer picker text, cube and controls fit at '+width);
+ }
 
  await call('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
  for(const width of [390,1280]){
@@ -706,6 +728,19 @@ try{
    await new Promise(resolve=>setTimeout(resolve,650));
    if(cube.demoPlaying || cube.orbitOnly || cube.cells!==stopped)throw Error('Demo continued after Stop');
    await cube.geometry.ready();
+   root.getElementById('familyDemo').click();
+   if(!cube.demoPlaying)throw Error('Demo did not restart before pause');
+   window.dispatchEvent(new Event('stack-it-up:pause'));
+   const held=cube.cells;
+   if(cube.isVisible()||cube.demoPlaying||host.physicalTurnTarget('explorer'))
+     throw Error('Background Explorer still active');
+   window.dispatchEvent(new Event('stack-it-up:resume'));
+   await new Promise(resolve=>setTimeout(resolve,280));
+   if(!cube.isVisible()||cube.demoPlaying||cube.cells!==held||host.physicalTurnTarget('explorer')!==cube)
+     throw Error('Resuming should preserve the stopped cube and physical input target');
+   root.getElementById('packingPicker').open=true;
+   if(window.dispatchEvent(new Event('stack-it-up:back',{cancelable:true}))||root.getElementById('packingPicker').open)
+     throw Error('Back should dismiss the embedded packing picker');
    cube.reset();
    root.getElementById('familyExplode').click();
    await cube.geometry.ready();
@@ -752,9 +787,10 @@ try{
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
      const root=${familyRoot}, panel=root.getElementById('familyMapPanel'), net=root.getElementById('familyNet');
      const rect=panel.getBoundingClientRect(), toolbar=root.querySelector('#familyExploreCube .packing-actions').getBoundingClientRect();
+     const canvas=root.querySelector('#familyExploreCube > .packing-canvas').getBoundingClientRect();
      return getComputedStyle(net.querySelector('.face-grid')).outlineStyle==='solid' && net.querySelectorAll('.face-grid').length===9 && net.querySelectorAll('i').length===81 &&
        panel.checkVisibility() && panel.clientHeight>0 && panel.scrollWidth<=panel.clientWidth+1 &&
-       rect.bottom<=toolbar.top+1;
+       (innerWidth>600 || (canvas.bottom<=rect.top+1 && rect.top-canvas.bottom<=8)) && rect.bottom<=toolbar.top+1;
    })()`), 'Family maps must wrap above controls at '+width);
  }
  await call('Emulation.clearDeviceMetricsOverride');

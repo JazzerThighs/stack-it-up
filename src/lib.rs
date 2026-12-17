@@ -1,6 +1,7 @@
 //! Browser ABI facade. Puzzle computation lives in stack-it-up-core.
 mod abi;
 mod abi_layout;
+mod free_save;
 pub use stack_it_up_core::{engine, pieces, mesh};
 #[cfg(test)]
 mod tests {

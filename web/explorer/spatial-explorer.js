@@ -8,6 +8,7 @@ import { packingPresentation } from './presentation.js';
 import { createPackingClient } from './data-client.js';
 import { createEngine } from '../engine/wasm.js';
 import { createExplorerViews } from './views.js';
+import {createPackingSessions} from './sessions.js';
 import {
   canonicalColor,
   cellsOf,
@@ -24,8 +25,18 @@ export async function initializeSpatialExplorer(
   applyStartupDefaults(root, 'explorer');
   const $ = (id) => root.getElementById(id);
   $('status').textContent = 'Loading local tetracube index…';
+  const initialLine = dependencies.initialLine ?? 50152;
   const client = await (dependencies.client ||
-    createPackingClient({ onProgress: dependencies.onProgress }));
+    createPackingClient({ onProgress: dependencies.onProgress, initialLine }));
+  try {
+    return await connectExplorer(root, dependencies, $, client, initialLine);
+  } catch (error) {
+    if (!dependencies.client) client.dispose();
+    throw error;
+  }
+}
+
+async function connectExplorer(root, dependencies, $, client, initialLine) {
   const engine = await (dependencies.engine || createEngine());
   if(!dependencies.sharedSettings)bindExplorerPreferences(root);
   if(dependencies.dataset) $('datasetSelect').value = dependencies.dataset;
@@ -51,7 +62,10 @@ export async function initializeSpatialExplorer(
   const types = countSpecs.map(([id]) => id);
   $('spatialFilters').hidden = false;
   $('familyInspectFilters').checked=explorerPreferences.values.familyInspectFilters;
-  $('familyInspectFilters').onchange=()=>explorerPreferences.set('familyInspectFilters',$('familyInspectFilters').checked);
+  $('familyInspectFilters').onchange=()=>{
+    explorerPreferences.set('familyInspectFilters',$('familyInspectFilters').checked);
+    views.save?.();
+  };
   let lockedFamily=null;
   function filters() {
     const f = Object.fromEntries(flags.map((id) => [id, $(id).checked]));
@@ -77,6 +91,48 @@ export async function initializeSpatialExplorer(
     }));
     return f;
   }
+  function filterSnapshot(){
+    return {...filters(),collection:$('datasetSelect').value||'spatial',inspect:explorerPreferences.values.familyInspectFilters};
+  }
+  function checkFilters(f){
+    return f&&flags.every(id=>typeof f[id]==='boolean')&&typeof f.inspect==='boolean'&&
+      ['extraEdges','extraCorners','extraCenters'].every(id=>['any','yes','no'].includes(f[id]))&&
+      (f.family===0||families.has(f.family))&&(f.bag===''||info.bags.includes(f.bag))&&
+      ['spatial','classic'].includes(f.collection)&&(f.collection!=='classic'||f.spatial==='none')&&
+      ['','none','mixed','only'].includes(f.spatial)&&['','none','any','surface','core'].includes(f.planar)&&
+      ['','O','T','JL','SZ','B','D','F'].includes(f.coreType)&&
+      Array.isArray(f.counts)&&f.counts.length===types.length&&f.counts.every(({type,min,max},i)=>
+        type===types[i]&&Number.isInteger(min)&&Number.isInteger(max)&&min>=0&&min<=max&&max<=countLimits[type]);
+  }
+  async function restoreSelection(p,f,pin){
+    lockedFamily=pin;
+    $('familySelect').disabled=pin!==null;
+    $('filterPreset').value='';
+    $('datasetSelect').value=f.collection;
+    $('spatialComposition').disabled=f.collection==='classic';
+    for(const id of flags)$(id).checked=f[id];
+    for(const id of ['extraEdges','extraCorners','extraCenters'])$(id).value=f[id];
+    if(f.family){
+      const option=document.createElement('option');
+      option.value=String(f.family);
+      option.textContent='Family '+f.family;
+      $('familySelect').append(option);
+    }
+    $('familySelect').value=f.family?String(f.family):'';
+    $('familyBag').value=f.bag;
+    $('spatialComposition').value=f.spatial;
+    $('planarSpanning').value=f.planar;
+    $('corePieceType').value=f.coreType;
+    for(const {type,min,max} of f.counts){
+      $('countMin'+type).value=String(min);
+      $('countMax'+type).value=String(max);
+    }
+    if(views.mode==='family'){
+      $('familyInspectFilters').checked=f.inspect;
+      explorerPreferences.set('familyInspectFilters',f.inspect);
+    }
+    await query({line:p.lineNumber},false,false,true,p);
+  }
   function remember(p) {
     if (!p) return p;
     membership.set(p.lineNumber, {
@@ -89,11 +145,13 @@ export async function initializeSpatialExplorer(
   }
   const provider = {
     filters,
+    filterSnapshot,checkFilters,restoreSelection,
+    cancelQuery:()=>queries.invalidate(),
     lockFamily(id){lockedFamily=id;$('familySelect').disabled=id!==null;if(id!==null)$('familySelect').value=String(id);return query({},true,false);},
     presentation: (p) => packingPresentation(p, colorMode()),
     record: async (id) => remember(await client.record(id)),
     lookup: async (f, m) => {
-      const matches=await client.lookup(f,m),criteria=filters(),accepted=[];
+      const criteria=filters(),matches=await client.lookup(f,m),accepted=[];
       for(const p of matches){const result=await client.query({filters:criteria,line:p.lineNumber});if(result.record?.lineNumber===p.lineNumber)accepted.push(p);}
       return accepted;
     },
@@ -117,6 +175,11 @@ export async function initializeSpatialExplorer(
       return result;
     },
   };
+  // Leave the secondary catalog page and explicit dataset/line links independent
+  // of the installed app's two remembered workspaces.
+  if(dependencies.sharedSettings&&!dependencies.dataset&&dependencies.initialLine==null){
+    provider.sessions=createPackingSessions({client,presentation:provider.presentation,checkFilters,storage:dependencies.storage,$});
+  }
   const views = createExplorerViews({
     root,
     mapCoordinates: engine.snapshot(),
@@ -214,7 +277,7 @@ export async function initializeSpatialExplorer(
       $('countMax' + t).value = String(countLimits[t]);
     }
   }
-  async function query(action = {}, refresh = false, apply = true) {
+  async function query(action = {}, refresh = false, apply = true, initializing = false, restored) {
     const invalidRanges=refreshRangeCards(root);
     const token = queries.begin();
     if(invalidRanges){$('status').textContent='Correct the marked count ranges to filter packings.';return;}
@@ -244,7 +307,9 @@ export async function initializeSpatialExplorer(
       }
       let result = await client.query(selection.request(f, action, refresh));
       if (!token.isCurrent()) return;
-      if (!apply && action.line && result.record?.lineNumber !== action.line) {
+      const outside=restored&&result.record?.lineNumber!==restored.lineNumber;
+      if(restored)result={...result,record:restored};
+      else if (!apply && action.line && result.record?.lineNumber !== action.line) {
         clearFilters();
         result = await client.query({ filters: filters(), line: action.line });
         if (!token.isCurrent()) return;
@@ -291,11 +356,13 @@ export async function initializeSpatialExplorer(
       } else {
         $('packingIndex').textContent = 'No matches — previous cube retained';
       }
-      if (inspecting) $('packingIndex').textContent=`Inspecting tetracubes-v2 line ${current.lineNumber} - ${total.toLocaleString()} matching packings`;
+      if (inspecting||outside) $('packingIndex').textContent=`Inspecting tetracubes-v2 line ${current.lineNumber} - ${total.toLocaleString()} matching packings`;
       else if (retained) $('packingIndex').textContent =
         `${position + 1} of ${total.toLocaleString()} matching - tetracubes-v2 line ${current.lineNumber}`;
       if (navigate) await views.navigate(current);
+      if(token.isCurrent())views.save?.();
     } catch (e) {
+      if (initializing) throw e;
       if (token.isCurrent()) $('status').textContent = e.message;
     }
   }
@@ -427,7 +494,7 @@ export async function initializeSpatialExplorer(
 
   const picker=$('packingPicker');
   $('closePackingPicker').onclick=()=>{picker.open=false;picker.querySelector('summary')?.focus();};
-  picker.addEventListener('keydown',e=>{if(e.key==='Escape'){picker.open=false;picker.querySelector('summary')?.focus();}});
+  picker.addEventListener('keydown',e=>{if(e.key==='Escape' && picker.open){e.preventDefault();picker.open=false;picker.querySelector('summary')?.focus();}});
   const settingsPanel=$('settingsPanel');
   if(settingsPanel){
     picker.addEventListener('toggle',()=>{if(picker.open)settingsPanel.open=false;});
@@ -435,8 +502,8 @@ export async function initializeSpatialExplorer(
     $('closeSettings').onclick=()=>{settingsPanel.open=false;};
     settingsPanel.addEventListener('keydown',event=>{if(event.key==='Escape')settingsPanel.open=false;});
   }
-  await query({ line: dependencies.initialLine ?? 50152 });
-  await views.startMode();
+  await query({ line: initialLine }, false, true, true);
+  if(!dependencies.sharedSettings)await views.startMode();
   return {
     client,
     query,

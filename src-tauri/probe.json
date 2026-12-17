@@ -1,0 +1,15 @@
+{
+  "build": {
+    "beforeBuildCommand": "npm run build && node tests/app/verify-assets.mjs --probe"
+  },
+  "app": {
+    "windows": [{
+      "label": "main",
+      "title": "Stack It Up · Device checks",
+      "url": "app-check/index.html",
+      "width": 740,
+      "height": 760,
+      "useHttpsScheme": true
+    }]
+  }
+}

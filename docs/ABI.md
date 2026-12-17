@@ -7,8 +7,10 @@ The browser loads `cube_stack.wasm`. [src/abi.rs](../src/abi.rs) exposes numeric
 | Live Stack It Up snapshot | ABI 4, 226 unsigned 32-bit words | [engine-abi.json](../data/engine-abi.json) |
 | Animation events | 86 words per record for either board | Same ABI schema |
 | Free Placement result | 82 words on a successful placement | [Native entry point](../src/abi.rs) and [transport](../web/engine/transport.js) |
+| Free Placement checkpoint | 59 words, version 1 | [Board codec](../src/free_save.rs) and [session codec](../web/free-placement/checkpoint.js) |
 | Native Stack It Up save | Imports v1–v8, exports v2–v8 according to state | [game-contract.json](../data/game-contract.json) and [sharing.rs](../crates/puzzle-core/src/engine/sharing.rs) |
 | Share text | `StackItUp-state` v1, dimensions `[3,3,3]` | [game/session.js](../web/game/session.js) |
+| Installed screen preference | `stack-it-up.last-screen.v1` stores `game`, `free`, `explorer` or `solver` | [launch.js](../web/platform/launch.js) |
 | Device autosave | `stack-it-up.saved-game.v1` with numeric words | [local-game.js](../web/ui/local-game.js) |
 
 Each version has its own purpose. A v4 runtime snapshot can accompany a v8 native payload inside a v1 share envelope. Appearance and input storage use independent preference formats.
@@ -63,7 +65,23 @@ The transport decorates each copy with `gameplayRules`, `canUndo`, `rebuildIds` 
 | 28–54 | Settled placement IDs |
 | 55–81 | Pre-resolution cell index for each resulting position, used to restore retained mesh segments |
 
-Copy all 82 words immediately. The same transfer area is used for Stack It Up import/export. Free Placement queue, Hold, randomizer and drag pose live in [the browser controller](../web/free-placement/controller.js). See [Gameplay rules](GAMEPLAY_RULES.md).
+Copy all 82 words immediately. Both games reuse the same transfer area for import and export.
+
+### Free Placement checkpoint
+
+`free_game_export()` returns the number of words written to `game_transfer_ptr()`. Copy a complete record there before calling `free_game_import(len)`. Import returns one only after validating the record. On rejection it returns zero and leaves both games unchanged.
+
+| Words | Version 1 |
+| --- | --- |
+| 0–1 | Little-endian `FREE` magic and version |
+| 2–3 | Placement count and planes cleared |
+| 4 | Last eligible gravity plane plus one, or zero if none |
+| 5–31 | Settled piece IDs, zero for empty |
+| 32–58 | Placement IDs, zero for empty |
+
+The [session](../web/free-placement/session.js) stores the native words together with the snapped pose, retained source masks and origins, five previews, Hold state, top-out, rule values, piece pool, randomizer and independent xorshift32 states for draws and gravity. The next placement supplies new rule bits, slice gravity and the next random face. A source object is shared by the surviving segments of one placement.
+
+Two local storage keys, `stack-it-up.session.free.0` and `stack-it-up.session.free.1`, hold alternating full records. Each has an envelope version, mode, payload format, revision and checksum. On reload, try the highest valid revision first. Unknown newer formats block writes. See [recovery tests](../tests/free-session.mjs) and [gameplay rules](GAMEPLAY_RULES.md).
 
 ## Rule configuration
 
@@ -99,6 +117,6 @@ Slice-triggered gravity is a separate flag. Plane IDs 0–5 are faces and 6–8 
 | 7 | Eleven queue options, free-choice origin pairs and plane gravity |
 | 8 | One original shape mask per free group. Older imports derive fragment origins from the loaded position. |
 
-The share codec writes hexadecimal `words` plus preview masks and `chooseNext`. Loading validates the format, dimensions, version and hex words, then passes the words to the engine. Editing preview masks alone has no effect. Local autosave stores numeric words. Neither form carries the previous browser session's undo stack, GPU resources or historical cuts.
+The share codec writes hexadecimal `words` plus preview masks and `chooseNext`. Loading validates the format, dimensions, version and hex words, then passes the words to the engine. Editing preview masks alone has no effect. Local autosave stores numeric words. Stack It Up attempts to write the accepted position before displaying the move and after Undo. Identical serialized positions are skipped. The independent screen preference carries no game data. Neither form carries the previous browser session's undo stack, GPU resources or historical cuts.
 
 After schema or signature changes follow the [regeneration table](DEVELOPMENT.md). Run `npm run test:core`, rebuild, then run `npm run test:engine` and `npm run test:game`. [Sharing regressions](../tests/sharing.rs) cover version compatibility and rejected input. [Free Placement tests](../tests/free-placement.mjs) cover board isolation and placement.

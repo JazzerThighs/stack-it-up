@@ -4,6 +4,8 @@
 body { background:#10191d; }
 .app { display:grid; grid-template-columns:1fr auto; grid-template-rows:auto minmax(0,1fr); height:100dvh; min-height:480px; padding:8px; gap:8px; overflow:hidden; }
 :host .app { height:100%; }
+#packingSaveWarning { position:absolute; z-index:35; inset:auto 8px 8px; margin:auto; max-width:32rem; padding:8px 12px; border:1px solid #d5ae68; border-radius:10px; background:#30281e; color:#ffe7bb; font-size:13px; }
+#packingSaveWarning button { margin-left:4px; min-height:32px; padding:4px 8px; }
 .toolbar { grid-row:1; grid-column:1; display:flex; align-items:center; padding:0; gap:10px; border:0; background:none; min-width:0; }
 .navigation { display:flex; min-width:0; }
 .nav-primary { display:flex; gap:6px; }
@@ -491,6 +493,35 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
   .navigation #packingNavigation { flex:0 0 auto; gap:2px; }
   .navigation #packingNavigation button,.navigation .packing-picker > summary,
   .navigation .family-explore-info > summary { font-size:12px; padding:5px; min-height:32px; }
-  .navigation .packing-picker > summary { gap:0; }
+  .navigation .packing-picker > summary { gap:0; white-space:normal; text-align:center; }
+  .navigation .packing-picker { flex:0 0 auto; }
   .navigation .family-explore-info > summary { line-height:1.15; }
+}
+@media(max-width:380px) {
+  .navigation .packing-picker > summary { width:78px; justify-content:center; }
+}
+@media(max-width:600px) {
+  /* Use the full width for wrapped controls. Reserve the last row for status and Hide. */
+  #familyViewportControls { left:6px; right:6px; gap:4px; padding:0 0 40px; }
+  #familyViewportControls .packing-move-status { left:8px; right:auto; bottom:10px; }
+
+  /* The canvas and facemaps share the space left after the title and controls wrap.
+     Keep the overlay layout on WebViews without subgrid. */
+  @supports (grid-template-rows:subgrid) {
+    #familyExplorePanel { display:grid; grid-template: auto minmax(0,1fr) 0 auto / minmax(0,1fr); }
+    #familyExplorePanel.show-family-maps { grid-template-rows:auto minmax(0,1.25fr) minmax(0,1fr) auto; }
+    #familyExplorePanel h2#familyExploreTitle { position:static; margin:10px 12px 4px; }
+    #familyExplorePanel #familyExploreCube {
+      grid-area:2 / 1 / 5; display:grid; grid-template-rows:subgrid;
+      position:relative; inset:auto; height:auto; min-height:0;
+    }
+    #familyExplorePanel #familyExploreCube > .packing-canvas { grid-area:1 / 1; position:static; width:100%; height:100%; min-width:0; }
+    #familyExploreCube .packing-arrow-controls { grid-row:1; }
+    #familyExploreCube .packing-classic-controls { grid-row:1; bottom:4px; }
+    #familyExplorePanel #familyMapPanel { grid-area:3 / 1; position:relative; inset:auto; min-height:0; }
+    #familyViewportControls { grid-area:3 / 1; position:relative; inset:auto; margin:4px 6px 8px; }
+    #familyExplorePanel #familyExploreCube.exploded > .packing-canvas { margin-top:34px; height:calc(100% - 34px); }
+    #familyExploreCube .explode-layer { overflow:visible; }
+    #familyExploreCube .explode-notice { width:100%; top:auto; bottom:100%; box-sizing:border-box; }
+  }
 }

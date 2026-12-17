@@ -3,7 +3,7 @@ import {S} from '../engine/snapshot.js';
 /** Own command admission and async lifecycle; effects own presentation.
  * @param {import("./controller-types.js").ControllerOptions} options
  */
-export function createGameController({engine,state,isBusy,isStarting,isLockMode,isTurnLocked=isLockMode,setBusy,copyState,effects}) {
+export function createGameController({engine,state,isBusy,isStarting,isLockMode,isTurnLocked=isLockMode,setBusy,copyState,effects,onCommit}) {
   const getEngine=()=>{const current=engine();if(!current)throw Error("Engine is not ready");return current;};
   let running=false;
   const blocked=()=>running||isBusy()||!engine();
@@ -15,6 +15,8 @@ export function createGameController({engine,state,isBusy,isStarting,isLockMode,
     running=true;
     try {
       if(!invoke(getEngine())) { effect.rejected?.(details);return false; }
+      // The engine has committed even if the animation is interrupted.
+      onCommit?.();
       const transaction={before,after:getEngine().snapshot(),trace:getEngine().events(),...details};
       setBusy(true);
       try { await effect.present?.(transaction); }
@@ -64,7 +66,7 @@ export function createGameController({engine,state,isBusy,isStarting,isLockMode,
       const mask=place?state()[S.ACTIVE]:masks[current<0?(direction<0?masks.length-1:0):(current+direction+masks.length)%masks.length];
       if(!place) {
         if(!getEngine().game_preview_core(mask)){effects.core.rejected?.();return Promise.resolve(false);}
-        effects.core.preview?.();return Promise.resolve(true);
+        onCommit?.();effects.core.preview?.();return Promise.resolve(true);
       }
       return execute('core',e=>e.game_place_core(mask));
     },
@@ -81,7 +83,7 @@ export function createGameController({engine,state,isBusy,isStarting,isLockMode,
     },
     undo() {
       if(blocked()||isStarting()||!getEngine().game_undo())return false;
-      effects.undo?.();return true;
+      onCommit?.();effects.undo?.();return true;
     },
   };
 }

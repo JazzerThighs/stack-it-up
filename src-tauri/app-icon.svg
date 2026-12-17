@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1280 1280">
+  <title>Stack It Up</title>
+  <desc>Family 2570, line 1597286. Six beveled pieces surround a white corner cube.</desc>
+  <defs>
+    <linearGradient id="gold" x2=".7" y2="1">
+      <stop stop-color="#ffda60"/><stop offset="1" stop-color="#fac441"/>
+    </linearGradient>
+    <linearGradient id="rose" x2=".85" y2=".75">
+      <stop stop-color="#702637"/><stop offset="1" stop-color="#a52e4c"/>
+    </linearGradient>
+    <linearGradient id="orange" x2=".8" y2="1">
+      <stop stop-color="#b96430"/><stop offset="1" stop-color="#e38739"/>
+    </linearGradient>
+    <linearGradient id="purple" x2=".75" y2="1">
+      <stop stop-color="#c999ff"/><stop offset="1" stop-color="#aa71ef"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".6" y2="1">
+      <stop stop-color="#497ed7"/><stop offset="1" stop-color="#2a58a8"/>
+    </linearGradient>
+    <linearGradient id="green" x2="1" y2="0">
+      <stop stop-color="#13725e"/><stop offset="1" stop-color="#21a17e"/>
+    </linearGradient>
+  </defs>
+  <!-- Paint the back pieces first. A fine ink keyline keeps adjoining colors distinct. -->
+  <g transform="translate(-17 12) scale(1.05 1)" stroke-linejoin="round">
+    <g id="back">
+      <path stroke="#191526" stroke-width="12" fill="#67408e" d="M481 151 607 57 637 54 932 253V312L760 452 481 256Z"/>
+      <path fill="url(#purple)" d="M481 151 607 57 637 54 932 253 925 290 791 364 493 180Z"/>
+      <path fill="#d39cff" d="M493 180 519 134 800 329 774 376Z"/>
+      <path fill="#9457c7" d="M800 329 904 249 928 291 826 372Z"/>
+      <path fill="#b27aea" d="M774 376 800 329 826 372Z"/>
+      <path fill="#8452b7" d="M481 171 493 180 774 376V447L481 253Z"/>
+      <path fill="#ab74de" d="M481 151 519 134 493 180 481 192Z"/>
+      <path fill="#edbfff" d="M607 57 637 54 667 75 622 60 580 78Z"/>
+      <path fill="#754699" d="M904 249 932 253 932 305Z"/>
+    </g>
+    <g id="left">
+      <path stroke="#131c30" stroke-width="12" fill="#284886" d="M154 575 220 524 359 622 360 897 309 960 264 962 154 884Z"/>
+      <path fill="url(#blue)" d="M154 575 293 640 266 684V962L154 884Z"/>
+      <path fill="#62a7ff" d="M154 604 191 540 294 635 266 684Z"/>
+      <path fill="#4789ee" d="M266 684 294 635 315 682Z"/>
+      <path fill="#335fae" d="M266 684 315 682V954L309 960 264 962Z"/>
+      <path fill="#3168b6" d="M154 575 193 539 154 604Z"/>
+    </g>
+    <g id="base">
+      <path stroke="#102123" stroke-width="12" fill="#156152" d="M740 851 1038 649 1098 717V864L818 1083 776 1085 740 1055Z"/>
+      <path fill="url(#green)" d="M824 959 1098 736V864L818 1083 801 1066Z"/>
+      <path fill="#42d8aa" d="M745 859 1075 693 1098 758 825 970 776 970Z"/>
+      <path fill="#6df3c5" d="M745 875 800 924 776 970Z"/>
+      <path fill="#2fc797" d="M776 970 800 924 825 970Z"/>
+      <path fill="#239879" d="M776 970H825V1073L818 1083 776 1085Z"/>
+      <path fill="#1ca980" d="M1075 693 1098 717V758Z"/>
+    </g>
+    <g id="front">
+      <path stroke="#221918" stroke-width="12" fill="#82401e" d="M323 693 390 644 756 785 762 847V1120L662 1201 609 1205 323 1000Z"/>
+      <path fill="url(#orange)" d="M323 693 610 917V1205L323 1000Z"/>
+      <path fill="#b76129" d="M610 916 664 917 662 1201 609 1205Z"/>
+      <path fill="#ffa95c" d="M323 693 390 644 756 785 762 847 664 924H610L323 724Z"/>
+      <path fill="#ffbc70" d="M323 724 351 675 636 877 610 924Z"/>
+      <path fill="#e58736" d="M636 877 737 798 762 847 664 924Z"/>
+      <path fill="#ff9a44" d="M610 924 636 877 664 924Z"/>
+      <path fill="#98491d" d="M427 914 510 972V1035L427 977Z"/>
+      <path fill="#ffb45f" d="M427 977 490 959 510 972V1035Z"/>
+    </g>
+    <g id="top">
+      <path stroke="#221c1c" stroke-width="12" fill="#895f19" d="M156 400 436 183 461 182 756 390 759 435 658 518V561L503 673V733L489 741 443 741 156 540Z"/>
+      <path fill="#bd8b23" d="M156 400 442 629 443 741 156 540Z"/>
+      <path fill="#a4741a" d="M442 629 495 628V737L489 741 443 741Z"/>
+      <path fill="url(#gold)" d="M156 400 436 183 461 182 756 390 759 429 495 632 442 632 156 434Z"/>
+      <path fill="#ffe574" d="M156 434 185 386 467 587 442 632Z"/>
+      <path fill="#dcab2d" d="M467 587 733 380 759 429 495 632Z"/>
+      <path fill="#f3c234" d="M442 632 467 587 495 632Z"/>
+      <path fill="#e2ad2b" d="M156 400 185 386 156 434Z"/>
+      <path fill="#ffe578" d="M436 183 461 182 482 197 449 187 417 198Z"/>
+      <path fill="#956717" d="M386 381 460 326 535 381 460 438Z"/>
+      <path fill="#c39426" d="M386 381 460 326V395L439 410Z"/>
+      <path fill="#ffe66a" d="M460 326 535 381 480 410 460 395Z"/>
+      <path fill="#705018" d="M439 410 460 395V438Z"/>
+    </g>
+    <g id="right">
+      <path stroke="#241620" stroke-width="12" fill="#962e47" d="M664 522 945 300 971 298 1098 391V691L827 900 783 905 763 892V816L735 794V640L664 573Z"/>
+      <path fill="url(#rose)" d="M831 626 1098 417V691L827 900Z"/>
+      <path fill="#ae3856" d="M783 626H831L827 900 783 905Z"/>
+      <path fill="#da486c" d="M664 522 945 300 971 298 1098 391 1093 421 831 626 780 629 664 550Z"/>
+      <path fill="#ff6686" d="M690 502 945 300 971 298 1067 374 808 584Z"/>
+      <path fill="#ff819b" d="M664 550 690 502 808 584 780 629Z"/>
+      <path fill="#fa587b" d="M780 629 808 584 831 626Z"/>
+      <path fill="#b83655" d="M1067 374 1098 391 1093 421Z"/>
+      <path fill="#ba3c58" d="M920 642 1002 577V659L920 724Z"/>
+      <path fill="#ff6a89" d="M920 642 939 627 1002 659 920 724Z"/>
+    </g>
+    <g id="corner">
+      <path stroke="#201b26" stroke-width="12" fill="#747883" d="M503 643 618 554 647 554 762 641V778L666 856 613 858 503 780Z"/>
+      <path fill="#c5c6cc" d="M503 643 613 751V858L503 780Z"/>
+      <path fill="#a3a5ad" d="M613 751 668 750 666 856 613 858Z"/>
+      <path fill="#f7f8fc" d="M503 643 618 554 647 554 762 641V677L668 754H613L503 679Z"/>
+      <path fill="#fff" d="M503 679 529 634 640 715 613 754Z"/>
+      <path fill="#d6d8e0" d="M640 715 741 633 762 677 668 754Z"/>
+      <path fill="#ededef" d="M613 754 640 715 668 754Z"/>
+    </g>
+  </g>
+</svg>

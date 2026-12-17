@@ -29,6 +29,7 @@
     "node tools/generate-game-contract.mjs --check",
     "node tests/view-switching.mjs",
     "node tests/free-placement.mjs",
+    "node tests/free-session.mjs",
     "node tests/cube-session.mjs",
     "node tests/view-controller.mjs",
     "node tests/playback-controller.mjs",
@@ -69,6 +70,7 @@
     "node tests/family-lock.mjs",
     "node tests/family-exploration.mjs",
     "node tests/explorer-smoke.mjs",
+    "node tests/packing-sessions.mjs",
     "node tests/wide-drag.mjs",
     "node tests/settling-orbit.mjs",
     "node tests/orbit-settings.mjs",
@@ -117,6 +119,7 @@
   "game": [
     "node tests/view-switching.mjs",
     "node tests/free-placement.mjs",
+    "node tests/free-session.mjs",
     "node tests/game-session.mjs",
     "node tests/game-controller.mjs",
     "node tests/browser-fixture.mjs",
@@ -139,6 +142,7 @@
     "node tests/browser-fixture.mjs",
     "node tests/family-lock.mjs",
     "node tests/explorer-smoke.mjs",
+    "node tests/packing-sessions.mjs",
     "node tests/explorer-settings-pages.mjs"
   ],
   "render": [

@@ -107,7 +107,8 @@ class Renderer {
     this.bandCache = new Map();
     this.decorBuffers = {};
     this.transparentBuffer = this.buffer();
-    installCubeDrag(this, onOrbit, inputContext);
+    this.cancelDrag = installCubeDrag(this, onOrbit, inputContext);
+    this.inputContext = inputContext;
     this.requestDraw = () => (inputContext?.invalidate || (() => this.draw()))();
     registerRenderer(this);
     this.stopViewAppearance=subscribeViewAppearance((id,field,activated)=>{
@@ -479,6 +480,7 @@ class Renderer {
   }
 
   draw() {
+    if (this.inputContext?.visible === false) return;
     for(const id of ['active','stack'])if(hasViewAppearance(id)){const config=getViewAppearance(id,this);this[id+'Opacity']=config.opacity/100;if(id==='active')this.centerOpacity=config.opacity/100;}
     if (this.contextLost || this.gl.isContextLost?.()) return;
     const gl = this.gl,

@@ -71,7 +71,7 @@ export class WorkerGeometry {
     this.view.canvas.setAttribute('aria-busy',String(this.pending));this.retry.hidden=!this.error;
     if(this.error)this.view.status.textContent='Graphics preparation failed. Retry graphics.';
     else if(this.pending)this.view.status.textContent='Preparing geometry…';
-    else this.view.status.textContent=this.view.history.length+' turns';
+    else this.view.status.textContent=(this.view.session?.turnCount??this.view.history.length)+' turns';
     if(this.view.undoButton)this.view.undoButton.disabled=this.pending||!!this.error||!this.view.history.length;
   }
   dispose(){this.disposed=true;this.client?.dispose();this.retry.remove();}

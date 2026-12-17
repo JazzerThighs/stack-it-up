@@ -42,14 +42,25 @@ export function landedState(before, move) {
 }
 export function createAnimations(context) {
   let ghostTimer;
+  const running = new Set();
   function animate(ms, frame, speed = () => 1) {
-    if (!context.animations.checked || ms <= 0) {
+    if (context.visible === false || !context.animations.checked || ms <= 0) {
       frame(1);
       return Promise.resolve();
     }
     return new Promise((resolve) => {
-      let previous, progress = 0;
+      let previous, progress = 0, id;
+      // The engine already accepted this move. Settle the visual state even
+      // when the WebView stops delivering frames until the next resume.
+      function finish() {
+        if (!running.delete(finish)) return;
+        globalThis.cancelAnimationFrame?.(id);
+        frame(1);
+        resolve();
+      }
       const tick = (now) => {
+        if (!running.has(finish)) return;
+        if (context.visible === false) return finish();
         previous ??= now;
         // Integrate elapsed time, so changes in speed cannot reverse progress.
         const rate = Math.max(speed(), context.animationRate?.(ms) || 0);
@@ -59,10 +70,11 @@ export function createAnimations(context) {
           ease = t * t * (3 - 2 * t);
         frame(ease);
         context.renderers.forEach((r) => r.draw());
-        if (t < 1) requestAnimationFrame(tick);
-        else resolve();
+        if (t < 1) id = requestAnimationFrame(tick);
+        else { running.delete(finish); resolve(); }
       };
-      requestAnimationFrame(tick);
+      running.add(finish);
+      id = requestAnimationFrame(tick);
     });
   }
   function ghost(mask, piece) {
@@ -150,6 +162,7 @@ export function createAnimations(context) {
     }
   }
   return {
+    finish() { for (const finish of running) finish(); },
     animate,
     resolveAnimations,
     clearGhost() {

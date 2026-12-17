@@ -1,5 +1,5 @@
 {
-  "name": "stack-it-up",
+  "name": "stack-it-up-app",
   "private": true,
   "type": "module",
   "scripts": {
@@ -23,14 +23,25 @@
     "bench:browser": "node tools/benchmark-browser.mjs",
     "bench:report": "node tools/report-browser-performance.mjs",
     "test:performance-metrics": "node tests/performance-metrics.mjs",
-    "test:geometry-worker": "node tools/test.mjs geometry"
+    "test:geometry-worker": "node tools/test.mjs geometry",
+    "tauri": "tauri",
+    "app:icons": "node tools/generate-app-icons.mjs",
+    "build:app": "npm run build && npm run test:app",
+    "test:app": "node tests/app/verify-assets.mjs && node tests/app/offline.mjs && node tests/app/launch.mjs && node tests/app/lifecycle.mjs && node tests/free-session.mjs && node tests/packing-sessions.mjs",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build --no-bundle",
+    "app:portable": "tauri build --no-bundle --config src-tauri/portable.json",
+    "app:installer": "tauri build --config src-tauri/installer.json --no-sign",
+    "app:android": "tauri android build --apk --target aarch64 --debug"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@tauri-apps/cli": "2.12.6"
   },
   "dependencies": {
     "@stack-it-up/cube-mechanism": "file:web/vendor/cube-mechanism",
-    "smartcube-web-bluetooth": "https://github.com/poliva/smartcube-web-bluetooth/archive/2077416d6c828ec926dee424cf1bbfe4c0f25a47.tar.gz"
+    "smartcube-web-bluetooth": "https://github.com/poliva/smartcube-web-bluetooth/archive/2077416d6c828ec926dee424cf1bbfe4c0f25a47.tar.gz",
+    "@tauri-apps/api": "2.12.5"
   }
 }

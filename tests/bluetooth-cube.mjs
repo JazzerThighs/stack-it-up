@@ -43,6 +43,25 @@ function calibrate(f, faces={U:'U',F:'F',R:'R'}) {
 function resetGyro(f,q={x:0,y:0,z:0,w:1}) {
  assert(f.cube.resetGyro());f.emit({type:'GYRO',quaternion:q});f.cube.markDragged();assert(f.cube.confirmCalibration());
 }
+{
+  const paused=fixture(), move=deferred();
+  paused.cube.setMode('bluetooth');await paused.cube.connect();calibrate(paused);
+  paused.gate(move);
+  paused.emit({type:'MOVE',move:'R'});
+  paused.emit({type:'MOVE',move:'F'});
+  paused.cube.setPaused(true);
+  paused.emit({type:'MOVE',move:'U'});
+  paused.emit({type:'GYRO',quaternion:{x:0,y:0,z:1,w:0}});
+  move.resolve(true);await tick();
+  assert.deepEqual(paused.moves,[4]);
+  assert.deepEqual(paused.rotations,[]);
+  paused.cube.setPaused(false);paused.gate(null);
+  paused.emit({type:'MOVE',move:'D'});await tick();
+  assert.deepEqual(paused.moves,[4,1]);
+  paused.cube.setPaused(true);
+  paused.emit({type:'DISCONNECT'});await tick();
+  assert.equal(paused.closed,1);
+}
 const f=fixture();f.cube.setMode('bluetooth');await f.cube.connect();calibrate(f);
 const g=deferred();f.gate(g);f.emit({type:'MOVE',move:'R'});f.emit({type:'MOVE',move:"U'"});
 assert.deepEqual(f.cube.animationBacklog,{playing:true,pending:1,oldestAge:0});

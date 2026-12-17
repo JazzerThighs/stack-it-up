@@ -12,6 +12,7 @@ export function openSettingsPage(id=null, setup=false) {
   else if (id) {const section=document.getElementById(id);if(section)section.open=true;}
 }
 export function refreshSettingsPages() { pages?.refresh(); }
+export function backInSettings(isSetup) { return pages?.back(isSetup) ?? false; }
 export function initializeSettingsPages() {
   if (!document.querySelectorAll('.settings-section').length) return;
   const dialog=document.getElementById('settingsDialog'),nav=dialog.querySelector('.settings-nav');
@@ -185,5 +186,15 @@ export function initializeSettingsPages() {
   }
   function schedule() {if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;render();});}
   for(const node of categories)document.getElementById('nav'+node.id).onclick=()=>navigate(node);
-  pages={open(id,isSetup){setup=isSetup;navigate(id?nodes.get((isSetup?'setup-':'')+id):null);schedule();},refresh:schedule};
+  pages={
+    open(id,isSetup){setup=isSetup;navigate(id?nodes.get((isSetup?'setup-':'')+id):null);schedule();},
+    back(isSetup) {
+      if (isSetup !== setup) return false;
+      if (query) { navigate(current); return true; }
+      if (!current || (setup && current.id === 'setup-gameplaySettings')) return false;
+      shells.get(setup ? 'setupDialog' : 'settingsDialog').back.click();
+      return true;
+    },
+    refresh:schedule,
+  };
 }

@@ -234,6 +234,20 @@ function installCubeDrag(r, onOrbit, context) {
     canvas.addEventListener(type, (e) => {
       if (drag?.id === e.pointerId) finish(true);
     });
+  // A native pause can arrive without a matching pointercancel. Return an
+  // uncommitted turn to its starting face before another board gets input.
+  return () => {
+    const pending = drag;
+    drag = null;
+    orbit.cancel();
+    r.orbitDragging = false;
+    if (pending?.turn) {
+      r.setState(context.state);
+      context.setBusy(false);
+    }
+    if (pending && canvas.hasPointerCapture?.(pending.id)) canvas.releasePointerCapture(pending.id);
+    return !!pending;
+  };
 }
 
 export { stickerCenter, sliceCandidates, installCubeDrag };

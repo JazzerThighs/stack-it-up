@@ -3,12 +3,13 @@ import {turnTransform,composeRotation,movedCell} from '../render/transforms.js';
 
 // Packing state and cached turn branches. No DOM, GPU or animation ownership.
 export class CubeSession {
-  constructor(){this.cells=[];this.history=[];this.turnCache=new WeakMap();}
+  constructor(){this.cells=[];this.history=[];this.historyOffset=0;this.turnCache=new WeakMap();}
   load(cells){
     this.cells=cells.map((cell,i)=>cell?Object.defineProperties({}, {...Object.getOwnPropertyDescriptors(cell),assemblyOrigin:{value:i,enumerable:false,writable:true,configurable:true}}):cell);
     this.initial=this.cells.slice();this.checkpoint();
   }
-  checkpoint(){this.history=[];this.turnCache=new WeakMap();this.checkpointCells=this.cells;}
+  get turnCount(){return this.historyOffset+this.history.length;}
+  checkpoint(){this.historyOffset=0;this.history=[];this.turnCache=new WeakMap();this.checkpointCells=this.cells;}
   rebaseInitial(){this.initial=this.cells.slice();}
   commit(move){
     const from=this.cells;
@@ -25,7 +26,7 @@ export class CubeSession {
     this.cells=transitions.get(move);
   }
   undo(){if(!this.history.length)return false;this.cells=this.history.pop().cells;return true;}
-  reset(){if(!this.checkpointCells)return false;this.cells=this.checkpointCells;this.history=[];return true;}
+  reset(){if(!this.checkpointCells)return false;this.cells=this.checkpointCells;this.history=[];this.historyOffset=0;return true;}
   mapCells(transform) {
     const mapped=new WeakMap(),pending=[],cache=new WeakMap();
     const map=cells=>{

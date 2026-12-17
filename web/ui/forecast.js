@@ -17,7 +17,7 @@ export function createForecast({enabled, status, targets, onWitness = () => {}})
       if (key === previous) return;
       stop(); previous = key;
       const token = generation;
-      status.textContent = 'Checking queue…';
+      status.textContent = 'Checking queueâ€¦';
       timer = setTimeout(() => {
         if (typeof Worker === 'undefined') { status.textContent = 'Queue analysis unavailable.'; return; }
         worker = new Worker(new URL('../engine/forecast-worker.js', import.meta.url), {type:'module'});
@@ -35,7 +35,10 @@ export function createForecast({enabled, status, targets, onWitness = () => {}})
             status.textContent = `Dead end: at most ${data.longest} pieces, including the current piece, can be placed in queue order.`;
           } else status.textContent = 'Queue analysis inconclusive; no dead end proven.';
         };
-        worker.onerror = () => { worker?.terminate(); worker = null; status.textContent = 'Queue analysis unavailable.'; };
+        worker.onerror = () => {
+          if (token !== generation) return;
+          worker?.terminate(); worker = null; status.textContent = 'Queue analysis unavailable.';
+        };
         worker.postMessage({words, horizon:targets.length});
       }, 200);
     }

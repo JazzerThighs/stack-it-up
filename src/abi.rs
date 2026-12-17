@@ -123,6 +123,25 @@ pub extern "C" fn free_game_reset() {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn free_game_export() -> u32 {
+    APP.with_borrow_mut(|a| {
+        let words = crate::free_save::encode(&a.free_board);
+        a.transfer[..words.len()].copy_from_slice(&words);
+        words.len() as u32
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn free_game_import(len: u32) -> u32 {
+    APP.with_borrow_mut(|a| {
+        if len as usize != crate::free_save::WORDS { return 0; }
+        let Some(next) = crate::free_save::decode(&a.transfer[..len as usize]) else { return 0; };
+        a.free_board = next;
+        1
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn free_game_place(piece: u32, mask: u32, config: u32, slice_gravity: u32, random_face: u32) -> u32 {
     use stack_it_up_core::game_contract as rules;
     APP.with_borrow_mut(|a| {

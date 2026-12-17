@@ -16,9 +16,11 @@ for(let i=0;i<100&&$('engineStatus').textContent!=='Ready';i++) {
   await new Promise(resolve=>setTimeout(resolve,10));
 }
 assert.equal($('engineStatus').textContent,'Ready');
+assert.equal(context.renderers.length,0,'Explorer startup should not allocate the two game WebGL views');
 flush();
 assert($('gamePage').hidden);assert(!$('explorerPage').hidden);assert(!$('setupDialog').open);
 $('gameTab').onclick();
+assert.equal(context.renderers.length,2,'first game activation creates both views');
 assert($('setupDialog').open);
 const awaiting=Array.from(context.engine.exportState());await context.play(0);assert.deepEqual(context.engine.exportState(),awaiting);
 await $('setupStart').onclick();flush();assert(!$('setupDialog').open);

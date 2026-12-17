@@ -5,13 +5,23 @@ import {pieces} from '../engine/pieces.js';
 const key='stack-it-up.free-placement.settings.v2';
 const clearTypes={freeFullFace:'clearFullFace',freeRingFace:'clearRingFace',freeFullSlice:'clearFullSlice',freeRingSlice:'clearRingSlice'};
 const directions=['toward','away','down','random'];
+const checks=[...Object.keys(clearTypes),'freeSliceGravity','freePlaneGravity','freeOneStep'];
+const choices={gravity:['off',...directions],timing:['clear','always'],randomizer:['bag','double','random','history']};
+
+// Saved sessions need all fields. A partial preference can use defaults, but
+// silently substituting a different pool would change the next queue draws.
+export function validFreeRules(values) {
+  return Array.isArray(values?.pool) && values.pool.length>0 &&
+    new Set(values.pool).size===values.pool.length && values.pool.every(id=>pieces.some(p=>p.id===id)) &&
+    Object.entries(choices).every(([name,options])=>options.includes(values[name])) &&
+    checks.every(name=>typeof values[name]==='boolean');
+}
+
 export function createFreeRules(storage) {
   const defaults=startupDefaults.freePlacement;
   function read(version){
     try{return JSON.parse(storage?.getItem('stack-it-up.free-placement.settings.'+version));}catch{return null;}
   }
-  const checks=[...Object.keys(clearTypes),'freeSliceGravity','freePlaneGravity','freeOneStep'];
-  const choices={gravity:['off',...directions],timing:['clear','always'],randomizer:['bag','double','random','history']};
   for(const [name,options] of Object.entries(choices)){
     if(!options.includes(defaults[name]))throw Error('Invalid Free Placement default: '+name);
   }
@@ -62,6 +72,11 @@ export function createFreeRules(storage) {
     persist({[id]:values[id]});return true;
   }
   function reset(){apply(null,null);persist(values);}
+  function restore(saved){
+    if(!validFreeRules(saved))throw Error('Invalid saved Free Placement rules');
+    for(const name of [...Object.keys(choices),...checks])values[name]=saved[name];
+    values.pool=saved.pool.slice();
+  }
   function rules() {
     let word=0;
     for(const [id,field] of Object.entries(clearTypes)) if(values[id]) word |= 1<<bits[field];
@@ -74,10 +89,10 @@ export function createFreeRules(storage) {
     }
     return word;
   }
-  return {values,pool:()=>values.pool.slice(),rules,set,reset};
+  return {values,pool:()=>values.pool.slice(),rules,set,reset,restore};
 }
 
-export function bindFreeRules($,onBagChange) {
+export function bindFreeRules($,onChange) {
   let storage;
   try{storage=globalThis.localStorage;}catch{}
   const store=createFreeRules(storage),values=store.values;
@@ -95,7 +110,7 @@ export function bindFreeRules($,onBagChange) {
   function edit(change){
     const bag=values.pool.join(','),randomizer=values.randomizer;
     change();render();
-    if(bag!==values.pool.join(',') || randomizer!==values.randomizer)onBagChange();
+    onChange(bag!==values.pool.join(',') || randomizer!==values.randomizer);
   }
   $('freeSettings').onchange=({target})=>edit(()=>{
     if(target.id.startsWith('freePool')){
@@ -105,5 +120,6 @@ export function bindFreeRules($,onBagChange) {
     else store.set(target.id,target.checked);
   });
   $('resetFreeRules').onclick=()=>edit(store.reset);
-  render();return store;
+  render();
+  return {...store,restore(saved){store.restore(saved);render();}};
 }

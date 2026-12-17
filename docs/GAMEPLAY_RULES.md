@@ -7,7 +7,7 @@
 | What moves? | A layer turn moves active cubies and released groups relative to the stack. | A drag or axis button rotates or translates the complete four-cell piece. |
 | When does a piece lock? | One valid assembly locks automatically. Select among several valid assemblies. Crowded boards can trigger automatic placements or a core selector. | Press **Place piece** when the ghost fits. Releasing the drag commits only the pose. |
 | What happens when a piece cannot spawn? | The engine checks alternate placements, including the core, before top-out. | The game tries one automatic Hold swap. If the replacement also fails, play ends. |
-| What is saved? | Local game state, plus an optional text export. Reload begins a new undo history. | Rule preferences persist. The running board and queue last for the page session. |
+| What is saved? | Local game state, plus an optional text export. Reload begins a new undo history. | Board, placements, clears, snapped pose, Hold, queue, randomizer and rules. |
 | What does the HUD track? | Score, pieces and planes cleared | Pieces placed and planes cleared |
 
 ## Default rules
@@ -68,6 +68,10 @@ Older saves can carry movement bandages, white-piece early locking or earlier fa
 4. Use **New game** on this screen to restart its board. Under **Free Placement rules**, choose the enabled pieces and **Shuffled bag**, **Double bag**, **Pure random** or **TGM3-style history pool**. Changing the pool or randomizer redeals the five previews and preserves the current and held pieces.
 
 Free Placement uses the nine catalog IDs and all their in-bounds orientations, including core placements. Its rule editor has independent face/slice switches and gravity controls. No piece reconstruction is required.
+
+The game saves a move when you release the piece or use a step button. Reopening during a drag restores the last snapped position. Reopening during a clear restores the settled board and the next piece. If a saved pose overlaps the stack, move or rotate it before placing. A top-out stays visible until you choose **New game**.
+
+If the latest save is damaged, the game tries the previous one. The status under the controls reports recovery or a save failure. If both copies are damaged, use **New game** to confirm a fresh start. A newer, incompatible save stays protected. Use the newer app to resume it.
 
 ## How the two games clear and settle
 

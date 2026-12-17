@@ -11,6 +11,7 @@ import {detectedColor} from './family-colors.js';
 import {displayIndex,practicePair} from './model.js';
 import {assemblyUsesSolids} from '../render/assembly.js';
 import {displaySettings} from '../ui/display-settings.js';
+import {captureCube,encodeCells,reference} from './checkpoint.js';
 const inverse=Array.from({length:27},(_,i)=>Array.from({length:27},(_,j)=>j).find(j=>displayIndex(j)===i));
 const recolor=(cells,reference)=>{
   const byId=new Map(reference.filter(c=>c?.piece>=0).map(c=>[c.piece,c.color]));
@@ -74,18 +75,18 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
   function cancel(){run++;pathJob.cancel();busy=false;if(view){const demoWasPlaying=view.demoPlaying;view.demoPlaying=false;view.generation++;view.busy=false;view.orbitOnly=false;view.playbackMs=null;if(demoWasPlaying){view.setState(view.cells);view.explode.refresh();}}syncButton();}
   let resetRecord;
   function renderTitle(pending='None'){
-    const label=p=>`Family ${p.familyId} · Line ${p.lineNumber}`;
+    const label=p=>`Family ${p.familyId} Â· Line ${p.lineNumber}`;
     $('familyExploreTitle').textContent=`Reset: ${resetRecord?label(resetRecord):'Unlisted packing'}   |   Detected: ${matched?label(matched):pending}`;
   }
   async function changed(cube) {
     const token=++lookupGeneration,group=detectPieces(cube.cells,cube.detectionFilters),count=group.filter(p=>p.letter).length;
     matched=null;
-    renderTitle(count===6?'Checking…':'None');
+    renderTitle(count===6?'Checkingâ€¦':'None');
     syncButton();
     const host=$('familyExploreMatches');
     if(!busy){
       $('familyExploreProgress').textContent=`${count}/6 tetracubes${count===6?' - Checking packing.':''}`;
-      $('familyExploreLetters').textContent=group.map(p=>`Piece ${p.id+1}: ${p.letter||'separated'}`).join(' · ');
+      $('familyExploreLetters').textContent=group.map(p=>`Piece ${p.id+1}: ${p.letter||'separated'}`).join(' Â· ');
       host.replaceChildren();
     }
     if(count!==6)return;
@@ -103,13 +104,31 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
       }
     }catch(e){if(token===lookupGeneration){renderTitle('Lookup unavailable');if(!busy)$('familyExploreProgress').textContent=e.message;}}
   }
-  async function load(p) {
+  function capture(){
+    if(!source||!view?.cells.length||view.explode.working)return;
+    const explode=view.explode.snapshot();
+    return {
+      source:reference(source),reset:reference(resetRecord),cube:captureCube(view,explode),explode,
+      locked:locked&&{shapes:locked.shapes,colors:locked.colors,record:reference(locked.record),cells:encodeCells(locked.cells)},
+    };
+  }
+  async function load(p,restored) {
     if(!p)return;
     if(locked&&p.familyId!==family)throw Error(`Unlock ${[locked.shapes?'shapes':null,locked.colors?'colors':null].filter(Boolean).join(' and ')} to leave family ${family}.`);
     cancel();++lookupGeneration;source=p;family=p.familyId;remember([p]);
     view=get('familyExploreCube',{onChange:changed,onAvailabilityChange:syncButton,leadingControls:[button,colorButton,$('familyFacemaps'),$('familyExplode'),demo]});view.familyExploration=true;
     view.explode ??= installExplode(view,$('familyExplode'));
     const shown=data.presentation(p);
+    if(restored){
+      resetRecord=restored.reset;
+      locked=restored.locked;
+      if(locked){
+        locked.packing=packingFromCells(locked.cells);
+        applyLockAssembly();
+      }else view.fixedPieceColors=shown.fixed;
+      view.setCells(null,{restored:restored.cube,explode:restored.explode});
+      return;
+    }
     if(!locked){resetRecord=p;view.fixedPieceColors=shown.fixed;view.setCells(shown.cells);return;}
     const token=run;
     busy=true;view.orbitOnly=true;syncButton();
@@ -141,14 +160,16 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     view.mapCells(cells=>recolor(cells,reference));
     view.setState(view.cells,view.currentAnimation);
   }
-  function unlock(){cancel();locked=null;if(view){view.lockedAssembly=null;view.assembly=displaySettings.familyPieces;view.individualPieces=view.assembly==='cubies';view.explorationSolids=assemblyUsesSolids(view.assembly);view.setState(view.cells);}data.lockFamily?.(null);refreshColors();if(view)changed(view);}
+  function unlock(){cancel();locked=null;if(view){view.lockedAssembly=null;view.assembly=displaySettings.familyPieces;view.individualPieces=view.assembly==='cubies';view.explorationSolids=assemblyUsesSolids(view.assembly);view.setState(view.cells);}data.lockFamily?.(null);refreshColors();if(view){changed(view);view.onCommit?.();}}
+  function stopDemo() {
+    if (view?.demoPlaying) { cancel(); view.changed(); }
+  }
   async function playDemo(){
-    if(view.demoPlaying){
-      cancel();view.changed();return;
-    }
+    if(view.demoPlaying) return stopDemo();
     if(busy||view.busy||view.explode.working)return;
     if(locked)unlock();
     view.explode.loaded();
+    view.onCommit?.();
     const token=++run;
     ++lookupGeneration;
     busy=true;view.demoPlaying=true;view.orbitOnly=true;
@@ -192,15 +213,16 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     view.individualPieces=false;view.explorationSolids=false;view.fixedPieceColors=true;
   }
   async function lock(mode){
+    if(view?.explode.working)return;
     if(locked?.[mode]){
       if(!locked[mode==='shapes'?'colors':'shapes']){unlock();return;}
-      cancel();locked[mode]=false;applyLockAssembly();refreshColors();syncButton();return;
+      cancel();locked[mode]=false;applyLockAssembly();refreshColors();syncButton();view.onCommit?.();return;
     }
     if(busy||view?.busy||view?.geometry?.pending||view?.geometry?.error)return;
     if(locked&&mode==='colors'){
       // Preserve shape provenance and history when adding the color lock.
       locked.colors=true;locked.cells=recolor(locked.cells,view.cells);
-      locked.packing=packingFromCells(locked.cells);syncButton();return;
+      locked.packing=packingFromCells(locked.cells);syncButton();view.onCommit?.();return;
     }
     if(!matched||!view||view.busy)return;
     // Capture what is actually visible, including canonical recoloring after manual turns.
@@ -213,6 +235,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
     locked={shapes:mode==='shapes',colors:mode==='colors'||!!locked?.colors,record:matched,cells:view.cells,packing:packingFromCells(view.cells)};
     source=matched;
     applyLockAssembly();view.rebaseInitial();view.retainedSource=null;view.setState(view.cells);
+    view.onCommit?.();
     const token=run;
     await data.selectionChanged?.(source);
     if(!locked||token!==run)return;
@@ -231,7 +254,18 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
   };
   button.onclick=()=>lock('shapes');
   colorButton.onclick=()=>lock('colors');
-  function enter(){if(!source||source.lineNumber!==getSelected()?.lineNumber)return load(getSelected());}
+  function enter(restored){
+    if(restored)return load(restored.source,restored);
+    if(!source||source.lineNumber!==getSelected()?.lineNumber)return load(getSelected());
+  }
+  function pause(){
+    if(!view)return;
+    const interrupted=busy||view.busy||view.explode.working||view.demoPlaying;
+    cancel();
+    if(interrupted)view.interruptTurn();
+  }
   syncButton();
-  return {exportModel,enter,load,refreshColors,leave(){if(locked)unlock();else cancel();}};
+  return {exportModel,enter,load,refreshColors,stopDemo,pause,capture,
+    get source(){return source;},get pinned(){return locked?family:null;},
+    leave(){if(data.sessions)pause();else if(locked)unlock();else cancel();}};
 }

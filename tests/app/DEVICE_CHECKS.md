@@ -1,0 +1,184 @@
+# Standalone smoke test
+
+Run this against packaged assets. A development server can hide broken URL handling and missing files. Record Windows, macOS and Android results independently using the [device record](#device-record). Add iOS results when device testing starts. Leave a row pending until it has been observed on that device.
+
+## Packing recovery in 0.1.4
+
+**Automated checks passed on 16 December 2026.** The [packing session tests](../packing-sessions.mjs) remounted the built interface with simulated DOM, WebGL and storage, using the shipped catalog and Wasm engine. They covered both locks, Reset, Undo, an excluded source, both cameras, interrupted Explode and scramble commands, independent Solver controls, stale replies, catalog mismatch, damaged saves and a failed write followed by Retry. A separate test loaded the packaged data worker. Chrome, Brave and Edge exited during GPU startup in this runner with code `-1073741790`.
+
+**Physical checks pending on Windows and Android.** Use a test profile for forced termination. Record the build and platform with each result.
+
+1. In Family Explorer, go to family 562, line 50152. Lock Shapes and Colors, navigate to another line, then make a manual turn and orbit. Reopen. Compare the locks, camera, physical colors, current position and Reset line. Undo the manual turn and check Detected.
+2. Enable Explode and lock a set. Fold a menu. Start Next placement and interrupt it partway through. Reopen and check for the previous complete position. Finish a placement, reopen and undo it as one action.
+3. In Solver, load a compatible pair, turn Start, choose the Target tab and leave the turn destination on Start. Reopen and check both lines, positions and independent selections. Interrupt Demonstrate and confirm playback stays stopped. Return to Family Explorer and confirm its locks and position.
+4. Switch through both games and verify each held piece, queue and board. Record normal close, backgrounding and force-stop separately.
+
+## Free Placement in 0.1.3
+
+**Automated checks passed on 16 December 2026.** The [session tests](../free-session.mjs) loaded a second Wasm instance while a clear animation was pending in the first. The restored game had all three placements, one clear and the expected next piece. The interface used simulated WebGL. Separate seeded checks matched 20 draws for each randomizer and 20 random gravity faces. Physical relaunch and force-stop results are pending.
+
+Use a test profile for the interruption check. Record the platform, app version and outcome separately.
+
+1. Place a piece in Free Placement. Use Hold, rotate or move the active piece and release it. Note the stack, active pose, held piece, five previews, placement count and clears. Close and reopen. Check that Hold is still unavailable until placement.
+2. Change the randomizer or piece pool. Check the five new previews after reopening. Place a piece and verify a single queue advance unless the automatic Hold rule applies.
+3. With animations on, interrupt a plane clear. On returning, check for one settled board and one advance of the placement counter. Repeat after terminating the app in the test profile. Record whether the latest or previous complete position returned.
+4. Return to Stack It Up and verify its save is independent. A new Free Placement game should reset only Free Placement.
+
+## Session saving in 0.1.2
+
+**Passed on 16 December 2026.** The user confirmed that the latest preview preserved all pieces in Hold and all saved game states. The report did not specify a platform or how the session ended.
+
+## Windows portable game
+
+**Passed on 14 December 2026.** The user tested the regular unsigned Windows 10 x64 portable preview, version 0.1.0. The local `StackItUp.exe` matches the [recorded checksum](../../STANDALONE.md#preview-checksums) for frontend `33f523835738eabe`.
+
+| Check | User observation | Result |
+| --- | --- | --- |
+| Offline launch | Disconnected from the internet before opening the game. The app started. | Pass |
+| Four modes | Stack It Up, Free Placement, Family Explorer and A to B Solver all worked. | Pass |
+| Hold after restart | Used Hold in Stack It Up, closed the game normally and reopened it. The same piece was still in Hold. | Pass |
+
+The installed Windows profile still needs a separate run. See [Android phone](#android-phone) for the phone results. Abrupt process termination, the first screen on relaunch and the other modes' saved positions were outside this Windows test.
+
+## Windows packaged diagnostics
+
+**Passed on 14 December 2026.** The user launched the x64 portable diagnostic build in Windows. The [device page](probe/check.js) ran at `https://tauri.localhost` with frontend `33f523835738eabe` and reported Edge 158. The local executable matches the [recorded checksum](../../STANDALONE.md#preview-checksums).
+
+| Check | Observed result | Time |
+| --- | --- | ---: |
+| WebGL 2 | Created a context. The generic renderer string `WebKit WebGL` does not identify the physical GPU. | 54 ms |
+| WebAssembly | Loaded and compiled `cube_stack.wasm` using streaming compilation. | 24 ms |
+| Catalog worker | Reported 1,871,891 packings and retrieved line 50152 in family 562. | 437 ms |
+
+These timings cover individual checks. Measure time to the first playable frame in the regular game. Use a separate writable folder for a fresh portable profile and preserve the player's existing `StackItUpData` folder.
+
+## Browser checks for 0.1.1
+
+**15 December 2026.** The in-app browser ran frontend `d421b1c0428ecf80` on a fresh loopback origin. All four screens opened. These checks cover live screen changes and keyboard input. The Android activity and Windows window lifecycle still need device tests.
+
+| Action | Observed result |
+| --- | --- |
+| Open Family Explorer & Solver settings and search for “turn duration” | Escape cleared the search, returned to the Settings home page on the second press and closed the dialog on the third. Focus returned to Open settings. |
+| Use Escape in the packing picker and the screen menu | Each closed independently. Focus returned to the respective button. |
+| Start Explorer Demo, switch to Free Placement and return | Demo was off at 52 turns. A single U turn advanced to 53. Free Placement kept the right screw in Hold. |
+| Hold a D in Stack It Up, visit Solver, return and reload | The game kept D across the screen switch. Startup reported a restored game on reload. Reopening Stack It Up showed D in Hold. |
+| Scramble Solver, demonstrate a path, visit Explorer and return | Playback stopped with 32 turns on Start and zero on Target. The count remained stable. Restarting the demonstration reached **Target matched!** |
+
+The separate `npm.cmd run test:browser` run could not reach the game in the restricted runner. Brave and Chrome lost their GPU subprocesses with exit code `-1073741790`. Edge closed its debugging pipe. The [earlier full pass](#windows-browser-comparison) applies to 0.1.0.
+
+## Browser evidence from 14 December 2026
+
+Release `3096ea803b191b39` ran on a loopback origin in Chromium 159 using the app's configured content security policy. The diagnostic page passed WebGL 2, streaming Wasm compilation and the production catalog worker. It reported 1,871,891 records and resolved family 562, line 50152.
+
+- Turn and Undo changed the count from 6/6 to 5/6 and back. The corrected Reset and Detected labels identified line 50152. Explode showed all six set controls with Facemaps enabled.
+- At 320 by 640, 360 by 740 and 390 by 844 CSS pixels, neither the packing picker nor the maps overflowed horizontally. With maps open, the gap between the cube canvas and maps was 4 pixels. The controls began 8 pixels below the maps. Repeat with larger text and in landscape on devices.
+- Holding T in Stack It Up left O active. Free Placement held L and placed one piece. Solver started from line 50152, took a turn and matched the target after a demonstration. The counter read 67 turns. Both games retained their state through those screen switches. This run did not test process death or relaunch.
+
+Release `33f523835738eabe` ran under the same policy at 320 by 640 CSS pixels. A temporary loopback server changed one byte of the first two responses for `family-562.bin.gz` in memory. The original files were unchanged.
+
+- Explorer reported a damaged file. Free Placement opened from the error screen and placed a piece. Solver failed on the second damaged response. **Retry loading packings** then opened Solver on line 50152 with **Target matched!**. Explorer identified family 562, line 50152 with 6/6 tetracubes. Free Placement still had one placement.
+- Stack It Up accepted Hold. Reloading immediately restored the held T. The browser opened Explorer by default. Returning to the game confirmed the held piece and the new session's Undo boundary.
+- In a separate run on `fd3f8336769cb9a7` the server stopped after the initial load. Both games remained accessible from recovery, including starting Stack It Up, using Hold and returning to a placed piece in Free Placement. These are browser checks. Neither run proves packaged startup or Android lifecycle handling.
+
+### Windows browser comparison
+
+| Run | Evidence from 14 December 2026 |
+| --- | --- |
+| Windows Command Prompt | The user ran `npm.cmd run test:browser` in the standalone checkout. It reached the final pass with HeadlessChrome 159. The run covered both games, Explorer, Solver exports, Bluetooth replay, settings, narrow layouts, tab reuse and WebGL recovery. The log does not identify the executable path. |
+| Restricted command runner | Chrome and Brave lost their GPU subprocesses with exit code `-1073741790` (`0xC0000022`). WebView2 reported the same exit code in the diagnostic host. The specific denied operation remains unknown. |
+| Hardware rendering | The in-app browser reported an NVIDIA GeForce RTX 2070 SUPER via Direct3D 11. A separate WebGL 2 check passed twice, matching 6,144 pixels across 24 draws per run. |
+
+The [browser suite](../real-browser.mjs) requests SwiftShader software WebGL and deliberately loses and restores the context. Both events must occur for the test to pass. The same diagnostic executable that failed in the restricted runner [passed in a normal Windows session](#windows-packaged-diagnostics). If the runner fails before rendering, compare the same binary outside the runner before changing graphics settings.
+
+## macOS
+
+**Pending first bundle.** Record macOS version, Mac model, processor, app version and frontend release. Keep the diagnostic results and gameplay results separate.
+
+1. Quit the development server and disconnect the network. Launch the diagnostic app from Finder. Check WebGL 2, `cube_stack.wasm` and the catalog worker. Expect 1,871,891 packings and family 562, line 50152.
+2. Launch the regular `.app` from a fresh profile offline. Run the [four-mode circuit](#four-mode-circuit). Check trackpad orbit and sticker turns, Cmd+Z in Stack It Up, Escape in Settings and keyboard focus after closing a dialog.
+3. Resize the window, enter and leave full screen, then hide and restore the app. Check that the board still draws and a single input causes one action.
+4. Hold a piece in Stack It Up. Quit completely with Cmd+Q and reopen offline. Verify the screen and held piece. Record closing the last window separately from quitting.
+
+## Android phone
+
+**15 December 2026 · Android ARM64 preview 0.1.0.** The phone screenshot showed three passes. The user then reported that the game worked as expected on the mobile checklist, which included offline use, the four modes, rotation, controls and reopening after Hold. Shader testing was deferred. The screenshot shows a cellular connection and the Build and WebView section is collapsed. The individual game steps, phone model and OS and WebView versions were not reported separately.
+
+| Diagnostic | Phone result | Time |
+| --- | --- | ---: |
+| WebGL 2 | WebKit WebGL | 23 ms |
+| WebAssembly | `cube_stack.wasm` | 25 ms |
+| Catalog worker | 1,871,891 packings, family 562, line 50152 | 337 ms |
+
+These are single diagnostic timings. They do not measure sustained rendering performance.
+
+### Check the 0.1.1 update
+
+**16 December 2026.** The user reported that the updated Android APK worked well. The individual lifecycle checks below were not reported separately. Keep these checks for future updates.
+
+1. Launch offline. Check the screen and held piece. Open Settings, go two pages deep, enter a search, and dismiss the keyboard. Press Back repeatedly. Each press should clear the search, go up one page or dismiss the dialog. Back on the unobstructed board should return control to Android.
+2. Start Explorer Demo, switch to another app, then return. Demo should be stopped and the board should accept a single turn. Repeat during Solver playback. Check both endpoints and the packing picker.
+3. Switch away while dragging a Free Placement piece. Return and check that it has not been placed. Try a regular placement and return to Stack It Up. The existing game and Hold should still be present.
+
+### Check the 0.1.2 logo
+
+Install the **game** APK over 0.1.1, keeping app data. Check the new cube in the launcher, on the startup card and beside **Stack It Up**. Look for three square recesses, a white corner and an unclipped purple top and orange base. Tap the title-bar cube to open the QR dialog and press Back to return. Check that the current game still opens. The diagnostic APK is optional.
+
+### Run both APKs from scratch
+
+Use a 64-bit ARM phone with an up-to-date Android System WebView. The APKs target API 37 with a minimum of API 24. Record the Android version, WebView version and observed results.
+
+1. Open `src-tauri\target\preview\android` on the PC and copy both APKs to the phone by USB. Install `DeviceChecks-arm64-debug.apk` from Files in a disposable test profile. With USB debugging already enabled and authorized, you can instead run the first install command below.
+2. Turn on airplane mode and verify Wi-Fi is off before launching **Stack It Up**. Expect three passes for WebGL 2, Wasm and the worker. Record the build ID, timings, WebView and catalog result for family 562, line 50152. Choose **Open the game**.
+3. Install `StackItUp-arm64-debug.apk` as an update. Both packages use `io.github.jazzerthighs.stackitup`. If Android reports a signing conflict, preserve existing data and use a separate device or profile for testing. Avoid uninstalling an existing copy that holds a save.
+4. Stay offline and run the [four-mode circuit](#four-mode-circuit). Try portrait and landscape. Check that the top bar clears the camera cutout, the bottom controls clear the navigation bar and Settings search stays usable while the keyboard is open.
+5. In Stack It Up, hold a piece and note its shape. Background and resume, then fully close and reopen. Record the screen, held shape and whether one touch triggers one action. Test system Back separately.
+
+Optional Command Prompt commands from the checkout with the local SDK. Run one install at a time and check the device between them.
+
+```bat
+.android-local\sdk\platform-tools\adb.exe devices
+.android-local\sdk\platform-tools\adb.exe install -r src-tauri\target\preview\android\DeviceChecks-arm64-debug.apk
+.android-local\sdk\platform-tools\adb.exe install -r src-tauri\target\preview\android\StackItUp-arm64-debug.apk
+```
+
+## Device record
+
+| Record | Value |
+| --- | --- |
+| App revision, build type, frontend release, catalog SHA-256 | |
+| Device, OS, GPU, WebView version, screen size | |
+| First usable frame, first responsive game input, peak private memory or PSS | |
+| Explorer ready time, peak memory during filter and Explode, idle memory after closing | |
+| Evidence and unresolved issues | |
+
+## Offline launch and assets
+
+1. On a fresh test profile with the system WebView installed, close the development server. Disconnect the network before the first launch. Leave existing player profiles intact.
+2. Start the executable or installed APK. Check that loading completes, the cube renders, Settings opens and a turn works. Check the app console for blocked scripts, CSP failures and module MIME errors.
+3. In a diagnostic build, verify that scripts, styles, Wasm, workers and catalog fetches stay on the application origin. Check WebGL 2, a module worker, WebAssembly, SHA-256 and gzip decompression. Record actual response bytes for a compressed chunk. An already expanded response breaks the compressed digest check.
+4. Hold a piece in Stack It Up and close the process. Reopen without a server or network. Expect the same screen and held piece with a fresh Undo history. Repeat the [Free Placement restart check](#free-placement-in-013). For Explorer and Solver, verify the screen selection. Full session recovery in those modes is pending.
+5. Use a disposable diagnostic build to fail the initial family read. Try both game exits and a second failure on Solver. Restore the valid response and retry. Confirm Solver opens on the requested line, the previous game is intact and only one turn occurs for one input.
+
+## Four-mode circuit
+
+The [portable game test](#windows-portable-game) confirmed basic use of each mode. The results below apply to that Windows portable build only. Record fresh results for installed Windows, macOS and Android builds.
+
+| Exercise | Expected observation | Result |
+| --- | --- | --- |
+| Stack It Up | Turn, hold, undo and place. Queue, stack and preview agree. | Pending |
+| Free Placement | Orbit, rotate and translate. The ghost matches the manual lock. Switch away and back. | Pending |
+| Explorer | Open family 562, line 50152. Confirm 1,170 rows in the full family and 302 Classic. | Pending |
+| Catalog extremes | Open family 1282 (2 rows) and family 310 (47,212 rows). Clear filters between checks. | Pending |
+| Explode | Select an outer piece, use its controls and return to the combined view. Verify a geometry rebuild. | Pending |
+| Solver | Load two same-family endpoints, solve, replay and compare the final state to the target. | Pending |
+| Rendering | Try a whole-piece model, a shader and outlines, then reset graphics. Check for blank frames and worker failures. | Pending |
+| Resize and resume | Resize a window or rotate the phone, background and resume it. Verify one input produces one action. | Pending |
+| Hold after restart | Close Stack It Up normally and reopen with the same piece in Hold. | Pass |
+| Screen after restart | Reopen from each mode. Verify that the last successful screen opens and Undo starts a fresh history in Stack It Up. | Pending |
+| Failure UI | Verify the two game exits, retry and absence of duplicated input after recovery. | Pending |
+
+## Early Bluetooth feasibility
+
+First check operation without a cube. Record whether a browser Bluetooth provider is exposed in the WebView. If unavailable, record the limitation and continue testing the other modes. A replay trace tests the input pipeline only.
+
+On a supported test device, pair the cube with the user's consent, calibrate with `U U' F F' R R'` and confirm a neutral pose. Compare a physical turn, gyro update and disconnect with replay. Check reconnect after suspend, then disconnect. Record the model and observed event timing without device addresses. Native transport and background recovery require separate acceptance tests.

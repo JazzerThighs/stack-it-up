@@ -2572,6 +2572,12 @@ main.explorer-active > .topbar { padding:0 14px; }
 .startup-card li[data-state="done"]::before { content:'✓'; color:#9de2ca; }
 .startup-card li[data-state="running"]::before { content:'…'; color:#ebcc83; }
 #startupError { color:#ffb0a8; }
+#catalogRecovery { display:grid; place-items:center; height:100%; padding:16px; overflow:auto; }
+#catalogRecovery .startup-card { min-width:0; background:var(--panel,#18272e); color:var(--ink,#ecf5f2); }
+#catalogRecovery h2 { margin:0; font-size:1.3rem; }
+#catalogRecovery p { line-height:1.45; overflow-wrap:anywhere; }
+#catalogRecovery button { display:block; width:100%; min-height:48px; margin-top:8px; }
+#catalogError { font-size:.875rem; }
 #resetGraphics { font-size:.8rem; padding:8px; flex-shrink:0; }
 .graphics-status { position:fixed; bottom:8px; left:50%; transform:translateX(-50%); z-index:10001; background:#18272e; border-radius:8px; padding:8px 12px; max-width:90vw; margin:0; pointer-events:none; }
 .graphics-status:empty { display:none; }

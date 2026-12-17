@@ -4,7 +4,8 @@ export function startupCheck(id, text, done = false) {
   const row = document.getElementById('startup-' + id);
   if (row) { row.textContent = text; row.dataset.state = done ? 'done' : 'running'; }
   if (done) complete.add(id);
-  if (checks.every(key => complete.has(key))) document.getElementById('startupScreen').hidden = true;
+  if (checks.every(key => complete.has(key)) && document.getElementById('startupActions').hidden)
+    document.getElementById('startupScreen').hidden = true;
 }
 export function startupError(error) {
   const screen = document.getElementById('startupScreen');

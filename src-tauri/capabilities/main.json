@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The offline prototype uses local WebView assets and needs no privileged commands.",
+  "windows": ["main"],
+  "permissions": []
+}

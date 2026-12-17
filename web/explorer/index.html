@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Stack It Up - Packing explorer</title>
+    <link rel="icon" type="image/svg+xml" href="../images/app-icon.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./workspace.css" />
   <link rel="stylesheet" href="../ui/settings-components.css" />
@@ -11,6 +12,7 @@
   </head>
   <body>
     <div class="app">
+      <div id="packingSaveWarning" hidden role="status"><span id="packingSaveMessage"></span> <button type="button" id="packingSaveRetry" hidden>Retry</button></div>
       <section class="toolbar" aria-label="Explorer controls">
         <div class="navigation">
           <div class="nav-primary" id="packingNavigation">

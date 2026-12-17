@@ -1,4 +1,5 @@
 import {bindBluetoothMonitor} from './bluetooth-monitor.js';
+import {setSolverTurnTarget} from './solver-turn-target.js';
 import {createBluetoothCube} from '../input/bluetooth-cube.js';
 import {controlSettings} from '../input/control-settings.js';
 import {axisAngle, multiply, quaternion, matrix} from '../input/orbit-math.js';
@@ -135,7 +136,7 @@ export function bindBluetoothControls({root = document, ...options}) {
       if (state.calibration === 'pending') queueMicrotask(() => controller.beginCalibration());
     },
   });
-  bindBluetoothMonitor(root,controller);
+  const monitor = bindBluetoothMonitor(root,controller);
   $('calibrationConfirm').addEventListener('click', () => controller.confirmCalibration());
   $('calibrationCancel').addEventListener('click', () => {
     $('gameInputSource').value = 'manual'; controller.setMode('manual');
@@ -197,17 +198,23 @@ export function bindBluetoothControls({root = document, ...options}) {
     controller.suspend();
     const button = $('solverTurnTarget');
     const target = button.getAttribute('aria-pressed') !== 'true';
-    button.setAttribute('aria-pressed', String(target));
-    button.textContent = target ? 'Turns: Target Cube' : 'Turns: Start Cube';
+    setSolverTurnTarget(button,target);
   });
   $('packingUfrReset').addEventListener('click', () => controller.resetUfr());
   $('packingGyroReset').addEventListener('click', () => controller.resetGyro());
   $('bluetoothUfrReset').addEventListener('click', () => controller.resetUfr());
   $('bluetoothGyroReset').addEventListener('click', () => controller.resetGyro());
-  globalThis.addEventListener?.('pagehide', () => void controller.disconnect());
   for (const id of ['settingsDialog','setupDialog','qrDialog']) $(id).addEventListener('toggle', resume);
-  for (const id of ['gameTab','explorerTab','solverTab','freeTab']) $(id).addEventListener('click', () => controller.suspend());
-  root.addEventListener('visibilitychange', resume);
   controller.setMode('manual');
-  return controller;
+  return {
+    get calibrating() { return controller.calibrating; },
+    get animationBacklog() { return controller.animationBacklog; },
+    disconnect: () => controller.disconnect(),
+    suspend() { drag = null; controller.suspend(); },
+    setPaused(value) {
+      if (value) drag = null;
+      controller.setPaused(value);
+      monitor.setPaused(value);
+    },
+  };
 }

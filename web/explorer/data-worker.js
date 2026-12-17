@@ -19,7 +19,7 @@ async function init() {
   report({phase:'metadata',loaded:0,total:manifest.families.length});
   store=new PackingStore(manifest,index,load,report);
   report({phase:'metadata',loaded:manifest.families.length,total:manifest.families.length});
-  return {dataset:manifest.dataset,version:manifest.version,count:manifest.count,families:manifest.families,bags:manifest.bags,officialFamily:store.officialFamily};
+  return {dataset:manifest.dataset,sourceSha256:manifest.sourceSha256,version:manifest.version,count:manifest.count,families:manifest.families,bags:manifest.bags,officialFamily:store.officialFamily};
 }
 let chain=Promise.resolve();
 self.onmessage=({data:{id,method,args=[]}})=>{

@@ -1,12 +1,14 @@
 # Maintenance notes
 
+For native builds, start with [standalone setup](../STANDALONE.md). Track desktop and phone results independently in the [device checks](../tests/app/DEVICE_CHECKS.md).
+
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for shipped behavior and remaining release checks. This guide keeps the regression cases and open design questions from earlier plans. The last section lists options for future work.
 
 ## Regression cases to keep
 
 | Change | Exercise | What to preserve |
 | --- | --- | --- |
-| [Packing data](../data/README.md) | Open the official family 562, line 50152. Repeat with `?packings=classic`. Load under a Pages subdirectory. | The v2 catalog has 1,871,891 source rows in 2,605 families. Family 562 has 1,170 rows in the full catalog and 302 in Classic. Keep source IDs, screw handedness, mirror distinctions and versioned relative URLs. |
+| [Packing data](../data/README.md) | Open the official family 562, line 50152. Repeat with `?packings=classic` in the local preview. Check relative URLs with [the subpath test](../tests/version-build.mjs) and verify the packaged origin offline. | The v2 catalog has 1,871,891 source rows in 2,605 families. Family 562 has 1,170 rows in the full catalog and 302 in Classic. Keep source IDs, screw handedness, mirror distinctions and versioned relative URLs. |
 | [Family filters](EXPLORER.md) | Exclude the currently displayed record during inspection, change a per-piece exclusion and then navigate explicitly. | A filter refresh normally preserves the working cube. Per-piece exclusions affect recognition. Whole-packing ranges decide whether a record matches. Explicit navigation applies the selection. |
 | [Identity and retention](RetainedShapes.md) | Try duplicate letters, identical colors, turns that split and rejoin a piece, Undo and a different locked destination. | Pick by physical owner. Retain the captured cuts and orientations, hide internal caps on rejoin and distinguish Reset from Detected. Color and shape locks operate independently. |
 | [Explode](EXPLORER.md) | Pin a shape, try Next placement and Pivot, undo the sequence, then start Demo. | An outer constraint can move with its shape intact. Demo clears locks. Check the highest panel's hit area as well as its drawing position at different spacing values. |
@@ -20,7 +22,7 @@ When comparing authored defaults with the UI, check schema bounds as well as sav
 ## Manual checks and useful evidence
 
 - **Gestures and accessibility.** Record browser, viewport, focused control, gesture, expected and observed behavior. Include keyboard activation, wheel on inputs, native image/link dragging, context menus, pinch, long press, pointer cancellation and simultaneous buttons. Check focus return, text entry, contrast, reduced motion and names for icon controls. Verify essential distinctions without relying solely on color or hover.
-- **Device coverage.** Exercise split and combined boards, narrow Solver tabs, all facemaps, Explode and both compact HUDs. Include a desktop browser, narrow Android and iOS Safari when available. Record the actual device and any gaps. Keep [physical cube calibration](BLUETOOTH.md) and [print fit](MODEL_EXPORT.md) results distinct from browser replay and mesh validation.
+- **Device coverage.** Exercise split and combined boards, narrow Solver tabs, all facemaps, Explode and both compact HUDs. Run [packaged checks](../tests/app/DEVICE_CHECKS.md) on Windows, macOS and Android, then on iOS when a build is available. Record the actual device and any gaps. Keep [physical cube calibration](BLUETOOTH.md) and [print fit](MODEL_EXPORT.md) results distinct from browser replay and mesh validation.
 - **Recovery.** Try app suspension, graphics reset, denied storage and interrupted data loads. Check state, history, controls and GPU cleanup when returning to a hidden screen. Run builds serially with tests that consume `dist/`. See [development](DEVELOPMENT.md) for CI and local checks.
 - **Performance.** Record build, hardware, renderer, packing, style, input and measurement boundaries. Compare cold and warm runs for first query, packing change, first hover, Jelly turns and retained cuts. The [browser benchmark](performance/BROWSER_BENCHMARK.md) measures a specific workload. See the [rendering audit](performance/RENDERING_AUDIT.md) for remaining work.
 

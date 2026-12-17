@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#111519" />
     <title>Stack It Up</title>
+    <link rel="icon" type="image/svg+xml" href="./images/app-icon.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./free-placement/game.css" />
   <link rel="stylesheet" href="./ui/settings-components.css" />
@@ -16,7 +17,7 @@
   <body>
     <section id="startupScreen" class="startup-screen" aria-label="Startup checks">
       <div class="startup-card">
-        <h1>Stack It Up</h1><p>Preparing your cubes…</p>
+        <h1><img src="./images/app-icon.svg" alt="" width="44" height="44" />Stack It Up</h1><p>Preparing your cubes…</p>
         <ul aria-live="polite">
           <li id="startup-engine">Waiting for the Rust game engine</li>
           <li id="startup-graphics">Waiting for WebGL and shaders</li>
@@ -33,8 +34,8 @@
           <p id="packingCacheStatus">Family cube data is loaded on demand and cached in memory.</p>
         </div>
         <p id="startupError" role="alert"></p>
-        <div id="startupActions" hidden><button onclick="location.reload()">Retry startup</button>
-          <button onclick="document.getElementById('startupScreen').hidden=true">Dismiss</button></div>
+        <div id="startupActions" hidden><button id="retryStartup">Retry startup</button>
+          <button id="dismissStartup">Dismiss</button></div>
       </div>
     </section>
     <dialog id="qrDialog" class="topbar-dialog" aria-labelledby="qrTitle"><header><h2 id="qrTitle">Stack It Up links</h2><button id="qrClose" type="button">Close</button></header><div class="qr-links">
@@ -44,7 +45,7 @@
 
     <main class="explorer-active">
       <header class="topbar">
-        <div class="brand"><button id="qrOpen" class="topbar-icon brand-icon" type="button" aria-label="App and repository QR codes" aria-haspopup="dialog" title="App and repository QR codes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h-3zM18 18h3v3h-3zM12 3v9H3m9 3v6m3-9h6m0 3v2"/></svg></button><span>Stack It Up</span></div>
+        <div class="brand"><button id="qrOpen" class="topbar-icon brand-icon" type="button" aria-label="App and repository QR codes" aria-haspopup="dialog" title="App and repository QR codes"><img src="./images/app-icon.svg" alt="" width="38" height="38" /></button><span>Stack It Up</span></div>
         <div class="screen-picker">
           <button id="screenSelect" type="button" aria-expanded="false" aria-controls="screenMenu">Explorer <span aria-hidden="true">▾</span></button>
           <nav id="screenMenu" aria-label="Screens" hidden>
@@ -309,6 +310,16 @@
           <button id="packingGyroReset" type="button" disabled>Gyro Reset</button>
           <button id="solverTurnTarget" type="button" aria-pressed="false">Turns: Start Cube</button>
         </div>
+        <section id="catalogRecovery" hidden aria-labelledby="catalogTitle">
+          <div class="startup-card">
+            <h2 id="catalogTitle">Packing data unavailable</h2>
+            <p>Explorer and Solver need the local catalog. You can still play either game.</p>
+            <p id="catalogError" role="alert"></p>
+            <button type="button" id="retryCatalog" class="primary">Retry loading packings</button>
+            <button type="button" id="catalogPlayGame">Stack It Up Game</button>
+            <button type="button" id="catalogPlayFree">Free Placement Game</button>
+          </div>
+        </section>
         <div id="explorer" aria-label="Tetromino packing explorer"></div>
       </section>
     </main>

@@ -7,25 +7,29 @@ const bytes=readFileSync(new URL('../target/wasm32-unknown-unknown/release/cube_
 const engine=adaptTransport((await WebAssembly.instantiate(bytes)).instance.exports);
 engine.game_init(123);
 let busy=false,starting=false,locked=false,release;
-const busyChanges=[],presentations=[],notifications=[];
+const busyChanges=[],presentations=[],notifications=[],checkpoints=[];
 const effects={
  turn:{present:transaction=>{presentations.push(transaction);return new Promise(resolve=>{release=resolve;});},settled:()=>notifications.push('settled'),complete:()=>notifications.push('complete'),locked:()=>notifications.push('locked')},
  hold:{},choose:{},lock:{},core:{},debug:{},replay:{},undo:()=>notifications.push('undo'),
 };
 const controller=createGameController({engine:()=>engine,state:()=>engine.snapshot(),isBusy:()=>busy,isStarting:()=>starting,isLockMode:()=>locked,
- setBusy:value=>{busy=value;busyChanges.push(value);},copyState:s=>s.slice(),effects});
+ onCommit:()=>checkpoints.push(engine.exportState()),setBusy:value=>{busy=value;busyChanges.push(value);},copyState:s=>s.slice(),effects});
 const before=engine.exportState();
 const first=controller.play(0,.4);
 assert(controller.running);assert(busy);assert.equal(presentations[0].fromT,.4);
 const committed=engine.exportState();assert.notDeepEqual(committed,before);
+assert.deepEqual(checkpoints,[committed], 'state persisted while presentation is still pending');
 assert.equal(await controller.play(1),false);assert.equal(await controller.hold(),false);assert.equal(controller.undo(),false);
 assert.deepEqual(engine.exportState(),committed,'overlapping commands cannot mutate the committed turn');
+assert.equal(checkpoints.length,1, "rejected commands must not save");
 release();assert.equal(await first,true);assert(!busy);assert(!controller.running);
 assert.deepEqual(busyChanges,[true,false]);assert.deepEqual(notifications,['settled','complete']);
 assert(controller.undo());assert.deepEqual(engine.exportState(),before);
+assert.deepEqual(checkpoints,[committed,before], "Undo must commit too");
 // Presentation failure releases ownership without pretending the committed move rolled back.
 effects.turn.present=async()=>{throw Error('animation failed');};
 await assert.rejects(controller.play(0),/animation failed/);assert(!busy);assert(!controller.running);
+assert.deepEqual(checkpoints.at(-1),engine.exportState(), 'an interrupted animation keeps the accepted move');
 assert(controller.undo());assert.deepEqual(engine.exportState(),before);
 starting=true;assert.equal(await controller.play(0),false);assert.equal(await controller.debugPiece(0,1),false);assert.equal(controller.undo(),false);starting=false;
 locked=true;assert.equal(await controller.play(0),false);assert.equal(notifications.at(-1),'locked');locked=false;

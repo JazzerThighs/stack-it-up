@@ -22,6 +22,11 @@ export async function mountExplorer(host, onProgress) {
     const { initializeExplorer } = await import('./script.js');
     root.getElementById('settingsPanel').remove();
     const explorer = await initializeExplorer(root,{sharedSettings:true,onProgress,dataset:new URLSearchParams(globalThis.location?.search || "").get("packings")==="classic"?"classic":undefined});
+    host.views = explorer.views;
+    host.disposeExplorer = () => {
+      explorer.views.dispose();
+      explorer.client.dispose();
+    };
     host.physicalTurnTarget = (screen, useTarget) => explorer.views.physicalTurnTarget(screen, useTarget);
     host.selectScreen=async screen=>{
       const mode=screen==='solver'?'practice':'family';
@@ -30,8 +35,8 @@ export async function mountExplorer(host, onProgress) {
     return explorer;
   })().catch(error => {
     host.explorerReady = null;
-    if (host.shadowRoot) host.shadowRoot.textContent = error.message + ". Switch back to the game and retry.";
-    host.textContent = error.message + '. Switch back to the game and retry.';
+    if (host.shadowRoot) host.shadowRoot.textContent = error.message;
+    host.textContent = error.message;
     throw error;
   });
   return host.explorerReady;

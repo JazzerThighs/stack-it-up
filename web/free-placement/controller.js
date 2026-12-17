@@ -1,66 +1,59 @@
 import {viewport} from '../ui/viewport-preferences.js';
 import {pieces} from '../engine/pieces.js';
-import {createRandomizer} from './randomizer.js';
+import {createFreeSession} from './session.js';
 import {bindFreeRules} from './settings.js';
 import {createAnimations,copyState} from '../ui/animations.js';
 import {applyStackShapeEvent} from '../engine/stack-shapes.js';
 import {S,SNAPSHOT_WORDS} from '../engine/snapshot.js';
-import {pieceCells,centroid} from './gesture-pose.js';
-import {IDENTITY,composeRotation} from '../render/transforms.js';
+import {IDENTITY} from '../render/transforms.js';
 import {Renderer} from '../render/renderer.js';
 import {createPieceHud} from '../ui/piece-hud.js';
 import {createGameFacemaps} from '../ui/face-map.js';
 import {subscribeViewAppearance} from '../ui/view-appearance.js';
 import {bindOrbitToggle} from '../input/orbit-settings.js';
 import {bindPieceGestures} from './gestures.js';
-import {resolveSpawn} from './spawn.js';
 import {transform} from './pose.js';
 
-
+const saveNotices={
+  restored:'Saved game restored.',
+  recovered:'Recovered the previous save.',
+  unavailable:'Changes won’t be saved. Storage is unavailable.',
+  unsaved:'Changes not saved. Check available storage.',
+  damaged:'Save damaged. Select New game to resume saving.',
+  newer:'Newer save protected. Changes won’t be saved.',
+  oversize:'Save too large. Changes won’t be saved.',
+  changed:'Save changed elsewhere. Reopen to load it.'
+};
 
 export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
-  let board, piece, mask, occupied, queue, placed, clears, held, holdUsed, autoHeld, over;
-  let state, hud, maps, drawPiece, resolving=false;
-  const settings=bindFreeRules($,()=>{if(state)dealQueue();});
+  let session, state, hud, maps, resolving=false;
+  const settings=bindFreeRules($,redeal=>{
+    session?.rulesChanged(redeal);
+    if(state && !resolving)render();
+  });
+  // Restore the rules even if another screen opens first. A fresh profile
+  // does not draw its first queue or allocate views until this game is shown.
+  function prepare() {
+    session??=createFreeSession(context.engine,settings);
+  }
   const controls = [];
   let cancelGesture;
   const scene = Object.create(context, {
     state: {get:()=>state},
+    visible: {get:()=>context.freeVisible},
     busy: {value:true}, // Skip Rubik's turn hints and arrows.
     lockMode: {value:false},
     attachedNodes: {value:[]}
   });
 
-  const {animate}=createAnimations(Object.create(scene,{renderers:{value:views}}));
-  function dealQueue() {
-    drawPiece=createRandomizer(settings.pool(),settings.values.randomizer);
-    queue=Array.from({length:5},drawPiece);
-    if (piece) refreshHud();
-  }
-  function takeNext() {
-    queue.push(drawPiece());
-    return queue.shift();
-  }
-  function spawn(next) {
-    occupied = board.reduce((bits,id,i)=>id ? bits | (1<<i) : bits,0);
-    const result=resolveSpawn(next,occupied,held,takeNext);
-    piece=pieces[result.id-1];
-    mask=result.mask;
-    const center=mask?centroid(pieceCells(mask)):null;
-    state.patternPose=center?{center,origin:center,rotation:IDENTITY}:null;
-    held=result.held;
-    autoHeld=result.swapped;
-    if (autoHeld) holdUsed=true;
-    over = !mask;
-  }
-  function movePiece(next,rotation){
-    const prior=state.patternPose;
-    state.patternPose={origin:prior.origin,center:centroid(pieceCells(next)),rotation:composeRotation(rotation,prior.rotation)};
-    mask=next;
-    render();
+  const {animate,finish}=createAnimations(Object.create(scene,{renderers:{value:views}}));
+  function movePiece(next,rotation) {
+    if(!resolving && session.move(next,rotation))render();
   }
   function refreshHud() {
-    hud.refresh(piece.id, held || 0, queue);
+    const {piece:id,held,queue,holdUsed,over}=session.game;
+    const piece=pieces[id-1];
+    hud.refresh(piece.id,held || 0,queue);
     $('freeTarget').setAttribute('aria-label',piece.name+' tetromino');
     $('freeHoldStatus').textContent = holdUsed ? 'After placement' : held ? 'Swap' : 'Empty';
     $('freeHoldPiece').disabled = resolving || over || holdUsed;
@@ -68,6 +61,18 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   }
   function render(boardChanged=false) {
     cancelGesture?.();
+    const {piece:id,mask,held,holdUsed,autoHeld,over,placed,clears,occupied,queue,
+      board,ids,stackShapes,patternPose}=session.game;
+    const piece=pieces[id-1];
+    state.set(board,S.BOARD);
+    state.set(ids,S.IDS);
+    state.set(queue,S.QUEUE);
+    state[S.HELD]=held || 0;
+    state[S.HOLD_USED]=Number(holdUsed);
+    state[S.PIECES]=placed;
+    state[S.CLEARS]=clears;
+    state.stackShapes=stackShapes;
+    state.patternPose=patternPose;
     state[S.PIECE]=piece.id;
     state[S.ACTIVE]=mask;
     state[S.OVER]=Number(over);
@@ -80,7 +85,9 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     const notice=autoHeld ? 'Held '+pieces[held-1].name+'. ' : '';
     $('freeStatus').textContent=over ? notice+'Top out. No placement fits the '+piece.name+' piece.'
       : mask & occupied ? 'Overlap. Move or rotate the piece.' : notice+'Ready to place.';
-    for (const {button,axis,sign,rotate} of controls) button.disabled=over || !transform(mask,axis,sign,rotate);
+    const noticeText=saveNotices[session.status];
+    if(noticeText)$('freeStatus').textContent+=' '+noticeText;
+    for (const {button,axis,sign,rotate} of controls) button.disabled=resolving || over || !transform(mask,axis,sign,rotate);
     for (const r of views) {
       r.setState(state);
       if (boardChanged) r.setMesh(new Float32Array());
@@ -88,37 +95,25 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     maps(state);
     context.invalidate();
   }
-  function start() {
-    context.engine.resetFreeGame();
-    board=new Uint32Array(27);
-    state=new Uint32Array(SNAPSHOT_WORDS);
-    state.set(context.state.subarray(S.FACE_CELLS,S.FACE_CELLS+54),S.FACE_CELLS);
-    state.freePlacement=true;
-    state.stackShapes=Array(27).fill(null);
-    held=null;
-    holdUsed=false;
-    placed=clears=0;
-    dealQueue();
-    spawn(takeNext());
+  function newGame() {
+    if(resolving)return;
+    if(session.status==='damaged') {
+      if(!confirm('Start a new Free Placement game and resume saving? The damaged save cannot be loaded.'))return;
+    } else if(!session.game.over && session.game.placed && !confirm('Start a new Free Placement Game?'))return;
+    session.start(true);
     render(true);
   }
   function hold() {
-    if (resolving || over || holdUsed) return;
-    const next=held || takeNext();
-    held=piece.id;
-    holdUsed=true;
-    spawn(next);
-    render();
+    if(!resolving && session.hold())render();
   }
   async function place() {
-    if (resolving || over || mask & occupied) return;
+    if(resolving)return;
     cancelGesture();
-    const result=context.engine.placeFreePiece(piece.id,mask,settings.rules(),settings.values.freeSliceGravity);
-    if (!result) return;
-    // Preserve each cubie's original mesh segment through clears and gravity.
-    const before=state.stackShapes.slice(),source={mask};
-    for(let i=0;i<27;i++) if(mask & (1<<i)) before[i]={source,origin:i,rotation:IDENTITY,patternPose:state.patternPose};
-    const events=context.engine.freeEvents();
+    // The completed position, next spawn and Hold are saved synchronously.
+    // Only the copied pre-placement frame and event trace drive the animation.
+    const transition=session.place();
+    if(!transition)return;
+    const {before,events,piece,mask,placement}=transition;
     try {
       if (events.length && context.animations.checked) {
         resolving=true;
@@ -127,13 +122,13 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
         let from=copyState(state);
         from[S.ACTIVE]=0;
         for(let i=0;i<27;i++) if(mask & (1<<i)) {
-          from[i]=piece.id;
-          from[S.IDS+i]=placed+1;
+          from[i]=piece;
+          from[S.IDS+i]=placement;
         }
         let shapes={stack:before,floating:Array(27).fill(null)};
         from.stackShapes=shapes.stack;
         for(const event of events) {
-          if ($('freePage').hidden || !context.animations.checked) break;
+          if (scene.visible === false || $('freePage').hidden || !context.animations.checked) break;
           shapes=applyStackShapeEvent(shapes,event);
           const to=copyState(from);
           to.set(event.board,S.BOARD);
@@ -151,14 +146,6 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     } finally {
       resolving=false;
       $('freeNew').disabled=false;
-      board=result.slice(0,27);
-      state.set(board,S.BOARD);
-      state.set(result.subarray(28,55),S.IDS);
-      state.stackShapes=Array.from(board,(id,i)=>id ? before[result[55+i]] : null);
-      clears=result[27];
-      placed++;
-      holdUsed=false;
-      spawn(takeNext());
       render(true);
     }
   }
@@ -176,6 +163,8 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
   function show() {
     if (!context.engine || !context.state) return;
     if (state) {layout();return;}
+    prepare();
+    if(!session.game)session.start();
     hud=createPieceHud(id=>$('free'+id[0].toUpperCase()+id.slice(1)));
     maps=createGameFacemaps([$('freeLayers')]);
     for (const [canvas,labels,stack] of [['freeBoard','freeLabels',false],['freeStack','freeStackLabels',true]]) {
@@ -193,6 +182,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
         button.textContent=letter+(sign<0?'−':'+');
         button.setAttribute('aria-label',(rotate?'Rotate ':'Move ')+letter+(sign<0?' negative':' positive'));
         button.onclick=()=>{
+          const {mask,over}=session.game;
           const next=transform(mask,axis,sign,rotate);
           if (!resolving && !over && next) {
             const rotation=IDENTITY.slice();
@@ -209,14 +199,14 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
       }
     }
     cancelGesture=bindPieceGestures(views[0],{
-      getMask:()=>mask,getOccupied:()=>occupied,canDrag:()=>!over && !resolving && Boolean(mask),
+      getMask:()=>session.game.mask,getOccupied:()=>session.game.occupied,
+      canDrag:()=>!session.game.over && !resolving && Boolean(session.game.mask),
       invalidate:context.invalidate,animations:context.animations,toggle:$('freeDragMode'),
       commit:movePiece
     });
-    new MutationObserver(()=>{if($('freePage').hidden) cancelGesture();}).observe($('freePage'),{attributes:true,attributeFilter:['hidden']});
     $('freeHoldPiece').onclick=hold;
     $('freePlace').onclick=place;
-    $('freeNew').onclick=()=>{if(over || !placed || confirm('Start a new Free Placement Game?')) start();};
+    $('freeNew').onclick=newGame;
     bindOrbitToggle($('freeOrbitToggle'));
     $('freeResetView').onclick=()=>{views.forEach(r=>r.resetView());context.invalidate();};
     $('freeSplit').onclick=()=>{
@@ -225,7 +215,7 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     };
     $('freeMapToggle').onclick=()=> $('toggleFacemaps').click();
     document.addEventListener('keydown',e=>{
-      if ($('freePage').hidden || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select,[contenteditable]')) return;
+      if (scene.visible === false || $('freePage').hidden || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select,[contenteditable]')) return;
       if (e.key.toLowerCase()==='c') {e.preventDefault();hold();}
     });
     const resize=new ResizeObserver(()=>{
@@ -239,10 +229,24 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     resize.observe($('freeTools'));
     subscribeViewAppearance(()=>{refreshHud();maps(state);});
     layout();
-    start();
+    state=new Uint32Array(SNAPSHOT_WORDS);
+    state.set(context.state.subarray(S.FACE_CELLS,S.FACE_CELLS+54),S.FACE_CELLS);
+    state.freePlacement=true;
+    render(true);
   }
-  return {show,layout,printState(){
+  function pause() {
+    if(session?.status==='unsaved') {
+      session.flush();
+      if(state && !resolving && session.status==='saved')render();
+    }
+    cancelGesture?.();
+    views.forEach(view => view.cancelDrag?.());
+    finish();
+  }
+  return {prepare,show,layout,pause,
+    cancelGesture:()=>cancelGesture?.() || views.some(view=>view.cancelDrag?.()),
+    printState(){
     if(resolving || !state)throw Error('Finish the current Free Placement move before exporting.');
     return state;
-  },draw(){views.forEach(v=>v.draw());},animating:()=>Boolean(mask && !over)};
+  },draw(){views.forEach(v=>v.draw());},animating:()=>Boolean(session?.game?.mask)};
 }

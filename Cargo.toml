@@ -20,6 +20,7 @@ strip = true
 
 [workspace]
 members = ["crates/puzzle-core"]
+exclude = ["src-tauri"]
 resolver = "3"
 
 [dependencies]

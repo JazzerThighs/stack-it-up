@@ -1,0 +1,31 @@
+name: Standalone validation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Prepare Rust and WebAssembly
+        run: |
+          rustup toolchain install 1.91.1 --profile minimal --target wasm32-unknown-unknown
+          rustup override set 1.91.1
+      - run: npm ci --ignore-scripts
+      - run: node tools/check-conflicts.mjs
+      - run: npm run app:icons
+      - run: npm test
+      - run: node tests/explorer-explode.mjs
+      - run: npm run test:app
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+      - run: npm run app:build -- --debug

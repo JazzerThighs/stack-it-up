@@ -1,0 +1,14 @@
+/target/
+/gen/schemas/
+/icons/
+
+# Android machine paths, build products and signing credentials
+/gen/android/local.properties
+/gen/android/.gradle/
+/gen/android/**/build/
+/gen/android/**/.cxx/
+/gen/android/**/jniLibs/
+/gen/android/**/key.properties
+/gen/android/**/keystore.properties
+*.keystore
+*.jks
