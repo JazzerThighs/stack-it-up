@@ -1,3 +1,4 @@
+import {bindHostLinks,bindPackingReference} from '../platform/documents.js';
 import {bindPrintKit} from './print-kit/menu.js';
 import {captureExplorerPrint} from './print-kit/snapshot.js';
 import {startupDefaults} from '../ui/startup-defaults.js';
@@ -59,6 +60,9 @@ export function createExplorerViews({
   function saveDestination(){if(viewController.mode==='practice')save();}
   destination?.addEventListener('click',saveDestination);
   let active = !sharedSettings;
+  let visibleMode='catalog';
+  const visible=id=>active && (id==='familyExploreCube' ? visibleMode==='family' :
+    id==='practiceLeft'||id==='practiceRight' ? visibleMode==='practice' : visibleMode==='catalog');
   const familyMaps = createFamilyFacemaps($, mapCoordinates, () => cubes.get('familyExploreCube'));
   function display(view,id){const [pieces,size]=viewPreferences[id]||['practiceTargetPieces','practiceTargetSize'];view.displayId=id;view.assembly=view.lockedAssembly||displaySettings[pieces];view.individualPieces=view.assembly==='cubies';view.explorationSolids=assemblyUsesSolids(view.assembly);view.connected=true;view.detectionFilters=data.filters?.()||{};view.zoomScale=displaySettings[size]/100;}
   initializeDisplayControls(root,key=>{for(const [id,cube]of cubes){display(cube,id);if(key.endsWith('Pieces'))cube.setState(cube.cells,cube.currentAnimation);cube.invalidate();}});
@@ -107,7 +111,7 @@ export function createExplorerViews({
           if(!changing&&!loadingPair)cameraTimer=setTimeout(view.onCommit,180);
         };
       }
-      view.paused = !active;
+      view.paused = !visible(id);
       view.fitScale = id==='practiceLeft'||id==='practiceRight'?5.2:6.0;
       view.appearance = startupDefaults.explorer.pieceAppearance;
       view.modelShape = startupDefaults.explorer.modelShape;
@@ -324,6 +328,8 @@ export function createExplorerViews({
     cancelPractice:()=>{pairRequests.invalidate();if(practicePlayback.busy)cancelPractice();},
     leaveFamily:()=>familyExplorer.leave?.(),
     show:mode=>{
+      visibleMode=mode;
+      for(const [id,cube] of cubes)cube.setPaused(!visible(id));
       if(!sharedSettings){
         $('familyExploreMode').checked=mode==='family';
         $('practiceMode').checked=mode==='practice';
@@ -384,6 +390,8 @@ export function createExplorerViews({
   }
   if(!sharedSettings){
     bindPrintKit(root,capturePrintKit);
+    bindHostLinks(root);
+    bindPackingReference(root,()=>familyExplorer.source||selected);
     const button=$('familyExportModel');
     button.onclick=async()=>{button.disabled=true;try{await familyExplorer.exportModel(root);}finally{button.disabled=false;}};
   }
@@ -422,11 +430,7 @@ export function createExplorerViews({
   function setActive(value) {
     if (active === value) return;
     active = value;
-    for (const cube of cubes.values()) {
-      cube.paused = !active;
-      if (active) cube.invalidate();
-      else cube.cancelDrag?.();
-    }
+    for(const [id,cube] of cubes)cube.setPaused(!visible(id));
     if (!active) {
       pairRequests.invalidate();
       data.cancelQuery?.();
@@ -457,7 +461,7 @@ export function createExplorerViews({
   }
   return { setActive, dispose,save,
     cancelGesture:()=>[...cubes.values()].some(cube=>cube.cancelDrag?.()),
-    get mode(){return viewController.mode;},selectMode(mode){if(changing||mode!==viewController.mode)return selectMode(mode);},capturePrintKit,exportModel:familyExplorer.exportModel,physicalTurnTarget, showCube, showPieces, hide, navigate, refreshColors(){
+    get mode(){return viewController.mode;},selectMode(mode){if(changing||mode!==viewController.mode)return selectMode(mode);},capturePrintKit,exportModel:familyExplorer.exportModel,get packingSource(){return familyExplorer.source||selected;},physicalTurnTarget, showCube, showPieces, hide, navigate, refreshColors(){
     familyExplorer.refreshColors();
     if(sourcePacking&&targetPacking) {
       const pair=practicePair(data.presentation(sourcePacking).packing,data.presentation(targetPacking).packing);

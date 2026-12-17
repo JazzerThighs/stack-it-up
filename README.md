@@ -4,7 +4,11 @@ Stack It Up is an offline puzzle app. One codebase, `stack-it-up-app`, serves **
 
 The installed version opens Family Explorer on first launch and remembers the last screen that opened successfully. Each of the four screens restores its own position when local storage is available. If the packing catalog cannot load, choose **Retry loading packings** or open either game.
 
-**New in 0.1.4** — [Family Explorer and Solver](docs/EXPLORER.md#resume-a-packing) reopen with their own positions, cameras and filters. Explorer retains the locked starter and Explode constraints. Solver retains both endpoints and the turn destination. See the [restart checks](tests/app/DEVICE_CHECKS.md#packing-recovery-in-014).
+**New in 0.1.7** — Windows and Android previews include [native file pickers](STANDALONE.md#files-and-sharing), Android sharing and [GAN 16 ui input](docs/BLUETOOTH.md). Recorded GAN traffic passes replay. Hardware checks remain open on both platforms.
+
+**Performance in 0.1.6** — [Device performance](STANDALONE.md#device-performance) adds local quality controls, live session measurements and a repeatable offline benchmark. Inactive packing views release their geometry workers while keeping their positions and uploaded meshes.
+
+**Saves in 0.1.5** — The installed app keeps two native save generations. [Backup & restore](STANDALONE.md#backup-and-restore) transfers settings and saved positions across all four modes. See the [upgrade checks](tests/app/DEVICE_CHECKS.md#native-profiles-in-015) for what still needs testing on a device.
 
 The 0.1.0 previews passed the [portable Windows test](tests/app/DEVICE_CHECKS.md#windows-portable-game) and the [Android phone check](tests/app/DEVICE_CHECKS.md#android-phone). The user also reported success with [Android 0.1.1](tests/app/DEVICE_CHECKS.md#check-the-011-update). Version 0.1.2 uses the cube from **family 2570, line 1597286** as its logo. Tap the cube beside the title to open the QR codes. See the [logo checks](tests/app/DEVICE_CHECKS.md#check-the-012-logo). The Windows installer still needs its own offline test.
 

@@ -1,3 +1,4 @@
+import {quality} from '../platform/quality.js';
 import {getViewAppearance,hasViewAppearance,withViewAppearance,appearanceViewFor} from '../ui/view-appearance.js';
 import {createGeometryPreparation} from '../workers/geometry-preparation.js';
 import {WorkerGeometry,partitionKey} from './worker-geometry.js';
@@ -32,7 +33,7 @@ import { PALETTE, NOTATION, turn } from "./model.js";
 export class PackingCube extends Renderer {
   constructor(
     host,
-    { readOnly = false, onChange = () => {}, onAvailabilityChange = () => {}, controls = true, leadingControls = [] } = {},
+    { readOnly = false, onChange = () => {}, onAvailabilityChange = () => {}, controls = true, leadingControls = [], observeContext } = {},
   ) {
     const canvas = document.createElement("canvas"),
       labels = document.createElement("canvas");
@@ -59,6 +60,7 @@ export class PackingCube extends Renderer {
       invalidate: () => view?.invalidate(),
     };
     super(canvas, labels, {
+      observeContext,
       onOrbit: (dx, dy, orientation) => {
         if(orientation)view.orientation=orientation.slice();
         else if(controlSettings.freeOrbit)view.orbit(dx,dy);
@@ -383,6 +385,20 @@ export class PackingCube extends Renderer {
   isVisible() {
     return !this.paused && !this.destroyed && !document.hidden && !document.getElementById("explorerPage")?.hidden;
   }
+  setPaused(value) {
+    if(this.paused===value)return;
+    this.paused=value;
+    if(value){
+      this.cancelDrag?.();
+      if(this.pendingFrame)globalThis.cancelAnimationFrame?.(this.pendingFrame);
+      if(this.shaderFrame)globalThis.cancelAnimationFrame?.(this.shaderFrame);
+      this.pendingFrame=this.shaderFrame=0;
+      this.geometry?.suspend();
+    }else{
+      this.geometry?.resume();
+      this.invalidate();
+    }
+  }
   invalidate() {
     if (!this.isVisible()) return;
     if (this.pendingFrame) return;
@@ -399,7 +415,7 @@ export class PackingCube extends Renderer {
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const gl = this.gl,
-      dpr = Math.min(devicePixelRatio || 1, 2),
+      dpr = quality.pixelRatio,
       w = Math.round(rect.width * dpr),
       h = Math.round(rect.height * dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -477,6 +493,7 @@ export class PackingCube extends Renderer {
       this.gl.deleteVertexArray(value.vao);
     }
     this.buffers.clear();
+    this.outlineMask?.destroy();
     this.asciiPass?.destroy();
     this.ditherPass?.destroy();
     this.viewEffectsPass?.destroy();

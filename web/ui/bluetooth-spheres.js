@@ -1,3 +1,4 @@
+import {quality} from '../platform/quality.js';
 import {axisAngle, identity, matrix, multiply} from '../input/orbit-math.js';
 
 export const layerColors={raw:'#58c8ff',calibrated:'#ffb562',neutral:'#83e4a7',displayed:'#ecefff',gesture:'#d998ff'};
@@ -15,7 +16,7 @@ function onCircle(axis,t,angle,sign=1){
 export function drawSpheres(canvas,state,settings,visible,yaw,pitch){
   const size=Math.round(canvas.clientWidth);
   if(!size)return;
-  const ratio=Math.min(globalThis.devicePixelRatio||1,2);
+  const ratio=quality.pixelRatio;
   const height=canvas.clientHeight;
   if(canvas.width!==Math.round(size*ratio) || canvas.height!==Math.round(height*ratio)){
     canvas.width=Math.round(size*ratio);canvas.height=Math.round(height*ratio);

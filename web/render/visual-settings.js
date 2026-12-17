@@ -1,7 +1,8 @@
+import {appStorage} from '../platform/storage.js';
 import {appearanceSchema} from '../ui/appearance-schema.js';
 import {createSettingsStore} from '../ui/settings-store.js';
 export const visualSpecs=appearanceSchema.fields;
-let storage;try{storage=globalThis.localStorage;}catch{}
+let storage;try{storage=appStorage();}catch{}
 const store=createSettingsStore(appearanceSchema,storage);
 export const visualSettings=store.values;
 export const setVisualSetting=store.set;

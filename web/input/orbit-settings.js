@@ -1,7 +1,8 @@
+import {appStorage} from '../platform/storage.js';
 import {orbitSchema} from '../ui/orbit-schema.js';
 import {createSettingsStore} from '../ui/settings-store.js';
 export const orbitSpecs=orbitSchema.fields;
-let storage;try{storage=globalThis.localStorage;}catch{}
+let storage;try{storage=appStorage();}catch{}
 const store=createSettingsStore(orbitSchema,storage);
 export const orbitSettings=store.values;
 const debugListeners=new Set();

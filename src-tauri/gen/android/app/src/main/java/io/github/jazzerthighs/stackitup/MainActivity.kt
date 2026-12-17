@@ -1,6 +1,11 @@
 package io.github.jazzerthighs.stackitup
 
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import androidx.annotation.Keep
+import org.json.JSONObject
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
@@ -10,6 +15,22 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  // Called by the private Rust command only while measuring performance.
+  @Keep
+  fun performanceSample(): String {
+    val power = getSystemService(POWER_SERVICE) as PowerManager
+    val battery = getSystemService(BATTERY_SERVICE) as BatteryManager
+    return JSONObject().apply {
+      put("model", Build.MODEL)
+      put("os", "Android " + Build.VERSION.RELEASE)
+      put("powerSaver", power.isPowerSaveMode)
+      if (Build.VERSION.SDK_INT >= 23) put("charging", battery.isCharging)
+      val percent = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+      if (percent in 0..100) put("batteryPercent", percent)
+      if (Build.VERSION.SDK_INT >= 29) put("thermalStatus", power.currentThermalStatus)
+    }.toString()
+  }
+
   private var gameView: WebView? = null
   private val back = object : OnBackPressedCallback(true) {
     override fun handleOnBackPressed() {

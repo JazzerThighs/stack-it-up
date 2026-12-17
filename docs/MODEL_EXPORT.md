@@ -1,8 +1,12 @@
 # 3D model export
 
-Open **Settings → Family Explorer & Solver → Export 3D model**. In standalone Explorer use **Settings → Export 3D model**. Finish turns and playback first. The two downloads share the width and spacing inputs but capture different objects.
+Open **Settings → Family Explorer & Solver → Export 3D model**. In standalone Explorer use **Settings → Export 3D model**. Finish turns and playback first. The exports share the width and spacing inputs but capture different objects.
 
-| Download | Source | Width in the editor | Layout |
+Windows uses **Save**. Android uses **Save or share**. The browser labels these actions **Download**. Leave the extension in place. During a large native transfer, use **Cancel** in the preparation status or dismiss the system picker. Wait for **File saved** before opening the destination. The Android sharing message only confirms that the chooser opened. A failed save can be retried without changing the cube.
+
+**Copy packing reference** gives the source family and line. It identifies the starting packing even when a GLB captures a turned view. For exact in-progress positions use **Backup & restore**.
+
+| Browser button | Source | Width in the editor | Layout |
 | --- | --- | --- | --- |
 | **Download Family Explorer GLB** | The loaded central Family Explorer cube, even when invoked from another screen | 0.1–10,000 mm, default 60 | Assembled cube or **Spread pieces on floor (3D printing)** |
 | **Download printable cube (.3mf)** | The current game, central family cube, selected Solver endpoint or active standalone catalog cube | 54–90 mm, default 60 | 27 mechanical parts on a build plate |
@@ -13,7 +17,7 @@ Open **Settings → Family Explorer & Solver → Export 3D model**. In standalon
 
 1. Open [Family Explorer](EXPLORER.md), load the desired packing and arrange the cube. Use [Lock Shapes](RetainedShapes.md) before turning to retain the starter's cuts. Wait for pending geometry. If preparation fails, retry graphics before exporting.
 2. Choose the nominal width of the three-cell grid. The assembled GLB uses glTF metres and centers the grid at the origin. Gaps and rounded surfaces can reduce the actual bounds.
-3. Choose the layout and download. The spread option rotates each group to a supporting surface, puts its lowest point at Y = 0 and arranges the groups in rows. Disconnected fragments of the same physical piece stay together.
+3. Choose the layout and save. The spread option rotates each group to a supporting surface, puts its lowest point at Y = 0 and arranges the groups in rows. Disconnected fragments of the same physical piece stay together.
 4. Check the filename against the starter. Family and line refer to the loaded **source**. The exported cells reflect the current position after turns, which may have a different **Detected** record or none at all.
 
 The glTF 2.0 binary contains triangle positions, normalized normals, linear vertex colors and an opaque nonmetallic material. Named objects group primitives by physical piece ID. Extras are named by cell. Metadata records layout, scale, cells, provenance, assembly and appearance. Selecting the spread layout preserves the display surfaces. Check for disconnected or touching solids, thin walls and any need for welding or supports before using them in manufacturing.

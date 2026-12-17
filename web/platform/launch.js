@@ -1,3 +1,4 @@
+import {appStorage} from './storage.js';
 // URL routes are shared with the browser. Only installed editions remember a screen.
 const screens = new Map([
   ['#explorer', 'explorer'], ['#solver', 'solver'],
@@ -9,7 +10,7 @@ const key = 'stack-it-up.last-screen.v1';
 export function createLaunchPreference({
   installed = globalThis.isTauri === true,
   location = globalThis.location,
-  storage = () => globalThis.localStorage,
+  storage = () => appStorage(),
 } = {}) {
   function initial() {
     const route = screens.get(location?.hash);

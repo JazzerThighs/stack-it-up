@@ -1,3 +1,4 @@
+import {runtime} from '../performance/runtime.js';
 export function createForecast({enabled, status, targets, onWitness = () => {}}) {
   let worker, timer, previous, generation = 0;
   const clear = () => targets.forEach(el => {
@@ -5,8 +6,12 @@ export function createForecast({enabled, status, targets, onWitness = () => {}})
     el.removeAttribute?.('data-forecast');
     el.removeAttribute?.('title');
   });
+  function release(){
+    if(!worker)return;
+    worker.terminate();worker=null;runtime.worker('forecast',-1);
+  }
   function stop() {
-    generation++; clearTimeout(timer); worker?.terminate(); worker = null;
+    generation++; clearTimeout(timer); release();
     clear(); previous = null; status.textContent = ''; onWitness(null);
   }
   return {
@@ -21,11 +26,12 @@ export function createForecast({enabled, status, targets, onWitness = () => {}})
       timer = setTimeout(() => {
         if (typeof Worker === 'undefined') { status.textContent = 'Queue analysis unavailable.'; return; }
         worker = new Worker(new URL('../engine/forecast-worker.js', import.meta.url), {type:'module'});
+        runtime.worker('forecast',1);
         worker.onmessage = ({data}) => {
           if (token !== generation) return;
           if (data.status === 'checking') return;
           if (data.status === 'error') console.error('Queue forecast:', data.message);
-          worker?.terminate(); worker = null;
+          release();
           if (data.status === 'safe') { status.textContent = `Verified path: ${data.steps.length} actions through the shown queue.`; onWitness({initial:words, ...data}); return; }
           if (data.status === 'blocked') {
             const target = targets[data.longest];
@@ -37,7 +43,7 @@ export function createForecast({enabled, status, targets, onWitness = () => {}})
         };
         worker.onerror = () => {
           if (token !== generation) return;
-          worker?.terminate(); worker = null; status.textContent = 'Queue analysis unavailable.';
+          release(); status.textContent = 'Queue analysis unavailable.';
         };
         worker.postMessage({words, horizon:targets.length});
       }, 200);

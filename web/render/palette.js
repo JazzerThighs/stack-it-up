@@ -1,3 +1,4 @@
+import {appStorage} from '../platform/storage.js';
 import {startupDefaults} from '../ui/startup-defaults.js';
 // Piece identity remains separate from display color, including white choices.
 import {pieces} from '../engine/pieces.js';
@@ -8,7 +9,7 @@ if(defaultColors.some(color=>!/^#[0-9a-f]{6}$/i.test(color)))throw Error('Startu
 export const colors = defaultColors.slice();
 const listeners = new Set();
 try {
-  const saved = JSON.parse(globalThis.localStorage?.getItem('stack-it-up.palette') || 'null');
+  const saved = JSON.parse(appStorage()?.getItem('stack-it-up.palette') || 'null');
   if (Array.isArray(saved)) for (let i=1;i<=pieces.length;i++)
     if (/^#[0-9a-f]{6}$/i.test(saved[i])) colors[i] = saved[i];
 } catch { /* Storage may be disabled or contain an older value. */ }
@@ -18,7 +19,7 @@ for (const [id,key] of [...'ymobgr'].entries())
 for (const [id,key] of [[7,'B'],[8,'D'],[9,'F']]) Object.defineProperty(packingPalette,key,{enumerable:true,get:()=>colors[id]});
 export function subscribePalette(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function publish() {
-  try { globalThis.localStorage?.setItem('stack-it-up.palette',JSON.stringify(colors)); } catch {}
+  try { appStorage()?.setItem('stack-it-up.palette',JSON.stringify(colors)); } catch {}
   for (const fn of listeners) fn();
 }
 export function setPieceColor(id, value) {

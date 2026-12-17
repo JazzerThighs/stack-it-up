@@ -25,7 +25,15 @@ export function correctedFace(move,correction) {
   return index+(move>=15?15:0);
 }
 
-export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensitivity=()=>3,gestureTolerance,now,setTimer=setTimeout,cancelTimer=clearTimeout}) {
+export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensitivity=()=>3,gestureTolerance,now:clock,setTimer=setTimeout,cancelTimer=clearTimeout}) {
+  // Native packets may arrive in a burst. Use the capture clock for recognition
+  // during each event, then return to live time for timers and diagnostics.
+  let current;
+  const now=()=>current??clock();
+  function at(time,fn){
+    current=Number.isFinite(time)?time:undefined;
+    try{return fn();}finally{current=undefined;}
+  }
   let pending, timer, lastBurstTime, samples=[];
   const burstLevel=()=>6-wideSensitivity();
   const degreesPerLevel=100;
@@ -90,7 +98,8 @@ export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensiti
   function push(moves,event) {
     const received=now(), window=Math.max(0,Math.min(150,Number(windowMs())||0));
     const wide=event.localTimestamp===null?0:Math.max(0,Math.min(500,Number(wideWindowMs())||0));
-    const next={move:moves[0],received,cube:event.cubeTimestamp,local:event.localTimestamp,
+    const local=event.localTimestamp===null?null:event.capturedAt??event.localTimestamp;
+    const next={move:moves[0],received,cube:event.cubeTimestamp,local,
       poseAtTurn:samples.at(-1)?.q,slice:window,wide,wait:Math.max(window,wide)};
     if(pending && moves.length===1 && window) {
       // Prefer device intervals, including batched delivery. Missing/recovered
@@ -125,5 +134,8 @@ export function createSlicePairing({emit,windowMs,wideWindowMs=()=>0,wideSensiti
         burst:!!pending.wideStart,aligned:!!pending.sliceStart,age:now()-pending.received,
         sliceWindow:pending.slice,wideWindow:pending.wide}};
   }
-  return {push,clear,gyro,diagnostics};
+  return {clear,diagnostics,
+    push:(moves,event)=>at(event.capturedAt,()=>push(moves,event)),
+    gyro:(q,velocity,freshPose,time)=>at(time,()=>gyro(q,velocity,freshPose)),
+  };
 }

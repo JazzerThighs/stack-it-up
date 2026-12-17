@@ -1,3 +1,4 @@
+import {addShareAction} from '../platform/documents.js';
 import {viewport} from './viewport-preferences.js';
 import {openSettingsPage} from './settings-pages.js';
 import {gameplayIds,refreshGameplay,validateGameplay} from './gameplay-settings.js';
@@ -64,6 +65,7 @@ export function initializeSession({model, update, newGame, clearAnimations, isBu
     $("stateDialog").showModal();
   };
   $("stateClose").onclick = () => $("stateDialog").close();
+  addShareAction($("copyState"),()=>$("stateText").value,$("stateStatus"));
   $("copyState").onclick = async () => {
     try { await navigator.clipboard.writeText($("stateText").value); $("stateStatus").textContent = "State copied."; }
     catch { $("stateText").focus(); $("stateText").select(); $("stateStatus").textContent = "Clipboard unavailable. The state is selected; copy it manually."; }

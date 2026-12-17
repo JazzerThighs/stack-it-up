@@ -12,6 +12,11 @@ import {bindGameViewSwitching} from './ui/view-switching.js';
 import {bindNavigation} from './shell/navigation.js';
 import {createScreenHost} from './shell/screens.js';
 import {bindLifecycle} from './platform/lifecycle.js';
+import {profile} from './platform/profile.js';
+import {bindBackup} from './ui/backup.js';
+import {quality} from './platform/quality.js';
+import {runtime} from './performance/runtime.js';
+import {bindPerformance} from './ui/performance.js';
 import {handleBack} from './shell/back.js';
 import {createGameSession} from './game/session.js';
 import {readGameSetup} from './ui/game-setup.js';
@@ -108,7 +113,7 @@ const screens = createScreenHost({
     },
     draw() {
       renderers.forEach(view => view.draw());
-      return !busy && animations.checked && state?.[S.ACTIVE] && !state[S.OVER];
+      return quality.motion && !busy && animations.checked && state?.[S.ACTIVE] && !state[S.OVER];
     },
   },
   free: {
@@ -117,7 +122,7 @@ const screens = createScreenHost({
     pause: () => freeGame.pause(),
     draw() {
       freeGame.draw();
-      return animations.checked && freeGame.animating();
+      return quality.motion && animations.checked && freeGame.animating();
     },
   },
   explorer: packings,
@@ -248,6 +253,7 @@ async function newGame(readControl=$) {
   clearGamePreview();
   const config=readGameSetup(readControl,crypto.getRandomValues(new Uint32Array(1))[0]);
   if(!gameSession.start(config))return;
+  if(readControl!==$)localGame.save(true);
   for (const renderer of renderers) renderer.resetView();
   setLockMode(false);
   update();
@@ -491,6 +497,13 @@ initializeSharedSettings({loadExplorer:()=>mountExplorer($('explorer'),packingPr
   },
 });
 initializeTopbar();
+bindBackup($,()=>{saveLocalGame();$('explorer').views?.save();});
+bindPerformance($,async()=>{
+  if(busy||commands?.running||session?.starting)throw Error('Finish the current move first.');
+  saveLocalGame();
+  $('explorer').views?.save();
+  if(profile && (profile.protected||!await profile.flush()))throw Error('Resolve the save warning before restarting.');
+});
 $('bluetoothOpen').onclick = () => {
   const source = $('gameInputSource');
   if (source.value !== 'bluetooth') {
@@ -542,6 +555,7 @@ async function start() {
   try {
     startupCheck('engine','Loading and validating the Rust/Wasm engine');
     engine = await createEngine();
+    runtime.stamp('engine');
     freeGame.prepare();
     startupCheck('engine','Rust/Wasm engine ready',true);
     startupCheck('graphics','Preparing the active screen');
@@ -565,6 +579,7 @@ async function start() {
     // settle; consumers must not race the setup dialog opening afterward.
     $("engineStatus").textContent = "Ready";
     navigation.ready();
+    runtime.stamp('ready');
   } catch (error) {
     startupError(error);
     $("message").textContent = error.message;
@@ -586,12 +601,15 @@ function stopInput() {
 }
 bindLifecycle({
   pause() {
+    runtime.pause(true);
     saveLocalGame();
     screens.pause();
+    void profile?.flush();
     stopOrbitMotion();
     bluetoothCube.setPaused(true);
   },
   resume() {
+    runtime.pause(false);
     screens.resume();
     bluetoothCube.setPaused(false);
   },
@@ -607,7 +625,7 @@ const navigation=bindNavigation({$,mountExplorer,packingProgress,startupCheck,st
     if (!screens.isActive(screen)) stopInput();
     screens.selecting(screen);
   },
-  selected: screens.selected,
+  selected(screen){runtime.screen(screen);screens.selected(screen);},
   setupGame() {
     if (!engine || !state) return;
     ensureGameViews();

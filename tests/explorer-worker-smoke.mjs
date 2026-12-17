@@ -92,6 +92,29 @@ try {
  cube.modelShape='angular';cube.setState(cube.cells);
  assert(get('familyLockShapes').disabled);assert(get('familyLockColors').disabled);
  assert(await cube.geometry.ready());assert(!get('familyLockShapes').disabled);assert(!get('familyLockColors').disabled);
+ // A hidden board releases Wasm but keeps the last committed buffers. Do
+ // not spin up a replacement worker for a settings edit until the view wakes.
+ const stable=cube.solid.data,workerCount=workers.length;
+ cube.setPaused(true);
+ assert(workers.every(w=>w.terminated));
+ cube.modelShape='jelly';cube.setState(cube.cells);
+ assert.equal(workers.length,workerCount);
+ assert.equal(cube.solid.data,stable);
+ cube.setPaused(false);
+ assert(await cube.geometry.ready());assert.equal(workers.length,workerCount+1);
+ const resumed=cube.solid.data;
+ cube.modelShape='angular';cube.setState(cube.cells);
+ const interrupted=cube.geometry.task;
+ cube.setPaused(true);assert.equal(await interrupted,false);
+ assert.equal(cube.solid.data,resumed);
+ cube.setPaused(false);assert(await cube.geometry.ready());
+ assert.equal(cube.geometry.readyKey,cube.geometry.base.key);
+ const warm=cube.solid.data;
+ cube.geometry.releaseWorker();
+ assert(workers.every(w=>w.terminated));
+ cube.setState(cube.cells);assert(await cube.geometry.ready());
+ assert.equal(cube.solid.data,warm);
+ assert(!cube.geometry.client,'warm scene needs no new worker');
  // Dispose during preparation: late output must not upload into destroyed GL objects.
  cube.modelShape='jelly';cube.setState(cube.cells);const task=cube.geometry.task;cube.destroy();assert.equal(await task,false);assert(workers.every(w=>w.terminated));
  console.log('PASS: explorer uses real geometry worker without UI-thread generation, keeps previous mesh, coalesces settings, prepares motion buffers, supports turn/undo/recovery and disposes pending work (mock WebGL).');

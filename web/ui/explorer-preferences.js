@@ -1,3 +1,4 @@
+import {appStorage} from '../platform/storage.js';
 import {preferenceStorage} from './preference-storage.js';
 import {createSettingsStore} from './settings-store.js';
 import {startupDefaults} from './startup-defaults.js';
@@ -14,7 +15,7 @@ const scalarKeys={
   familyDemoSpeed:'stack-it-up.family-demo.turn-ms',familyDemoSpin:'stack-it-up.family-demo.spin-degrees',
 };
 let storage;
-try{storage=globalThis.localStorage;}catch{}
+try{storage=appStorage();}catch{}
 export const explorerPreferences=createSettingsStore({storageKey:'stack-it-up.explorer-preferences',version:1,fields},preferenceStorage(fields,scalarKeys,storage));
 export function bindExplorerPreferences(root){
   const $=id=>root.getElementById(id),prefs=explorerPreferences;

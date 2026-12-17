@@ -4,7 +4,7 @@ Use `stack-it-up-app` for all new work. Each installed app bundles the four scre
 
 | Target | Current status | Next check |
 | --- | --- | --- |
-| Windows x64 | Portable preview available | [Test packing recovery](tests/app/DEVICE_CHECKS.md#packing-recovery-in-014) and verify the installed profile separately |
+| Windows x64 | Portable preview available | [Try Save As and cube input](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017) and verify the installed profile separately |
 | macOS | Primary desktop target, first bundle pending | [Run a packaged build on a Mac](#macos) |
 | Android arm64 | Debug APK available | [Update the phone preview](#update-the-phone-preview) |
 | iOS | Later phase | Test on an iPhone when that phase begins |
@@ -15,7 +15,10 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 
 | File | Use |
 | --- | --- |
-| `StackItUp-0.1.4.exe` | Current portable game with Family Explorer and Solver recovery. Close earlier copies before launching. The builds share `StackItUpData` when kept side by side. |
+| `StackItUp-0.1.7.exe` | Current portable game with Save As, a backup picker and experimental GAN 16 ui input. Keep it beside your existing `StackItUpData` folder. |
+| `StackItUp-0.1.6.exe` | Earlier portable build with quality controls, session recording and an offline benchmark. Keep the existing `StackItUpData` folder beside it. |
+| `StackItUp-0.1.5.exe` | Earlier portable game with native profiles, preserved piece cuts and backup preview. Keep it next to the existing `StackItUpData` folder. |
+| `StackItUp-0.1.4.exe` | Earlier portable game with Family Explorer and Solver recovery. |
 | `StackItUp-0.1.3.exe` | Earlier portable game with Free Placement recovery. |
 | `StackItUp-0.1.2.exe` | Earlier portable game with the family 2570 cube logo. |
 | `StackItUp-0.1.1.exe` | Earlier portable build with pause, resume and Escape handling. |
@@ -23,12 +26,48 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 | `diagnostics/DeviceChecks.exe` | Run the 0.1.0 device checks in a separate folder, then choose **Open the game**. This debug build uses its own portable profile. |
 | `StackItUp-Setup.exe` | Original 0.1.0 current-user NSIS installer with normal application storage. The installer may need a connection to obtain WebView2 on a machine that lacks it. |
 
-The portable, installed and browser profiles are separate. Use **Share / load state** to move a Stack It Up game. Native smartcube transport, native save and share dialogs and full OS-level recovery remain open. The cube logo opens the QR dialog with links to the legacy site and repository.
+Close earlier copies before launching 0.1.7. The portable, installed and browser profiles are separate. Keep the portable data folder if you move the executable. The cube logo opens the QR dialog with links to the legacy site and repository.
+
+## Device performance
+
+Open **Settings → Device performance** in any mode. The quality choice is local to that device and stays out of backups. The cap affects canvas pixels per CSS pixel. It leaves puzzle geometry, saved appearances, hit testing and model exports unchanged.
+
+| Quality | Maximum scale | Motion |
+| --- | --- | --- |
+| Automatic | 1.5× with a coarse primary pointer, 2× otherwise | Follows the existing settings |
+| Full | 2× | Follows the existing settings |
+| Balanced | 1.5× | Follows the existing settings |
+| Battery saver | 1× | Suspends breathing and animated shader time. Turns and clears keep their normal animation settings. |
+
+**Start recording** closes Settings. Play normally, then reopen **Settings → Performance · Recording** and choose **Stop recording**. Copy or save the JSON before leaving the app. Each canvas has its own draw intervals. A long pause between gestures appears as an idle gap. Compare continuous orbits of equal duration for frame pacing. The recorder samples the host process and power status where available. It never uploads a report.
+
+**Open benchmark** loads an isolated page with a separate catalog and a temporary settings store. It reloads the app, so finish the current move and save any report first. Stack It Up starts a new Undo history on return. Keep the test visible. Select one cycle for a quick check or 15 to compare buffer usage at cycles 10 and 15. Press **Return to app** after saving the report. See [the measurement guide](docs/performance/BROWSER_BENCHMARK.md) for interpretation and [device checks](tests/app/DEVICE_CHECKS.md#device-performance-in-016) for the full circuit.
+
+## Files and sharing
+
+Version 0.1.7 adds Windows Save As and Android's system document picker. Open **Settings → Family Explorer & Solver → Export 3D model** for [GLB and printable 3MF](docs/MODEL_EXPORT.md). Windows opens a save dialog. Android offers **Save as** or **Share** after model preparation. Sharing hands the file to the system chooser. Only the receiving app can confirm delivery. **Copy packing reference** identifies the source line and family, including after turns. Use a backup for the exact turned position.
+
+Save a performance report or backup as JSON through the same picker. On Android, use **Share…** for a game state or a packing reference. Copyable text stays available. The two QR links and optional mechanism schematic open the system browser. These links need connectivity. All model generation, assembly instructions and game logic work offline.
+
+**Cube input** starts in Manual. On the [Bluetooth panel](docs/BLUETOOTH.md), select **Connect** to start discovery. The Windows and Android previews target GAN 16 ui. Physical calibration, permission handling and reconnect still need [device checks](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017). A Mac build and Core Bluetooth support are pending. iPhone support is scheduled later.
+
+## Backup and restore
+
+On its first run, 0.1.5 copies the supported preferences and saves from that installation's WebView. The original records stay in place. Older builds keep reading those earlier records. Changes made in either version after migration do not sync to the other. An existing browser or website profile is separate.
+
+1. Open **Settings → Backup & restore** and choose **Create backup**. The app checks the saved games and packing positions before showing the JSON.
+2. Use **Copy** or **Save JSON**. Keep the backup outside the app's data folder. Reopen the selected file to check it. If the picker or clipboard is unavailable, select the text and copy it manually.
+3. In the destination app, open the same dialog. Paste the complete text or choose **Open file**, then **Preview restore**. Check the date, modes and preference count. Editing the text requires a fresh preview.
+4. Choose **Restore and restart** to replace all preferences and only the positions listed. Any mode absent from the backup keeps its current position. Create a backup of the destination first if you want to undo the replacement later.
+
+A backup includes one verified save for each available mode and the supported preferences, including the last screen when available. Bluetooth address history stays on the original device. Backups are plain text with a checksum and a 2 MiB limit. Browser builds can create and preview backups. Restore requires an installed app with a writable profile. **Share / load state** remains available to move a single Stack It Up puzzle, including from the old website.
+
+The installed app alternates between two verified files in its private profile. If the latest fails verification, the app can reopen the previous one. A warning with **Retry** means recent changes are still in memory. If another window has saved, reopen to load the latest profile. A damaged or newer profile may be protected from writing. Keep those files intact. A sudden stop may lose a change that was still being written.
 
 ## Opening and recovering a session
 
 - **Starting screen.** A fresh install opens Family Explorer. The installed app remembers the last screen that opened successfully when local storage is available. Browser launches keep their existing default. Direct screen links take priority over a stored selection.
-- **Stack It Up.** Accepted commands save before their animations. Undo saves immediately. A restart restores the game with a fresh Undo history.
+- **Stack It Up.** Accepted commands save before their animations. Undo saves immediately. A restart restores the game with a fresh Undo history. Version 0.1.5 also saves the original piece cuts and rotations. Older saves retain only the information they originally recorded.
 - **Free Placement.** Starting with 0.1.3, reopening restores the board, snapped piece, Hold, previews, counters, rules and randomizer. Earlier builds saved only preferences for this mode. A placement saves the complete outcome before any clear animation. If a save fails, the status under the controls warns you. The next action or pause retries a failed write.
 - **Family Explorer and Solver.** Starting with 0.1.4, the app saves separate working positions, cameras, filters and bounded Undo histories. Family retains the locked starter, Reset position and Explode constraints. Solver retains both endpoints, the visible tab and smartcube turn destination. A completed Explode command saves as one action. See [packing recovery](docs/EXPLORER.md#resume-a-packing) for limits and save warnings.
 - **Interruptions.** Leaving the app cancels an unfinished drag and stops Demo and Solver playback. On return the current view redraws. Restart automated playback manually. A process restart still follows the save rules above.
@@ -82,7 +121,7 @@ The first Mac bundle is planned. The current `app:build` script in [package.json
 
 ### Update the phone preview
 
-For the [0.1.4 packing recovery update](tests/app/DEVICE_CHECKS.md#packing-recovery-in-014), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The preview folder also contains archives for 0.1.0 through 0.1.3.
+For the [0.1.7 file and cube update](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The preview folder also contains archives for 0.1.0 through 0.1.6.
 
 ### Build the two previews
 
@@ -108,13 +147,55 @@ For a single build with the environment already configured, use `npm.cmd run app
 
 ### Manual Android preview job
 
-Once this checkout is on a GitHub repository with Actions enabled, select **Android arm64 preview** and **Run workflow**. The [workflow](.github/workflows/android-preview.yml) runs only on request. It selects Java 17 and the hosted Android tools, prepares both Rust targets and runs the same Python builder on one runner.
+With Actions enabled, select **Android arm64 preview**, then **Run workflow** and the branch you want to build. The [workflow](.github/workflows/android-preview.yml) runs only on request. It selects Java 17 and the hosted Android tools, prepares both Rust targets and runs the same Python builder on one runner.
 
 The [APK check](tests/app/check-apk.py) verifies the ZIP contents, Android manifest, bytecode and arm64 native host. The job also verifies each debug signature, rejects identical output files and records SHA-256 hashes. A successful run retains the `stack-it-up-android-arm64-debug` artifact for seven days with `StackItUp-arm64-debug.apk`, `DeviceChecks-arm64-debug.apk` and `SHA256SUMS`. Both variants use the same job's debug key. A later job may use a different key. Keep preview installs separate from any data you need to preserve.
 
-This local checkout has no remote. No Actions dispatch, Android installation or store publication has occurred.
+The local `win-android-app` branch tracks `origin/win-android-app`. The 0.1.7 builds below were produced locally. An Actions run would use the selected branch on the remote.
+
+## Build record for 17 December 2026
+
+### Files and cube input in 0.1.7
+
+The portable Windows x64 game and both Android arm64 debug APKs embed frontend `2fda75f0aa833fe3`. All ten host tests passed, including comparison of 3,092 packaged assets against the release tree. The Rust test harness reported the same missing test executable icon as 0.1.6. The release EXE verified all six icon images, the portable data setting, the model transfer and smartcube modules, the bundled decoder license and the absence of diagnostic pages.
+
+Both Android APKs use version code 1007 and the 0.1.6 debug certificate. Checks covered the two launch targets, native library, activity, document and Bluetooth classes, full catalog, permissions, signature and 16 KiB alignment. The local build reused the verified frontend and temporary Gradle settings for the existing debug key and generated Java constants. Those settings have been removed. The previous APKs are preserved in `src-tauri/target/preview/android-0.1.6/`.
+
+The [device checklist](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017) separates replay and simulated file tests from the pending hardware checks. The real-browser test stopped during graphics initialization in Chrome, Edge and Brave. Each browser reported a GPU process failure with exit code `-1073741790`.
+
+```text
+d53a364a4c834a967f5b6956911e984807d138988649fe5a38441ffcb4861f30  StackItUp-0.1.7.exe
+d42b6b5badcc28585546df432dc9238957f302358a9da804470c111f6dc6195a  StackItUp-arm64-debug.apk
+dfe2f2b320be0a90d055697298943fd106aadec7c07694e88901d485a3a18a33  DeviceChecks-arm64-debug.apk
+```
 
 ## Build record for 16 December 2026
+
+### Device performance in 0.1.6
+
+The Windows portable game and both Android arm64 debug builds use frontend `1fea8758ae687185`. All seven native tests passed. The harness compared 3,086 assets and checked host memory sampling on Windows. The harness reported a missing icon resource in its own test executable. The release executable contains all six icon images, the portable data setting, the benchmark and the Windows sampling code.
+
+Android version code 1006 uses the same debug certificate as 0.1.5. The local build reused the verified frontend. Temporary Gradle settings selected the existing key and limited the generated Java constants to JDK core classes. Those settings were removed. Both APKs passed the entry point, catalog, performance sampler, signature and 16 KiB alignment checks. The previous packages are archived under `src-tauri/target/preview/android-0.1.5/`.
+
+The [device sheet](tests/app/DEVICE_CHECKS.md#device-performance-in-016) distinguishes simulated checks from the outstanding installed-device measurements.
+
+```text
+9d91e6ac9e7a5c82b0ae92c05f054e48a32334c05fca35b7cae15dc2fbfcb920  StackItUp-0.1.6.exe
+59b1e73c764f8e025f1bae6d682c3eeb0af9db035ff5b73ef0a43d266819eedf  StackItUp-arm64-debug.apk
+c84c6caff142ec1bbff50a80226f27b2596a4b6982efa25db6ac31e92309a8d1  DeviceChecks-arm64-debug.apk
+```
+
+### Native profiles in 0.1.5
+
+The Windows x64 portable game and both Android arm64 debug builds use frontend `0d02a0a01718396c`. The five native tests passed, including a comparison of 3,066 embedded assets. The test executable reported a missing icon resource. Inspection of the portable release confirmed all six icon images, the data folder override and the game entry point. The APKs passed payload, launch configuration, 16 KiB alignment and signature checks. Both use Android version code 1005 and the local 0.1.4 signing certificate. The prior Android pair is preserved under `src-tauri/target/preview/android-0.1.4/`.
+
+Packaging reused the verified frontend and a short local toolchain path. A temporary Gradle setup selected the existing debug key and compiled the generated Java constants against JDK core classes. It was removed after each build. The [device sheet](tests/app/DEVICE_CHECKS.md#native-profiles-in-015) records the browser startup failures and pending on-device upgrade, file transfer and recovery checks.
+
+```text
+36935a25c2aff81b018f3db01ca61b2fe52e0d7be82e76d037365eef8a3d5a70  StackItUp-0.1.5.exe
+95793402e29aaeb8797809381517891876ac95ec65c4111edd6b01a1cd1ef202  StackItUp-arm64-debug.apk
+ff62becb4852b9e1334c2e81d4c2de58bf3f059d8758ad35104590a4f091e70e  DeviceChecks-arm64-debug.apk
+```
 
 ### Packing recovery in 0.1.4
 

@@ -1,0 +1,22 @@
+#profileNotice:not([hidden]) {
+  position:fixed; z-index:100; bottom:max(12px,env(safe-area-inset-bottom));
+  left:50%; transform:translateX(-50%); width:min(36rem,calc(100vw - 24px));
+  display:flex; gap:.75rem; align-items:center; justify-content:space-between;
+  padding:10px 14px; border:1px solid #d5ae68; border-radius:12px;
+  color:#ffe7bb; background:#30281e; box-shadow:0 5px 24px #0006;
+}
+#backupDialog[open] {
+  display:grid; gap:12px; width:min(34rem,calc(100vw - 24px));
+  max-height:90dvh; overflow:auto; overscroll-behavior:contain;
+}
+#backupDialog p { margin:0; font-size:.92rem; line-height:1.5; }
+#backupDialog .settings-title { display:flex; align-items:center; justify-content:space-between; }
+#backupDialog .backup-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+#backupDialog button { min-height:42px; }
+#backupDialog .backup-actions button { flex:1 0 auto; }
+#backupText { width:100%; box-sizing:border-box; resize:vertical; min-height:6rem;
+  padding:10px; border:1px solid var(--border,#465661); border-radius:8px;
+  background:#0003; color:inherit; font:13px/1.45 ui-monospace,monospace; overflow-wrap:anywhere; }
+#backupStatus { white-space:pre-line; overflow-wrap:anywhere; }
+#backupStatus[data-error] { color:#ffbc98; }
+#backupRestore:not([hidden]) { border-color:#d5ae68; color:#ffe7bb; background:#513a20; }

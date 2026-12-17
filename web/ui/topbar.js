@@ -1,4 +1,6 @@
+import {bindHostLinks} from '../platform/documents.js';
 export function initializeTopbar(root=document) {
+  bindHostLinks(root);
   const dialog=root.getElementById('qrDialog');
   root.getElementById('qrOpen').onclick=()=>{if(!dialog.open)dialog.showModal();};
   root.getElementById('qrClose').onclick=()=>dialog.close();

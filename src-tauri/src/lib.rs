@@ -1,4 +1,8 @@
 use tauri::Url;
+mod cube;
+mod documents;
+mod performance;
+mod profile;
 
 fn local_navigation(url: &Url) -> bool {
     match (url.scheme(), url.host_str(), url.port()) {
@@ -15,7 +19,40 @@ fn context() -> tauri::Context<tauri::Wry> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default().manage(documents::Transfers::default());
+    #[cfg(windows)]
+    let builder = builder.manage(cube::windows::Radio::default());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("stack-devices")
+            .setup(|app, api| {
+                use tauri::Manager;
+                app.manage(api.register_android_plugin(
+                    "io.github.jazzerthighs.stackitup",
+                    "DevicesPlugin",
+                )?);
+                Ok(())
+            })
+            .build(),
+    );
+    builder
+        .invoke_handler(tauri::generate_handler![
+            device_features,
+            documents::begin_file,
+            documents::append_file,
+            documents::finish_file,
+            documents::cancel_file,
+            documents::open_backup,
+            documents::open_link,
+            documents::share_text,
+            cube::cube_scan,
+            cube::cube_connect,
+            cube::cube_write,
+            cube::cube_close,
+            performance::device_sample,
+            profile::load_profile,
+            profile::save_profile
+        ])
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("local-navigation")
                 .on_navigation(|_, url| local_navigation(url))
@@ -23,6 +60,28 @@ pub fn run() {
         )
         .run(context())
         .expect("Could not start Stack It Up");
+}
+
+#[tauri::command]
+fn device_features() -> serde_json::Value {
+    serde_json::json!({
+        "documents": cfg!(any(windows, target_os="macos", target_os="android")),
+        "share": cfg!(target_os="android"),
+        "gan": cfg!(any(windows, target_os="android")),
+    })
+}
+
+#[cfg(target_os = "android")]
+async fn mobile(
+    app: &tauri::AppHandle,
+    command: &str,
+    args: serde_json::Value,
+) -> Result<serde_json::Value, &'static str> {
+    use tauri::Manager;
+    app.state::<tauri::plugin::PluginHandle<tauri::Wry>>()
+        .run_mobile_plugin_async(command, args)
+        .await
+        .map_err(|_| "Device operation failed.")
 }
 
 #[cfg(test)]

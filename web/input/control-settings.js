@@ -1,7 +1,8 @@
+import {appStorage} from '../platform/storage.js';
 import {bindOrbitSettings} from './orbit-settings.js';
 import {controlsSchema} from '../ui/controls-schema.js';
 import {createSettingsStore,matchesSettingCondition} from '../ui/settings-store.js';
-let storage;try{storage=globalThis.localStorage;}catch{}
+let storage;try{storage=appStorage();}catch{}
 const store=createSettingsStore(controlsSchema,storage);
 export const controlSettings=store.values;
 // Preserve the command API's boolean coercion; persisted input remains strict.

@@ -128,6 +128,37 @@ assert.equal(target,true);
 assert.equal($('practicePanel').dataset.active,'start');
 assert.equal(destination.textContent,'Turns: Target Cube');
 assert.equal(left().history.length,1);
+// Export one document from all four modes, including Hold in both games.
+const {createSessionStore}=await import(new URL('platform/session-store.js',assets));
+const {createEngine}=await import(new URL('engine/wasm.js',assets));
+const {createLocalGame}=await import(new URL('ui/local-game.js',assets));
+const {createFreeSession}=await import(new URL('free-placement/session.js',assets));
+const {createFreeRules}=await import(new URL('free-placement/settings.js',assets));
+const engine=await createEngine();
+engine.game_init(97531);
+const gameSave=createLocalGame({engine:()=>engine,started:()=>true,chooseNext:()=>false,storage:()=>storage});
+assert(!gameSave.restore().restored);
+assert(engine.game_hold());
+assert(gameSave.save());
+const freeSave=createFreeSession(engine,createFreeRules(null),{
+  store:createSessionStore('free',{storage:()=>storage}),seed:()=>13579,
+});
+freeSave.start();
+assert(freeSave.hold());
+const heldPosition=engine.exportState();
+const backups=await import(new URL('platform/backup.js',assets));
+const joined=await backups.exportBackup(Object.fromEntries(records),{client});
+const parsed=await backups.previewBackup(joined,{client});
+assert.deepEqual(parsed.included,['game','free','family','solver']);
+for(const mode of parsed.included){
+  assert.deepEqual(JSON.parse(parsed.values['stack-it-up.session.'+mode+'.0']),newest(mode));
+}
+const different={...client,info:{...client.info,dataset:'other'}};
+await assert.rejects(backups.previewBackup(joined,{client:different}),/verified/);
+assert.deepEqual(engine.exportState(),heldPosition);
+assert.deepEqual(pose(left()),start);
+assert.deepEqual(pose(right()),end);
+console.log('PASS: one backup preserves all four modes and refuses a mismatched catalog without changing the live positions.');
 const moving=left();
 let finishTurn;
 moving.animate=()=>new Promise(resolve=>{finishTurn=resolve;});
@@ -221,7 +252,6 @@ assert.deepEqual(family().orientation,beforeExplode);
 console.log('PASS: interrupted Explode rolls back as a group. Completed actions, constraints, menus, both camera poses and grouped Undo survive a restart.');
 
 const {captureCube,restoreCube,restoreFamily}=await import(new URL('explorer/checkpoint.js',assets));
-const {createSessionStore}=await import(new URL('platform/session-store.js',assets));
 const {CubeSession}=await import(new URL('explorer/cube-session.js',assets));
 const s=new CubeSession();
 s.load(family().initial);
@@ -309,4 +339,15 @@ family().undo();
 family().undo();
 assert.deepEqual(pose(family()),floor);
 console.log('PASS: a lock captured after turning keeps the new cut frame and earlier Undo floor across restart.');
+const heldFamily=family();
+for(let round=0;round<10;round++){
+  await select('practice');
+  const a=left(),b=right();
+  assert(heldFamily.paused&&!a.paused&&!b.paused);
+  await select('family');
+  assert(a.paused&&b.paused&&!family().paused);
+  assert.equal(family(),heldFamily);
+  assert.deepEqual(pose(family()),floor);
+}
+console.log('PASS: 20 Explorer and Solver switches preserve the puzzle and suspend the hidden views.');
 views.dispose();browser.restore();

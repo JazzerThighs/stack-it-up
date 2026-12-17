@@ -1,3 +1,4 @@
+import {appStorage} from '../platform/storage.js';
 import {preferenceStorage} from './preference-storage.js';
 import {createSettingsStore} from './settings-store.js';
 import {startupDefaults} from './startup-defaults.js';
@@ -12,7 +13,7 @@ const validOrder=value=>Array.isArray(value) && value.length===order.length &&
 const fields=Object.fromEntries(viewportFlags.map(id=>[id,{value:startupDefaults.game[id]}]));
 fields.layerOrder={value:order.slice(),validate:validOrder};
 let storage;
-try {storage=globalThis.localStorage;} catch {}
+try {storage=appStorage();} catch {}
 // Existing installations keep the original top-out key.
 const storageKey='stack-it-up.viewport';
 export const viewport=createSettingsStore({storageKey,version:1,fields},preferenceStorage(fields,{topOutNewGame:'stack-it-up.topout-new'},storage));

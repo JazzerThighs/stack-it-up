@@ -1,3 +1,4 @@
+import {appStorage} from '../platform/storage.js';
 import {startupDefaults} from '../ui/startup-defaults.js';
 import {RULE_CHECKS as bits,RULE_RADIOS as fields} from '../engine/game-contract.js';
 import {pieces} from '../engine/pieces.js';
@@ -15,6 +16,18 @@ export function validFreeRules(values) {
     new Set(values.pool).size===values.pool.length && values.pool.every(id=>pieces.some(p=>p.id===id)) &&
     Object.entries(choices).every(([name,options])=>options.includes(values[name])) &&
     checks.every(name=>typeof values[name]==='boolean');
+}
+
+export function validFreePreferences(data,legacy){
+  const versioned=Object.hasOwn(data,'version');
+  if(versioned&&data.version!==(legacy?1:2))return false;
+  const values=versioned?data.values:data;
+  return values&&typeof values==='object'&&!Array.isArray(values)&&Object.entries(values).every(([name,value])=>{
+    if(legacy)return name==='gravity'?['0','1','2'].includes(value):['rings','spatial'].includes(name)&&typeof value==='boolean';
+    if(name==='pool')return Array.isArray(value)&&value.length&&value.length<=11&&new Set(value).size===value.length&&
+      value.every(id=>id===10||id===11||pieces.some(p=>p.id===id));
+    return checks.includes(name)?typeof value==='boolean':Object.hasOwn(choices,name)&&choices[name].includes(value);
+  });
 }
 
 export function createFreeRules(storage) {
@@ -94,7 +107,7 @@ export function createFreeRules(storage) {
 
 export function bindFreeRules($,onChange) {
   let storage;
-  try{storage=globalThis.localStorage;}catch{}
+  try{storage=appStorage();}catch{}
   const store=createFreeRules(storage),values=store.values;
   const selectors={freeRandomizer:'randomizer',freeGravity:'gravity',freeTiming:'timing'};
   function render(){

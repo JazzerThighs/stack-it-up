@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10171c">
+  <title>Stack It Up · Rendering benchmark</title>
+  <link rel="stylesheet" href="./probe.css">
+  <link rel="icon" type="image/svg+xml" href="../images/app-icon.svg">
+</head>
+<body>
+  <main>
+    <header><div class="brand"><img src="../images/app-icon.svg" width="36" height="36" alt="">Stack It Up</div>
+      <button id="return">Return to app</button></header>
+    <h1>Rendering benchmark</h1>
+    <p id="device">Checking this display…</p>
+    <section aria-label="Test controls">
+      <div class="controls">
+        <label>Jelly cycles
+          <select id="jellyCycles"><option value="1">1 · Quick</option><option value="10">10 · Standard</option><option value="15" selected>15 · Buffer check</option></select>
+        </label>
+        <button id="run">Run benchmark</button>
+        <button id="stop" disabled>Stop</button>
+      </div>
+      <p>Keep this screen visible. Each cycle turns both a small and a large packing. The 15-cycle test compares buffer usage at cycles 10 and 15.</p>
+      <progress id="progress" value="0" max="30"></progress>
+      <p role="status" id="status">Ready</p>
+    </section>
+    <div id="cube" aria-label="Live rendering test"></div>
+    <div id="results" hidden>
+      <h2>Results</h2>
+      <div class="cards" id="families"></div>
+      <p id="details"></p>
+      <div class="controls">
+        <button id="copy">Copy report</button>
+        <button id="download">Save JSON</button>
+      </div>
+      <p id="exportStatus" role="status"></p>
+      <textarea id="report" aria-label="Benchmark JSON" rows="5" readonly hidden></textarea>
+    </div>
+    <footer>Timings stop at draw submission. Tracked WebGL buffers cover part of GPU memory. Saved games and preferences stay untouched.</footer>
+  </main>
+  <script type="module" src="./probe.js"></script>
+</body>
+</html>

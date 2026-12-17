@@ -1,0 +1,346 @@
+//! All profile paths are owned by the host. A failed replacement can only
+//! affect the inactive generation. The previous verified file stays readable.
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File, OpenOptions},
+    io::{ErrorKind, Read, Write},
+    path::{Path, PathBuf},
+};
+use tauri::Manager;
+
+type Values = BTreeMap<String, String>;
+type Result<T> = std::result::Result<T, &'static str>;
+const VERSION: u32 = 1;
+const MAX_SIZE: usize = 2 * 1024 * 1024;
+const SLOTS: [&str; 2] = ["profile-0.json", "profile-1.json"];
+
+fn allowed(key: &str) -> bool {
+    let Some(name) = key.strip_prefix("stack-it-up.") else {
+        return false;
+    };
+    if let Some(session) = name.strip_prefix("session.") {
+        return matches!(
+            session.split_once('.'),
+            Some(("game" | "free" | "family" | "solver", "0" | "1"))
+        );
+    }
+    matches!(
+        name,
+        "saved-game.v1"
+            | "last-screen.v1"
+            | "palette"
+            | "visual"
+            | "view-appearance"
+            | "controls"
+            | "display"
+            | "settling-orbit"
+            | "next-game-pool"
+            | "viewport"
+            | "topout-new"
+            | "explorer-preferences"
+            | "family-inspect"
+            | "family-demo.turn-ms"
+            | "family-demo.spin-degrees"
+            | "free-placement.settings.v1"
+            | "free-placement.settings.v2"
+    )
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Record {
+    version: u32,
+    revision: u64,
+    values: Values,
+    checksum: String,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Loaded {
+    token: String,
+    values: Values,
+    recovered: bool,
+}
+
+fn digest(revision: u64, values: &Values) -> String {
+    // Sorted keys keep the hash independent of JavaScript object order.
+    let data = serde_json::to_vec(&(VERSION, revision, values)).unwrap();
+    format!("{:x}", Sha256::digest(data))
+}
+
+fn validate(values: &Values) -> Result<()> {
+    if values
+        .iter()
+        .any(|(k, v)| !allowed(k) || v.len() > 512 * 1024)
+    {
+        return Err("unsupported");
+    }
+    Ok(())
+}
+
+enum Slot {
+    Missing,
+    Damaged,
+    Valid(Record),
+}
+
+fn read_slot(path: &Path) -> Result<Slot> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Slot::Missing),
+        Err(_) => return Err("read"),
+    };
+    let mut bytes = Vec::new();
+    file.take(MAX_SIZE as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "read")?;
+    if bytes.len() > MAX_SIZE {
+        return Err("unsupported");
+    }
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return Ok(Slot::Damaged);
+    };
+    // A valid newer format may have a different layout and checksum.
+    if let Some(version) = json.get("version") {
+        if version.as_u64() != Some(VERSION.into()) {
+            return Err("unsupported");
+        }
+    }
+    let Ok(record) = serde_json::from_value::<Record>(json) else {
+        return Ok(Slot::Damaged);
+    };
+    if record.revision == 0 || digest(record.revision, &record.values) != record.checksum {
+        return Ok(Slot::Damaged);
+    }
+    validate(&record.values)?;
+    Ok(Slot::Valid(record))
+}
+
+fn current(dir: &Path) -> Result<(usize, Record, bool)> {
+    let mut latest: Option<(usize, Record)> = None;
+    let mut damaged = false;
+    for (slot, name) in SLOTS.iter().enumerate() {
+        match read_slot(&dir.join(name))? {
+            Slot::Valid(record) => {
+                if latest
+                    .as_ref()
+                    .is_none_or(|(_, old)| record.revision > old.revision)
+                {
+                    latest = Some((slot, record));
+                }
+            }
+            Slot::Damaged => damaged = true,
+            Slot::Missing => {}
+        }
+    }
+    match latest {
+        Some((slot, record)) => Ok((slot, record, damaged)),
+        None if damaged => Err("damaged"),
+        None => Ok((
+            1,
+            Record {
+                version: VERSION,
+                revision: 0,
+                checksum: String::new(),
+                values: Values::new(),
+            },
+            false,
+        )),
+    }
+}
+
+fn lock(dir: &Path) -> Result<File> {
+    fs::create_dir_all(dir).map_err(|_| "unavailable")?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("profile.lock"))
+        .map_err(|_| "unavailable")?;
+    // OS lock releases on close or process death, even across app instances.
+    file.try_lock().map_err(|_| "busy")?;
+    Ok(file)
+}
+
+fn load(dir: &Path) -> Result<Loaded> {
+    let _guard = lock(dir)?;
+    let (_, record, recovered) = current(dir)?;
+    Ok(Loaded {
+        token: record.checksum,
+        values: record.values,
+        recovered,
+    })
+}
+
+fn save(dir: &Path, expected: &str, values: Values) -> Result<String> {
+    validate(&values)?;
+    let _guard = lock(dir)?;
+    let (active, old, _) = current(dir)?;
+    if old.checksum != expected {
+        // A reply can be lost after the rename. Retrying the identical
+        // snapshot is safe, but never let a stale writer replace other edits.
+        if old.revision > 0 && old.values == values {
+            return Ok(old.checksum);
+        }
+        return Err("changed");
+    }
+    if old.revision > 0 && old.values == values {
+        return Ok(old.checksum);
+    }
+    let revision = old.revision.checked_add(1).ok_or("unsupported")?;
+    let checksum = digest(revision, &values);
+    let record = Record {
+        version: VERSION,
+        revision,
+        values,
+        checksum: checksum.clone(),
+    };
+    let bytes = serde_json::to_vec(&record).map_err(|_| "write")?;
+    if bytes.len() > MAX_SIZE {
+        return Err("too-large");
+    }
+    let staged = dir.join("pending.json");
+    let target = dir.join(SLOTS[1 - active]);
+    {
+        let mut file = File::create(&staged).map_err(|_| "write")?;
+        file.write_all(&bytes)
+            .and_then(|_| file.sync_all())
+            .map_err(|_| "write")?;
+    }
+    if !matches!(read_slot(&staged)?,Slot::Valid(r) if r.checksum==checksum) {
+        return Err("verification");
+    }
+    fs::rename(&staged, &target).map_err(|_| "write")?;
+    #[cfg(unix)]
+    File::open(dir)
+        .and_then(|d| d.sync_all())
+        .map_err(|_| "write")?;
+    if !matches!(read_slot(&target)?,Slot::Valid(r) if r.checksum==checksum) {
+        return Err("verification");
+    }
+    Ok(checksum)
+}
+
+fn profile_dir(app: &tauri::AppHandle) -> Result<PathBuf> {
+    app.path()
+        .app_local_data_dir()
+        .map(|dir| dir.join("profile"))
+        .map_err(|_| "unavailable")
+}
+
+#[tauri::command]
+pub(crate) async fn load_profile(app: tauri::AppHandle) -> Result<Loaded> {
+    let dir = profile_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || load(&dir))
+        .await
+        .map_err(|_| "read")?
+}
+
+#[tauri::command]
+pub(crate) async fn save_profile(
+    app: tauri::AppHandle,
+    expected: String,
+    values: Values,
+) -> Result<String> {
+    let dir = profile_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || save(&dir, &expected, values))
+        .await
+        .map_err(|_| "write")?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    struct Temp(PathBuf);
+    impl Temp {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "stack-profile-{}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for Temp {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    fn values(value: &str) -> Values {
+        Values::from([("stack-it-up.session.game.0".into(), value.into())])
+    }
+    #[test]
+    fn alternates_and_recovers_after_interruption() {
+        let dir = Temp::new();
+        let dir = &dir.0;
+        assert!(load(dir).unwrap().token.is_empty());
+        let one = save(dir, "", values("one")).unwrap();
+        let two = save(dir, &one, values("two")).unwrap();
+        assert_eq!(save(dir, &one, values("two")).unwrap(), two);
+        assert_eq!(save(dir, &one, values("stale")), Err("changed"));
+        fs::write(dir.join("pending.json"), b"partial").unwrap();
+        assert_eq!(load(dir).unwrap().values, values("two"));
+        let file = dir.join(SLOTS[1]);
+        let changed = fs::read_to_string(&file).unwrap().replace("two", "bad");
+        fs::write(file, changed).unwrap();
+        let recovered = load(dir).unwrap();
+        assert!(recovered.recovered);
+        assert_eq!(recovered.token, one);
+        assert_eq!(recovered.values, values("one"));
+        save(dir, &one, values("three")).unwrap();
+        assert_eq!(load(dir).unwrap().values, values("three"));
+        assert!(!load(dir).unwrap().recovered);
+    }
+    #[test]
+    fn failed_writes_and_unknown_formats_preserve_both_slots() {
+        let dir = Temp::new();
+        let dir = &dir.0;
+        let token = save(dir, "", values("saved")).unwrap();
+        let pending = dir.join("pending.json");
+        fs::create_dir(&pending).unwrap();
+        assert_eq!(save(dir, &token, values("blocked")), Err("write"));
+        assert_eq!(load(dir).unwrap().values, values("saved"));
+        let other = dir.join(SLOTS[1]);
+        fs::write(&other, br#"{"version":2}"#).unwrap();
+        assert_eq!(load(dir).err(), Some("unsupported"));
+        assert_eq!(save(dir, &token, values("fresh")), Err("unsupported"));
+        assert_eq!(fs::read(&other).unwrap(), br#"{"version":2}"#);
+        fs::write(dir.join(SLOTS[0]), b"{").unwrap();
+        fs::write(other, b"{").unwrap();
+        assert_eq!(save(dir, "", values("fresh")), Err("damaged"));
+    }
+    #[test]
+    fn scope_size_and_process_lock() {
+        let dir = Temp::new();
+        let dir = &dir.0;
+        for key in [
+            "../../other",
+            "stack-it-up.bluetooth.macHistory",
+            "stack-it-up.session.solver.2",
+        ] {
+            assert_eq!(
+                save(dir, "", Values::from([(key.into(), "x".into())])),
+                Err("unsupported")
+            );
+        }
+        assert_eq!(
+            save(dir, "", values(&"x".repeat(512 * 1024 + 1))),
+            Err("unsupported")
+        );
+        let guard = lock(dir).unwrap();
+        assert_eq!(save(dir, "", values("blocked")), Err("busy"));
+        drop(guard);
+        assert!(save(dir, "", values("ok")).is_ok());
+    }
+}

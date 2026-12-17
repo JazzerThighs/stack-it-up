@@ -1,13 +1,19 @@
 import {downloadModel} from '../model-export.js';
+import {runtime} from '../../performance/runtime.js';
 import {mechanism} from '../../vendor/cube-mechanism/design.js';
 
 function makeFile(request){
   if(typeof Worker==='undefined')return import('./model.js').then(m=>m.printableCube(request));
   return new Promise((resolve,reject)=>{
     const worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
-    worker.onmessage=({data})=>{worker.terminate();data.error?reject(Error(data.error)):resolve(data.file);};
-    worker.onerror=event=>{worker.terminate();reject(Error(event.message||'The printable cube could not be generated.'));};
-    worker.postMessage(request);
+    runtime.worker('print',1);
+    function finish(){
+      worker.onmessage=worker.onerror=worker.onmessageerror=null;
+      worker.terminate();runtime.worker('print',-1);
+    }
+    worker.onmessage=({data})=>{finish();data.error?reject(Error(data.error)):resolve(data.file);};
+    worker.onerror=worker.onmessageerror=event=>{finish();reject(Error(event.message||'The printable cube could not be generated.'));};
+    try{worker.postMessage(request);}catch(error){finish();reject(error);}
   });
 }
 
@@ -25,8 +31,7 @@ export function bindPrintKit(root,capture){
       const filename=snapshot.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-print-kit.3mf';
       status.textContent='Generating 27 mechanical parts for '+snapshot.title+'…';
       const file=await makeFile({...snapshot,width,gap});
-      downloadModel(file,filename);
-      status.textContent='Downloaded '+filename+'. Print one core, six centers, twelve edges and eight corners.';
+      await downloadModel(file,filename,status,' Print one core, six centers, twelve edges and eight corners.');
     }catch(error){status.textContent=error.message;}
     finally{button.disabled=false;}
   };

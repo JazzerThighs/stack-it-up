@@ -9,6 +9,7 @@ import { createPackingClient } from './data-client.js';
 import { createEngine } from '../engine/wasm.js';
 import { createExplorerViews } from './views.js';
 import {createPackingSessions} from './sessions.js';
+import {flags,validateFilters} from './saved-filters.js';
 import {
   canonicalColor,
   cellsOf,
@@ -47,18 +48,7 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
   let active = 'solved',
     scramble = [];
   const queries=createLatestRequest();
-  const flags = [
-    'surfaceOnly',
-    'nonSurfaceOnly',
-    'allSurfaceIdentities',
-    'oneOfEach',
-    'officialOnly',
-    'iTunnelOnly',
-    'somaVOnly',
-    'somaSetOnly',
-    'dominoGapOnly',
-    'nonFaceboundSurface',
-  ];
+  const checkFilters=validateFilters(info);
   const types = countSpecs.map(([id]) => id);
   $('spatialFilters').hidden = false;
   $('familyInspectFilters').checked=explorerPreferences.values.familyInspectFilters;
@@ -93,16 +83,6 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
   }
   function filterSnapshot(){
     return {...filters(),collection:$('datasetSelect').value||'spatial',inspect:explorerPreferences.values.familyInspectFilters};
-  }
-  function checkFilters(f){
-    return f&&flags.every(id=>typeof f[id]==='boolean')&&typeof f.inspect==='boolean'&&
-      ['extraEdges','extraCorners','extraCenters'].every(id=>['any','yes','no'].includes(f[id]))&&
-      (f.family===0||families.has(f.family))&&(f.bag===''||info.bags.includes(f.bag))&&
-      ['spatial','classic'].includes(f.collection)&&(f.collection!=='classic'||f.spatial==='none')&&
-      ['','none','mixed','only'].includes(f.spatial)&&['','none','any','surface','core'].includes(f.planar)&&
-      ['','O','T','JL','SZ','B','D','F'].includes(f.coreType)&&
-      Array.isArray(f.counts)&&f.counts.length===types.length&&f.counts.every(({type,min,max},i)=>
-        type===types[i]&&Number.isInteger(min)&&Number.isInteger(max)&&min>=0&&min<=max&&max<=countLimits[type]);
   }
   async function restoreSelection(p,f,pin){
     lockedFamily=pin;

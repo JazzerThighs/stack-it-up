@@ -11,7 +11,8 @@ The browser loads `cube_stack.wasm`. [src/abi.rs](../src/abi.rs) exposes numeric
 | Native Stack It Up save | Imports v1–v8, exports v2–v8 according to state | [game-contract.json](../data/game-contract.json) and [sharing.rs](../crates/puzzle-core/src/engine/sharing.rs) |
 | Share text | `StackItUp-state` v1, dimensions `[3,3,3]` | [game/session.js](../web/game/session.js) |
 | Installed screen preference | `stack-it-up.last-screen.v1` stores `game`, `free`, `explorer` or `solver` | [launch.js](../web/platform/launch.js) |
-| Device autosave | `stack-it-up.saved-game.v1` with numeric words | [local-game.js](../web/ui/local-game.js) |
+| Stack It Up autosave | `stack-it-up.session.game.0` and `.1`, envelope and payload v1. Reads `stack-it-up.saved-game.v1` when empty. | [local-game.js](../web/ui/local-game.js) and [checkpoint.js](../web/game/checkpoint.js) |
+| Installed profile and backup | Native profile v1, separate `StackItUp-backup` v1 JSON | [Host](../src-tauri/src/profile.rs) and [backup.js](../web/platform/backup.js) |
 
 Each version has its own purpose. A v4 runtime snapshot can accompany a v8 native payload inside a v1 share envelope. Appearance and input storage use independent preference formats.
 
@@ -81,7 +82,7 @@ Copy all 82 words immediately. Both games reuse the same transfer area for impor
 
 The [session](../web/free-placement/session.js) stores the native words together with the snapped pose, retained source masks and origins, five previews, Hold state, top-out, rule values, piece pool, randomizer and independent xorshift32 states for draws and gravity. The next placement supplies new rule bits, slice gravity and the next random face. A source object is shared by the surviving segments of one placement.
 
-Two local storage keys, `stack-it-up.session.free.0` and `stack-it-up.session.free.1`, hold alternating full records. Each has an envelope version, mode, payload format, revision and checksum. On reload, try the highest valid revision first. Unknown newer formats block writes. See [recovery tests](../tests/free-session.mjs) and [gameplay rules](GAMEPLAY_RULES.md).
+Two profile keys, `stack-it-up.session.free.0` and `stack-it-up.session.free.1`, hold alternating full records. Each has an envelope version, mode, payload format, revision and checksum. On reload, try the highest valid revision first. Unknown newer formats block writes. See [recovery tests](../tests/free-session.mjs) and [gameplay rules](GAMEPLAY_RULES.md).
 
 ## Rule configuration
 
@@ -104,7 +105,7 @@ Slice-triggered gravity is a separate flag. Plane IDs 0–5 are faces and 6–8 
 
 ## Native saves and browser envelopes
 
-`game_export()` returns a word count. Copy that many unsigned values from `game_transfer_ptr()`. To import, write up to 512 unsigned words and call `game_import(length)`. The generated validator checks section sizes, counts, version and complete consumption. Native decoding checks semantics before replacing state.
+`game_export()` returns a word count. Copy that many unsigned values from `game_transfer_ptr()`. To import, write up to 512 unsigned words and call `game_import(length)`. The generated validator checks section sizes, counts, version and complete consumption. Native decoding checks semantics before replacing state. `game_restore(length)` uses the same validator and clears the previous Undo history only on success. `game_import(length)` keeps manual imports undoable. This addition leaves ABI 4 and the exported word layout unchanged.
 
 | Version | Added capability |
 | --- | --- |
@@ -117,6 +118,14 @@ Slice-triggered gravity is a separate flag. Plane IDs 0–5 are faces and 6–8 
 | 7 | Eleven queue options, free-choice origin pairs and plane gravity |
 | 8 | One original shape mask per free group. Older imports derive fragment origins from the loaded position. |
 
-The share codec writes hexadecimal `words` plus preview masks and `chooseNext`. Loading validates the format, dimensions, version and hex words, then passes the words to the engine. Editing preview masks alone has no effect. Local autosave stores numeric words. Stack It Up attempts to write the accepted position before displaying the move and after Undo. Identical serialized positions are skipped. The independent screen preference carries no game data. Neither form carries the previous browser session's undo stack, GPU resources or historical cuts.
+The share codec writes hexadecimal `words` plus preview masks and `chooseNext`. Loading validates the format, dimensions, version and hex words, then passes the words to the engine. Editing preview masks alone has no effect. Neither sharing nor autosave carries the previous session's Undo stack or GPU resources.
+
+Local autosave stores numeric words and `chooseNext`. Its visual record uses a table of original masks indexed by placement, separate 27-cell stack and floating layers, and 27 solid rotations. Occupied cells reference a source index, original cell and rotation index. Two identical masks can belong to different placements. A pre-0.1.5 save can reconstruct only the information in its engine words. Save after accepted changes and Undo, before presentation. Skip identical records.
+
+### Installed profile and interchange
+
+The app reads the highest verified native revision before constructing the preference stores. Each native record has a version, revision, allowlisted string map and SHA-256 of the serialized version, revision and sorted map. The host chooses the directory and filenames. Both generations use the same limits of 512 KiB per entry and 2 MiB per file. A stale token cannot overwrite newer progress.
+
+The separate `StackItUp-backup` v1 JSON document contains `format`, `version`, `createdAt`, `values` and a hexadecimal SHA-256 checksum of its compact JSON body without the checksum. This detects accidental changes. It provides no encryption or proof of authorship. Preview validates the data again using an isolated engine and the local catalog. Each included mode contributes one verified save. Confirmation replaces preferences and the listed modes in one native generation, then reloads. See [backup and restore](../STANDALONE.md#backup-and-restore).
 
 After schema or signature changes follow the [regeneration table](DEVELOPMENT.md). Run `npm run test:core`, rebuild, then run `npm run test:engine` and `npm run test:game`. [Sharing regressions](../tests/sharing.rs) cover version compatibility and rejected input. [Free Placement tests](../tests/free-placement.mjs) cover board isolation and placement.

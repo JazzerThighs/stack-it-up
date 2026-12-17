@@ -1,3 +1,4 @@
+import {appStorage} from '../platform/storage.js';
 import {createShaderGallery} from './shader-gallery.js';
 import {shaderDefaults,shaderFields,shaderPresets,shaderOverrides,presetStages,shaderPreset,validShaderField} from '../render/shader-settings.js';
 import {startupDefaults} from './startup-defaults.js';
@@ -19,13 +20,13 @@ export const appearanceViews=[
 export const appearanceViewFor=id=>({familyExploreCube:'family',scrambledCube:'start',practiceLeft:'start',solvedCube:'target',practiceRight:'target'}[id]);
 const key='stack-it-up.view-appearance',listeners=new Set(),profiles={},live={};
 let writable=true;
-let saved={};try{const data=JSON.parse(globalThis.localStorage?.getItem(key)||'null');if(data?.version===1)saved=data.views||{};else if(data?.version)writable=false;}catch{}
+let saved={};try{const data=JSON.parse(appStorage()?.getItem(key)||'null');if(data?.version===1)saved=data.views||{};else if(data?.version)writable=false;}catch{}
 let inheritActive=saved.reconstructed?.inheritActive===true;
 function saveProfile(id){
   if(!writable)return;
   const override=id==='reconstructed' && inheritActive?{inheritActive:true}:profiles[id];
   saved={...saved,[id]:override};
-  try{globalThis.localStorage?.setItem(key,JSON.stringify({version:1,views:saved}));}catch{}
+  try{appStorage()?.setItem(key,JSON.stringify({version:1,views:saved}));}catch{}
 }
 export function useActiveAppearance(){
   inheritActive=true;
@@ -44,12 +45,17 @@ const wireDefaults={outlineFollowShader:0,wireFollowShader:0,outlineWhole:0,outl
 const explodeDefaults={explodeSpacing:4,explodeOuterGrids:1,explodeMenus:1};
 const opacityCategories=[['Whole','Whole pieces'],['Fragments','Individual / disconnected cubies'],['Extras','Extra cubies']];
 const opacityFields=['opacity','wireModelOpacity','wireOpacity','outlineOpacity'];
+export function validAppearanceProfile(id,settings){
+  if(!appearanceViews.some(([key])=>key===id)||!settings||typeof settings!=='object'||Array.isArray(settings))return false;
+  return Object.entries(settings).every(([name,value])=>id==='reconstructed'&&name==='inheritActive'
+    ?typeof value==='boolean':valid(name,value));
+}
 function valid(name,value){
   if(name==='showWrongShapes')return value===0||value===1;
   if(opacityFields.some(field=>opacityCategories.some(([category])=>name===field+category)))return Number.isFinite(value)&&value>=0&&value<=100;
   if(['wireFollowShader','outlineFollowShader','outlineWhole','outlineFragments','outlineExtras','wireOutline','wireMergeWhole','wireMergeSet','wireMergeAcross','wireMergeLayers','wireWhole','wireFragments','wireExtras'].includes(name))return value===0||value===1;
   if(name==='wireWidth'||name==='outlineWidth')return Number.isFinite(value)&&value>=0.25&&value<=5;
-  if(name==='wireOpacity'||name==='wireModelOpacity')return Number.isFinite(value)&&value>=0&&value<=100;
+  if(name==='wireOpacity'||name==='wireModelOpacity'||name==='outlineOpacity')return Number.isFinite(value)&&value>=0&&value<=100;
   if(name==='wireColor'||name==='outlineColor')return /^#[\da-f]{6}$/i.test(value);
   if(name==='explodeOuterGrids'||name==='explodeMenus')return value===0||value===1;
   if(['whole','fragments','extras'].includes(name))return compositionOptions.some(([v])=>v===value);

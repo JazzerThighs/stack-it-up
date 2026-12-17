@@ -1,11 +1,14 @@
 /** Multiplexed RPC for a persistent worker; all requests settle on shutdown. */
-export function createWorkerRpc(worker,{onProgress=()=>{},errorMessage='Worker failed'}={}) {
+import {runtime} from '../performance/runtime.js';
+export function createWorkerRpc(worker,{onProgress=()=>{},errorMessage='Worker failed',kind=null}={}) {
+  if(kind)runtime.worker(kind,1);
   const pending=new Map();let next=0,closed=null;
   function dispose(reason=Error('Worker disposed')) {
     if(closed)return;
     closed=reason instanceof Error?reason:Error(String(reason));
     worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null;
     worker.terminate();
+    if(kind)runtime.worker(kind,-1);
     for(const request of pending.values())request.reject(closed);
     pending.clear();
   }

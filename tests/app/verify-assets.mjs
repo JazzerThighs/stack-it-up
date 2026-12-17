@@ -24,7 +24,11 @@ const { csp, capabilities } = config.app.security;
 assert.deepEqual(capabilities, ['main']);
 const grants = json(join(native, 'capabilities/main.json'));
 assert.deepEqual(grants.windows, [window.label]);
-assert.deepEqual(grants.permissions, []);
+assert.equal(config.app.withGlobalTauri,true);
+assert.deepEqual(grants.permissions, ['profile','performance','devices']);
+assert.match(read(join(native,'permissions/devices.toml')), /commands\.allow = \["device_features", "begin_file", "append_file", "finish_file", "cancel_file", "open_backup", "open_link", "share_text", "cube_scan", "cube_connect", "cube_write", "cube_close"\]/);
+assert.match(read(join(native,'permissions/performance.toml')), /commands\.allow = \["device_sample"\]/);
+assert.match(read(join(native,'permissions/profile.toml')), /commands\.allow = \["load_profile", "save_profile"\]/);
 assert.equal(csp['script-src'], "'self' 'wasm-unsafe-eval'");
 assert.equal(csp['worker-src'], "'self'");
 assert.equal(csp['connect-src'], "'self' ipc: https://ipc.localhost");
@@ -73,9 +77,13 @@ const wasm = assets.filter(file => file.endsWith('.wasm'));
 assert(wasm.includes(join(release, 'cube_stack.wasm')), 'No WebAssembly engine');
 for (const file of wasm) assert(WebAssembly.validate(readFileSync(file)), 'Invalid Wasm: ' + file);
 checkHtml(join(release, 'explorer', 'index.html'));
+checkHtml(join(release,'performance','index.html'));
 for (const name of ['boot.js', 'app.js', 'shell/navigation.js', 'shell/screens.js', 'shell/back.js',
+  'performance/probe.js','performance/benchmark.js','performance/metrics.js','performance/runtime.js',
+  'ui/performance.js','platform/quality.js','platform/documents.js','platform/smartcube.js','platform/gan.js',
   'ui/game-hud.js', 'platform/launch.js', 'platform/lifecycle.js', 'workers/rpc.js', 'workers/geometry-worker.js',
   'platform/session-store.js', 'free-placement/session.js', 'free-placement/checkpoint.js',
+  'platform/storage.js', 'platform/profile.js', 'platform/backup.js', 'ui/backup.js', 'game/checkpoint.js',
   'explorer/sessions.js', 'explorer/checkpoint.js', 'ui/solver-turn-target.js',
   'engine/forecast-worker.js', 'explorer/data-worker.js', 'explorer/asset-loader.js',
   'explorer/practice-worker.js', 'explorer/print-kit/worker.js', 'vendor/smartcube.js']) {

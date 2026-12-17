@@ -1,3 +1,5 @@
+import {quality} from '../platform/quality.js';
+import {runtime} from '../performance/runtime.js';
 import {materialUniforms} from './materials.js';
 import {shaderFields} from './shader-settings.js';
 import {controlSettings} from '../input/control-settings.js';
@@ -54,7 +56,7 @@ class Renderer {
   constructor(
     canvas,
     labels,
-    { stack = false, onOrbit, onLayout, inputContext = context } = {},
+    { stack = false, onOrbit, onLayout, inputContext = context, observeContext } = {},
   ) {
     this.onLayout = onLayout;
     this.canvas = canvas;
@@ -84,6 +86,7 @@ class Renderer {
       throw new Error(
         "WebGL 2 is unavailable. Please enable hardware acceleration or try a current browser.",
       );
+    observeContext?.(gl);
     this.buffers = new Set();
     this.initializeProgram();
     this.activeLines = this.buffer();
@@ -125,6 +128,7 @@ class Renderer {
     canvas.addEventListener("webglcontextlost", e => {
       e.preventDefault();
       this.contextLost = true;
+      runtime.recovery(false);
       graphicsNotice("Graphics paused. Waiting for browser recovery; your puzzle is unchanged.");
     });
     canvas.addEventListener("webglcontextrestored", () => {
@@ -212,6 +216,7 @@ class Renderer {
     }
     this.contextLost = false;
     this.requestDraw();
+    runtime.recovery(true);
     return true;
   }
 
@@ -241,6 +246,7 @@ class Renderer {
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     const coverage=data.coverage || Float32Array.from(Array.from({length:data.length/9},(_,v)=>vertexCoverage(data,v*9)).flat());
     gl.bindBuffer(gl.ARRAY_BUFFER,target.coverageBuffer);gl.bufferData(gl.ARRAY_BUFFER,coverage,gl.STATIC_DRAW);
+    runtime.upload(data.byteLength+coverage.byteLength);
     target.count = data.length / 9;
   }
   setMesh(data) {
@@ -485,7 +491,7 @@ class Renderer {
     if (this.contextLost || this.gl.isContextLost?.()) return;
     const gl = this.gl,
       rect = this.canvas.getBoundingClientRect(),
-      dpr = Math.min(devicePixelRatio || 1, 2);
+      dpr = quality.pixelRatio;
     if (!rect.width || !rect.height) return;
     const width = Math.max(1, Math.round(rect.width * dpr)),
       height = Math.max(1, Math.round(rect.height * dpr));
@@ -527,7 +533,7 @@ class Renderer {
     gl.uniform1f(this.uniforms.opacity, 1);
     gl.disable(gl.BLEND);
     const breath =
-      this.breathing && this.animation?.kind !== "turn"
+      quality.motion && this.breathing && this.animation?.kind !== "turn"
         ? 0.90 +
           0.14 *
             Math.sin(
@@ -575,7 +581,7 @@ class Renderer {
           opacity:getViewAppearance('reconstructed').opacity/100,breathe:breath});
       }
       add("active", this.identityMesh, gl.TRIANGLES, this.activeOpacity, false, breath);
-      add("floating", this.bandMesh, gl.TRIANGLES, this.activeOpacity, false, 1, this.breathing && this.animation?.kind !== "turn" ? (breath - 1.04) * 0.10 : 0);
+      add("floating", this.bandMesh, gl.TRIANGLES, this.activeOpacity, false, 1, quality.motion && this.breathing && this.animation?.kind !== "turn" ? (breath - 1.04) * 0.10 : 0);
 
       add("recent", this.ghostLines, gl.LINES, 0.45, true);
       if (this.activeOutlines)

@@ -64,6 +64,15 @@ impl Game {
         if !s.free_shapes.is_empty() {v.extend(&s.free_shapes);}
         v
     }
+    /// A cold launch has no previous puzzle to undo into. Manual imports
+    /// retain the normal undo entry created by import_state.
+    pub fn restore_state(&mut self, data: &[u32]) -> bool {
+        if !self.import_state(data) {
+            return false;
+        }
+        self.history.clear();
+        true
+    }
     pub fn import_state(&mut self, data: &[u32]) -> bool {
         if !crate::game_contract::state_shape_valid(data) {return false;}
         fn decode(data: &[u32]) -> Option<(State, bool)> {

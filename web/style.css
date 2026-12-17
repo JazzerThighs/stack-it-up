@@ -1341,6 +1341,23 @@ main {
 .controls .control-heading {
   margin: 0;
 }
+#cubePicker {
+  width: min(26rem, 92vw);
+  max-height: 78dvh;
+  overflow: auto;
+}
+#cubePicker > div {
+  display: grid;
+  gap: .45rem;
+  max-height: 42dvh;
+  overflow: auto;
+  margin-block: .75rem;
+}
+#cubePicker button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .settings-dialog {
   width: min(580px, 94vw);
   max-height: 88dvh;

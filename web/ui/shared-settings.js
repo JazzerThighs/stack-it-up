@@ -1,3 +1,4 @@
+import {bindPackingReference} from '../platform/documents.js';
 import {bindPrintKit} from '../explorer/print-kit/menu.js';
 import {openSettingsPage,reopenSettingsPage} from './settings-pages.js';
 import {bindExplorerPreferences} from './explorer-preferences.js';
@@ -16,6 +17,7 @@ export function initializeSharedSettings({loadExplorer,captureGame}) {
     const input=document.getElementById(id);
     input.disabled=true;input.title='Available in standalone Explorer when browsing target and scrambled cubes.';
   }
+  bindPackingReference(document,async()=>(await loadExplorer()).views.packingSource);
   const button=document.getElementById('familyExportModel');
   button.onclick=async()=>{
     button.disabled=true;

@@ -25,10 +25,12 @@ export class WorkerGeometry {
     return this.prepare(animation?.kind==='turn'?animation.move:undefined);
   }
   prepare(move){
+    if(this.disposed||this.view.paused)return Promise.resolve(false);
     const view=this.view,key=this.base.key,partition=move===undefined?null:partitionKey(move),token=key+':'+partition;
     if(!this.pending&&this.readyKey===key&&(partition===null||view.motionPartitions.has(partition)))return Promise.resolve(true);
     if(this.pending&&this.token===token)return this.task;
     if(this.failedToken===token)return Promise.resolve(false);
+    clearTimeout(this.idle);
     const revision=++this.revision,started=performance.now();
     this.token=token;this.pending=true;this.error=null;this.refreshStatus();
     const request=structuredClone({...this.base,isolated:view.explode?.enabled && this.readyKey!==key,cells:packCells(this.base.cells),initial:packCells(this.base.initial),...(move===undefined?{}:{move})});
@@ -61,11 +63,37 @@ export class WorkerGeometry {
       if(!this.disposed&&this.revision===revision){this.error=error;this.failedToken=token;this.client?.dispose();this.client=null;}
       return false;
     }).finally(()=>{
-      if(!this.disposed&&this.revision===revision){this.pending=false;this.refreshStatus();view.invalidate();}
+      if(!this.disposed&&this.revision===revision){
+        this.pending=false;this.refreshStatus();view.invalidate();
+        // Keep the hot Wasm cache through a sequence of turns, then let go
+        // of the worker heap. Uploaded buffers still belong to the view.
+        if(this.client){
+          this.idle=setTimeout(()=>{
+            if(!this.pending&&this.revision===revision)this.releaseWorker();
+          },30000);
+          this.idle.unref?.();
+        }
+      }
     });
     return this.task;
   }
-  async ready(){while(this.pending&&!this.disposed)await this.task;return !this.error&&!this.disposed;}
+  async ready(){while(this.pending&&!this.disposed)await this.task;return !this.error&&!this.disposed&&!this.view.paused;}
+  releaseWorker(){
+    clearTimeout(this.idle);
+    this.client?.dispose();
+    this.client=null;
+  }
+  suspend(){
+    // Invalidate replies before terminating the worker, including the
+    // microtask between preparing the center and the six outer sets.
+    this.revision++;
+    this.pending=false;
+    this.releaseWorker();
+    this.refreshStatus();
+  }
+  resume(){
+    if(this.base&&!this.error)this.prepare(this.view.currentAnimation?.move);
+  }
   refreshStatus(){
     this.view.onAvailabilityChange?.(this.view);
     this.view.canvas.setAttribute('aria-busy',String(this.pending));this.retry.hidden=!this.error;
@@ -74,5 +102,5 @@ export class WorkerGeometry {
     else this.view.status.textContent=(this.view.session?.turnCount??this.view.history.length)+' turns';
     if(this.view.undoButton)this.view.undoButton.disabled=this.pending||!!this.error||!this.view.history.length;
   }
-  dispose(){this.disposed=true;this.client?.dispose();this.retry.remove();}
+  dispose(){this.disposed=true;this.revision++;this.releaseWorker();this.retry.remove();}
 }

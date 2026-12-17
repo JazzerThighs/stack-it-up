@@ -1,3 +1,4 @@
+import {quality} from '../platform/quality.js';
 import {S} from '../engine/snapshot.js';
 import {IDENTITY,transformPoint,turnTransform} from './transforms.js';
 import {CubeStack} from '../engine/coordinates.js';
@@ -82,7 +83,7 @@ export function materialBinder(view,animated){
 }
 
 export function animateMaterials(view,profiles){
-  const active=profiles.some(s=>s.shaderSpeed>0 && (
+  const active=quality.motion && profiles.some(s=>s.shaderSpeed>0 && (
     (s.illustrationShader==='hologram' && s.shaderIllustrationStrength>0) ||
     (['plasma','lava','aurora','caustics','galaxy'].includes(s.surfaceShader) && s.shaderSurfaceStrength>0) ||
     (['vhs','ripple'].includes(s.screenShader) && s.shaderScreenStrength>0)
@@ -91,7 +92,7 @@ export function animateMaterials(view,profiles){
   if(active && !view.shaderFrame && globalThis.requestAnimationFrame && view.requestDraw){
     view.shaderFrame=requestAnimationFrame(()=>{
       view.shaderFrame=0;
-      if(!view.destroyed && !view.contextLost && !document.hidden && view.canvas.isConnected!==false && view.canvas.getBoundingClientRect().width)
+      if(quality.motion && !view.destroyed && !view.paused && !view.contextLost && !document.hidden && view.canvas.isConnected!==false && view.canvas.getBoundingClientRect().width)
         view.requestDraw();
     });
   }

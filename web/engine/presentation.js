@@ -5,7 +5,10 @@ import {S} from './snapshot.js';
 // Add visual metadata and its undo history to a transport without changing rules.
 /** @param {import("./types.js").EngineTransport} transport */
 export function trackPresentation(transport,{trackSolids=true}={}) {
-  const api=/** @type {Omit<import("./types.js").EngineTransport,"snapshot"> & {snapshot:()=>import("./types.js").PresentationSnapshot}} */ ({...transport});
+  const api=/** @type {Omit<import("./types.js").EngineTransport,"snapshot"|"restoreState"> & {
+    snapshot:()=>import("./types.js").PresentationSnapshot,
+    restoreState:(data:unknown,visuals?:{shapes:import("./types.js").ShapeState,rotations:number[][]})=>boolean
+  }} */ ({...transport});
   let orientations=Array.from({length:27},()=>IDENTITY),orientationHistory=new Map();
   /** @type {import("./types.js").ShapeState|null} */
   let shapes=null;
@@ -23,6 +26,13 @@ export function trackPresentation(transport,{trackSolids=true}={}) {
     const events=transport.events();
     events.forEach((event,i)=>{if(shapeEvents[i]){event.stackShapes=shapeEvents[i].stack;event.floatingShapes=shapeEvents[i].floating;}});
     return events;
+  };
+  api.restoreState=(data,visuals)=>{
+    if(!transport.restoreState(data))return false;
+    orientationHistory.clear();shapeHistory.clear();shapeEvents=[];
+    shapes=visuals?.shapes??seedStackShapes(transport.snapshot());
+    orientations=visuals?.rotations??Array.from({length:27},()=>IDENTITY);
+    return true;
   };
   if(!trackSolids)return api;
   /** @param {number} count @param {number[][]} rotation @param {import("./types.js").ShapeState|null} shape */

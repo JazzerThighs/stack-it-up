@@ -35,6 +35,7 @@ export interface WasmExports {
   game_slice_clear_mode(): number;
   game_transfer_ptr(): number;
   game_export(): number;
+  game_restore(len: number): number;
   game_import(len: number): number;
   game_set_next(piece: number): number;
   game_early_lock(): number;

@@ -68,6 +68,8 @@ export function adaptTransport(w) {
     },
     /** @param {unknown} data */
     importState(data) { return importWords(data, w.game_import); },
+    /** @param {unknown} data */
+    restoreState(data) { return importWords(data, w.game_restore); },
     game_core_option:w.game_core_option,
     game_preview_core:/** @param {number} mask */ mask=>w.game_select_core(mask,0),
     game_place_core:/** @param {number} mask */ mask=>w.game_select_core(mask,1),

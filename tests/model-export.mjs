@@ -1,4 +1,5 @@
 import './fixtures/behavior-defaults.mjs';
+import {transmittedModel} from './fixtures/document.mjs';
 import assert from 'node:assert/strict';
 import {encodeModelGLB,captureFamilyModel} from '../web/explorer/model-export.js';
 import {box} from '../web/render/geometry.js';
@@ -8,7 +9,7 @@ import {PALETTE} from '../web/explorer/model.js';
 const make=(p,color)=>{const out=[];box(out,p,.5,color);return new Float32Array(out);};
 const parts=[{piece:0,cells:[13],data:make([0,0,0],[.5,0,1])},{piece:0,cells:[14],data:make([0,0,1],[.5,0,1])},{piece:-1,cells:[0],data:make([-1,-1,-1],[1,1,1])}];
 function decode(bytes){const h=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);assert.equal(h.getUint32(0,true),0x46546c67);assert.equal(h.getUint32(4,true),2);assert.equal(h.getUint32(8,true),bytes.length);const n=h.getUint32(12,true);assert.equal(n%4,0);assert.equal(h.getUint32(16,true),0x4e4f534a);const doc=JSON.parse(new TextDecoder().decode(bytes.slice(20,20+n)));assert.equal(h.getUint32(24+n,true),0x004e4942);const bin=bytes.slice(28+n);assert.equal(bin.length,doc.buffers[0].byteLength);return {doc,bin};}
-const {doc,bin}=decode(encodeModelGLB(parts,{sizeMm:60,familyId:42}));
+const {doc,bin}=decode(await transmittedModel(encodeModelGLB(parts,{sizeMm:60,familyId:42}),'family-42.glb'));
 assert.equal(doc.nodes.length,2);assert.equal(doc.meshes[0].primitives.length,2);assert.deepEqual(doc.nodes[0].extras.cells,[13,14]);assert.equal(doc.extras.familyId,42);
 for(const accessor of doc.accessors){const view=doc.bufferViews[accessor.bufferView];assert.equal(view.byteOffset%4,0);assert(view.byteOffset+view.byteLength<=bin.length);assert(accessor.byteOffset+(accessor.count-1)*view.byteStride+12<=view.byteLength);}
 const first=doc.accessors[0];assert(Math.abs(first.min[0]+.01)<1e-8);assert(Math.abs(first.max[0]-.01)<1e-8);
@@ -53,7 +54,7 @@ for(let i=0;i<mesh.length;i+=27)if([i+1,i+10,i+19].every(j=>Math.abs(mesh[j])<1e
  const ux=mesh[i+9]-mesh[i],uz=mesh[i+11]-mesh[i+2],vx=mesh[i+18]-mesh[i],vz=mesh[i+20]-mesh[i+2];floorArea+=Math.abs(ux*vz-uz*vx)/2;
 }
 assert(Math.abs(floorArea-6)<1e-5,'Largest actual flat face is on the floor, including non-axis-aligned geometry');
-const print=decode(encodeModelGLB(parts,{layout:'print',gapMm:5}));
+const print=decode(await transmittedModel(encodeModelGLB(parts,{layout:'print',gapMm:5}),'family-42-print-layout.glb'));
 assert.equal(print.doc.nodes.length,2);assert.equal(print.doc.meshes[0].primitives.length,2);
 // Measure final serialized coordinates, not just the requested spacing metadata.
 for(const sizeMm of [30,60,120])for(const gapMm of [0,2,5]){

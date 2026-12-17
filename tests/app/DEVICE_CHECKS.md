@@ -2,6 +2,49 @@
 
 Run this against packaged assets. A development server can hide broken URL handling and missing files. Record Windows, macOS and Android results independently using the [device record](#device-record). Add iOS results when device testing starts. Leave a row pending until it has been observed on that device.
 
+## Files and cube input in 0.1.7
+
+**Local builds on 17 December 2026.** Use the [verified 0.1.7 previews](../../STANDALONE.md#files-and-cube-input-in-017) with frontend `2fda75f0aa833fe3`. Keep the Windows EXE beside the original portable data folder. Update Android with the game APK, preserving the existing data. The diagnostic APK is a separate build of the same app ID.
+
+**Automated checks.** [Device tests](devices.mjs) replayed a recorded GAN 16 ui session through the packaged decoder in delayed batches. All eight moves and 271 gyroscope reports matched, including their order, axes, velocity and device timestamps. Mocked calls covered denial, cancellation, stale packets and disconnect. Timing tests also covered a recovered turn and a velocity burst. File tests covered block boundaries, explicit cancellation, retry and simulated full storage. [Native tests](../../src-tauri/src/documents.rs) checked the transfer size and sequence, temporary file cleanup, URL restrictions and preservation of a previous file on a short copy. [GLB](../model-export.mjs) and [3MF](../printable-cube.mjs) fixtures ran through the transfer code with a simulated host. Reassembled bytes matched the originals before the geometry and archive checks.
+
+| On-device check | Windows x64 | Android arm64 |
+| --- | --- | --- |
+| Reopen an assembled and a spread GLB, verify scale, physical IDs, family and source line | Pending | Pending |
+| Reopen a 3MF from both games, Family and each Solver endpoint. Count all 27 parts and both guides | Pending | Pending |
+| Cancel mid-transfer and in the picker. Retry. Deny write access or fill a disposable destination | Pending | Pending |
+| Save JSON and reopen a backup. Check performance JSON, clipboard fallback and the three system links | Pending | Pending |
+| Share a model, game state and packing reference into another app. Confirm the selected content | Copy text only | Pending |
+| Reject access or disable Bluetooth, cancel selection, switch to Manual, reconnect | Pending | Pending |
+| Pair GAN 16 ui, calibrate, reset both ways, test every face, gyro, slices, wide turns and drift | Pending | Pending |
+| Change screen or Solver endpoint while a turn is waiting. Background, lose connection and reconnect | Pending | Pending |
+
+Record OS, WebView version, app build, cube model and firmware. Avoid device names, addresses and identifiers in results. Compare with the [routing table](../../docs/BLUETOOTH.md#which-board-receives-input). Look for duplicate or missing turns and turns applied to an inactive board. Test a local Android destination and a second document provider. Check the actual saved file after any provider error. A provider may leave a partial destination. Test macOS Save As and JSON open separately after its first build. Apple BLE and iOS sharing remain pending.
+
+## Device performance in 0.1.6
+
+**Automated on 16 December 2026.** [Performance tests](performance.mjs) ran both families for 15 cycles with real catalog and geometry workers, Wasm and simulated WebGL and animation frames. Each family completed 90 turns. Tracked buffer counts and bytes were stable from cycles 10 to 15. Destruction left zero tracked buffers. The background interruption check released the workers. [Switching tests](../packing-sessions.mjs) covered 20 Explorer and Solver transitions. [Worker tests](../explorer-worker-smoke.mjs) covered cancellation, retained buffers and fresh preparation after wake. [Lifecycle tests](lifecycle.mjs) exercised local display overrides, recording and state preservation. Chrome and Brave lost their GPU process at startup with code `-1073741790`. Edge closed its debugging pipe. The built-in browser connection was unavailable.
+
+**Pending on physical Windows and Android devices.** Keep [reports](../../docs/performance/BROWSER_BENCHMARK.md) separately for each device, build, quality, window size, refresh rate, OS and WebView. Note other running applications and any OS thermal warnings.
+
+1. Check the in-place upgrade and saved positions before starting. Use **Settings → Device performance**. Try Full, Balanced and Battery saver. Verify slider settings, outlines, picking, labels and exported dimensions stay intact. Confirm decorative motion stops in Battery saver while turns and clears still animate. Reopen to check the local choice.
+2. Run the 15-cycle benchmark. Keep the page visible and save the report. Confirm families 1282 and 310, ten filter changes, no leaks, and stable count and bytes at cycles 10 and 15. Background a short test and confirm its result is incomplete.
+3. Record five cold launches of each game and Family. Collect ready and first draw times separately. Make three 60-second continuous orbit recordings per quality. Save each report and compare the median launch times and per-run p95. Avoid menu dwell time during orbit measurements.
+4. Record a 30-minute mixed session with 20 screen switches. Include a face clear, retained turns, all six Explode satellites, each Solver endpoint, Crystal plus Hologram, Demo, backgrounding, Bluetooth suspension if connected, and Reset graphics. Confirm a hidden view releases geometry workers and the catalog stays shared. Check recovery against the last complete position.
+5. Record WebView and GPU memory with OS tools. Note separate peak readings for GLB and 3MF export. Compare the results with the [provisional thresholds](../../docs/STANDALONE_APP_PLAN.md#m5-control-memory-frame-pacing-and-battery-use) before changing the defaults.
+
+## Native profiles in 0.1.5
+
+**Automated checks on 16 December 2026.** The [native tests](../../src-tauri/src/profile.rs) used temporary directories to exercise file locking, competing writers, interrupted writes, damage, size limits and future formats. The Tauri harness compared 3,066 assets. The [app tests](profile.mjs) used the built frontend, real Wasm, a simulated WebView bridge and a test profile. They covered migration, retained surfaces, zero and false preferences, held pieces, Undo boundaries, rejected backups, confirmation and restart requests. The [packing tests](../packing-sessions.mjs) used the shipped catalog to round-trip both positions and reject a different dataset. The full regression suite and targeted controller, Explode and Bluetooth replay checks passed. The real browser run could not start. Chrome and Brave lost their GPU process with code `-1073741790` and Edge closed its debugging pipe.
+
+**Windows and Android device checks pending.** Use [the upgrade instructions](../../STANDALONE.md#backup-and-restore). Keep the original installation and use spare profiles for interruption, replacement and rollback tests.
+
+1. In the earlier preview, save a held piece and queue in each game. Save Family and Solver positions, a disabled setting, a zero slider and a view that inherits its appearance. Record the last screen and close. Upgrade in place, then verify those values twice, with an offline restart between checks.
+2. In Stack It Up, clear a face, move a released piece and rotate the board. Reopen and compare the cuts and orientations. Verify that Undo starts empty. Load an ordinary shared puzzle and check Undo returns to the previous game.
+3. Create a backup. Try copying text and opening a JSON file separately. Reopen the selected file before relying on it. Transfer between Windows and Android. Preview the date, modes and settings. Change one character and confirm Restore disappears. Confirm a valid backup, then check each position and setting after restart. Check a partial backup leaves an omitted mode untouched and Bluetooth history stays local.
+4. On disposable profiles, close during an animation and force-stop before and after a save completes. Check the current or preceding complete position, pending choices and next queue. Verify the older generation can recover after damage to the newest one. Record any warnings. Keep original files when the app reports a protected format.
+5. On Windows, try two portable copies sharing one test folder. After saving in the first, verify a stale edit in the second cannot replace it. Check Back or Escape closes only the backup dialog and cannot interrupt a confirmed replacement.
+
 ## Packing recovery in 0.1.4
 
 **Automated checks passed on 16 December 2026.** The [packing session tests](../packing-sessions.mjs) remounted the built interface with simulated DOM, WebGL and storage, using the shipped catalog and Wasm engine. They covered both locks, Reset, Undo, an excluded source, both cameras, interrupted Explode and scramble commands, independent Solver controls, stale replies, catalog mismatch, damaged saves and a failed write followed by Retry. A separate test loaded the packaged data worker. Chrome, Brave and Edge exited during GPU startup in this runner with code `-1073741790`.
@@ -179,6 +222,6 @@ The [portable game test](#windows-portable-game) confirmed basic use of each mod
 
 ## Early Bluetooth feasibility
 
-First check operation without a cube. Record whether a browser Bluetooth provider is exposed in the WebView. If unavailable, record the limitation and continue testing the other modes. A replay trace tests the input pipeline only.
+For 0.1.7 use the [native checks](#files-and-cube-input-in-017). For browser regression runs, record whether the browser exposes Web Bluetooth. A replay trace tests the input pipeline only.
 
 On a supported test device, pair the cube with the user's consent, calibrate with `U U' F F' R R'` and confirm a neutral pose. Compare a physical turn, gyro update and disconnect with replay. Check reconnect after suspend, then disconnect. Record the model and observed event timing without device addresses. Native transport and background recovery require separate acceptance tests.

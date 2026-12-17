@@ -1,3 +1,4 @@
+import {quality} from '../platform/quality.js';
 import {ScenePass} from './scene-pass.js';
 import {visualSettings} from './visual-settings.js';
 export function pixelLayout(width,height,ratio,size) {
@@ -26,7 +27,7 @@ export class DitherPass extends ScenePass {
   }
   begin(width,height) {
     this.outputWidth=width;this.outputHeight=height;
-    this.layout=pixelLayout(width,height,Math.min(globalThis.devicePixelRatio||1,2),visualSettings.ditherSize);
+    this.layout=pixelLayout(width,height,quality.pixelRatio,visualSettings.ditherSize);
     super.begin(this.layout.width,this.layout.height);
   }
   finish(pixelRatio) {

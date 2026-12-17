@@ -1,3 +1,4 @@
+import {transmittedModel} from './fixtures/document.mjs';
 import assert from 'node:assert/strict';
 import {inflateRawSync,crc32} from 'node:zlib';
 import {mechanism,kinds} from '../web/vendor/cube-mechanism/design.js';
@@ -168,7 +169,7 @@ assert.throws(()=>mechanism(12),/54 to 90/);
 await assert.rejects(()=>printableCube({cells,title:'Game',width:60,gap:-1}),/spacing/);
 
 const blob=await printableCube({cells,title:'test <cube>',width:60,gap:3,frame:'game',geometry:capture.geometry});
-const zip=Buffer.from(await blob.arrayBuffer());
+const zip=Buffer.from(await transmittedModel(blob,'test-cube-print-kit.3mf'));
 const files=new Map();
 let i=0;
 while(zip.readUInt32LE(i)===0x04034b50){

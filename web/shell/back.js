@@ -2,9 +2,9 @@ import {backInSettings} from '../ui/settings-pages.js';
 
 // Consume a single layer. With nothing to dismiss, let Android handle Back.
 export function handleBack($, settingsBack = backInSettings) {
-  for (const id of ['stateDialog', 'qrDialog']) {
+  for (const id of ['cubePicker', 'performanceDialog', 'backupDialog', 'stateDialog', 'qrDialog']) {
     const dialog = $(id);
-    if (dialog.open) { dialog.close(); return true; }
+    if (dialog?.open) { if(!dialog.dataset?.restoring)dialog.close(); return true; }
   }
   if ($('setupDialog').open) {
     if (settingsBack(true)) return true;

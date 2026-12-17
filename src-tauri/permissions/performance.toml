@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "performance"
+description = "Sample host memory and power state for local performance reports."
+commands.allow = ["device_sample"]

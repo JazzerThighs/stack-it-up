@@ -20,6 +20,16 @@ def check_variant(package, host, variant):
     # Tauri embeds the files inside the .so. Match the keys to the release
     # verified by npm, without relying on the order of entries in the binary.
     binary = package.read(host)
+    if b"performanceSample" not in binary or b"hostResidentBytes" not in binary:
+        raise ValueError("Native process sampler missing")
+    required = {b"performanceSample", b"DevicesPlugin", b"GanRadio", b"exportFile", b"openBackup",
+                b"android.intent.action.CREATE_DOCUMENT", b"android.intent.action.OPEN_DOCUMENT"}
+    for name in package.namelist():
+        if re.fullmatch(r"classes\d*\.dex", name):
+            dex = package.read(name)
+            required = {marker for marker in required if marker not in dex}
+    if required:
+        raise ValueError(f"Missing Android device functions: {sorted(required)}")
     if (b"/app-check/index.html" in binary) != (variant == "probe"):
         raise ValueError("Incorrect device checks payload")
     dist = Path(__file__).resolve().parents[2] / "dist"
@@ -27,6 +37,10 @@ def check_variant(package, host, variant):
     prefix = f"/assets/{release.name}/"
     for path in ("cube_stack.wasm", "boot.js", "images/app-icon.svg", "workers/geometry-worker.js",
                  "platform/session-store.js", "free-placement/session.js", "free-placement/checkpoint.js",
+                 "platform/storage.js", "platform/profile.js", "platform/backup.js", "ui/backup.js", "game/checkpoint.js",
+                 "performance/index.html", "performance/probe.js", "performance/runtime.js", "performance/benchmark.js",
+                 "ui/performance.js", "platform/quality.js",
+                 "platform/documents.js", "platform/smartcube.js", "platform/gan.js",
                  "explorer/sessions.js", "explorer/checkpoint.js", "ui/solver-turn-target.js",
                  "explorer/data-worker.js", "explorer/data/manifest.json",
                  "explorer/print-kit/worker.js", "engine/forecast-worker.js"):

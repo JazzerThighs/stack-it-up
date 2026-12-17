@@ -22,10 +22,10 @@ export function ganQuaternion(q) {
 const inverse = q => [-q[0],-q[1],-q[2],q[3]];
 
 /** Device/session ownership; all game mutations go through the supplied command. */
-export function createBluetoothCube({connect, availability, play, active, explorerTurnTarget = () => null, packingNeutral = () => false, orientation, rotate, status, now = () => performance.now(), sliceWindow = () => 0, wideWindow = () => 0, wideSensitivity, gestureTolerance, neutralTolerance = () => 10, neutralDelay = () => 125, neutralSpeed = () => 2.5, neutralCutoff = () => 6, smoothing = () => true, gestureTightness = () => 2, smoothingTightness, smoothingResponse, smoothingSpeed, smoothingAcceleration, requestFrame = globalThis.requestAnimationFrame?.bind(globalThis), cancelFrame = globalThis.cancelAnimationFrame?.bind(globalThis), setTimer, cancelTimer}) {
+export function createBluetoothCube({connect, cancelConnect, availability, play, active, explorerTurnTarget = () => null, packingNeutral = () => false, orientation, rotate, status, now = () => performance.now(), sliceWindow = () => 0, wideWindow = () => 0, wideSensitivity, gestureTolerance, neutralTolerance = () => 10, neutralDelay = () => 125, neutralSpeed = () => 2.5, neutralCutoff = () => 6, smoothing = () => true, gestureTightness = () => 2, smoothingTightness, smoothingResponse, smoothingSpeed, smoothingAcceleration, requestFrame = globalThis.requestAnimationFrame?.bind(globalThis), cancelFrame = globalThis.cancelAnimationFrame?.bind(globalThis), setTimer, cancelTimer}) {
   let mode = 'manual', connection, subscription, generation = 0, connecting = false;
   let queue = [], draining = false, reference, base;
-  let paused = false;
+  let paused = false, acceptFrom=-Infinity;
   const hasBoard = () => !paused && (active() || !!explorerTurnTarget());
   let playing = false;
   let correction = [0,0,0,1];
@@ -110,6 +110,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
     presentGyro(sample ? neutral.apply(pose,latestGyro,now()) : neutral.orient(pose));
   }
   async function disconnect(message = 'Disconnected. Select Connect to pair again.') {
+    if(connecting)cancelConnect?.();
     generation++; inFlightCorrection=null; connecting = false;
     subscription?.unsubscribe(); subscription = null;
     const old = connection; connection = null; clear(); recenter();
@@ -223,11 +224,11 @@ export function createBluetoothCube({connect, availability, play, active, explor
   function event(e, token) {
     if (token !== generation || mode !== 'bluetooth') return;
     if (e.type === 'DISCONNECT') { void disconnect('Cube disconnected. Select Connect to reconnect.'); return; }
-    if (paused) return;
-    if (e.type === 'GYRO') {const sample=ganQuaternion(e.quaternion);if(sample){latestGyro=sample;sensorPacket=e.quaternion;sampleTime=now();}
+    if (paused || e.capturedAt<acceptFrom) return;
+    if (e.type === 'GYRO') {const sample=ganQuaternion(e.quaternion);if(sample){latestGyro=sample;sensorPacket=e.quaternion;sampleTime=e.capturedAt??now();}
       else {
         if(calibration==='ready' && active() && latestGyro && e.velocity)
-          pairing.gyro(calibratedSample(latestGyro),e.velocity,false);
+          pairing.gyro(calibratedSample(latestGyro),e.velocity,false,e.capturedAt);
         return;
       }}
     if (calibration !== 'ready') {
@@ -256,7 +257,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
       const moves = faceMoves((frame.mapping[e.move?.[0]] || '') + (e.move?.slice(1) || ''));
       pairing.push(moves,e);
     } else if (e.type === 'GYRO') {
-      pairing.gyro(calibratedSample(latestGyro),e.velocity);
+      pairing.gyro(calibratedSample(latestGyro),e.velocity,true,e.capturedAt);
       updateGyro(true);
     }
   }
@@ -310,12 +311,12 @@ export function createBluetoothCube({connect, availability, play, active, explor
     },
     resetUfr() { const started=startCalibration('ufr');if(started)this.beginCalibration();return started; },
     resetGyro() { const started=startCalibration('gyro');if(started)this.beginCalibration();return started; },
-    suspend() { clear(); neutral.pause(); stopSmoothing(); },
+    suspend() { acceptFrom=now(); clear(); neutral.pause(); stopSmoothing(); },
     setPaused(value) {
       if (paused === value) return;
       paused = value;
       if (paused) this.suspend();
-      else beginCalibration();
+      else {acceptFrom=now();beginCalibration();}
     },
     recalibrate() { return startCalibration('full'); },
     disconnect,
@@ -342,6 +343,7 @@ export function createBluetoothCube({connect, availability, play, active, explor
       } catch (error) {
         if (token !== generation) return;
         connecting = false;
+        if(error?.name==='AbortError'){report('Pairing cancelled. Select Connect to try again.');return;}
         // NotFoundError also covers unavailable adapters and missing GATT services.
         // Preserve the browser's actual error instead of assuming the user cancelled.
         const detail = `${error?.name || 'Error'}: ${error?.message || String(error)}`;

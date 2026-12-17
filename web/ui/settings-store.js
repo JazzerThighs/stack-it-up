@@ -42,7 +42,8 @@ export function createSettingsStore(schema,storage){
  const set=(id,value)=>{const v=valid(id,value);if(v===null)return false;values[id]=v;publish(id);return true;};
  const patch=changes=>{const entries=Object.entries(changes).map(([id,v])=>[id,valid(id,v)]);if(entries.some(([,v])=>v===null))return false;for(const [id,v]of entries)values[id]=v;publish(undefined,entries.map(([id])=>id));return true;};
  const reset=(prefix='')=>{const keys=Object.keys(specs).filter(id=>id.startsWith(prefix));for(const id of keys)values[id]=defaults[id];publish(undefined,keys);};
- return {values,set,patch,reset,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}};
+ const accepts=(id,value)=>valid(id,value)!==null;
+ return {values,set,patch,reset,accepts,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}};
 }
 export function matchesSettingCondition(condition,read){
  if(condition.any)return condition.any.some(c=>matchesSettingCondition(c,read));

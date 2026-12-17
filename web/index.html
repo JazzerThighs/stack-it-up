@@ -13,8 +13,13 @@
     <link rel="stylesheet" href="./ui/bluetooth-monitor.css" />
   <link rel="stylesheet" href="./ui/topbar.css" />
   <link rel="stylesheet" href="./ui/sticker-grid.css" />
+    <link rel="stylesheet" href="./ui/backup.css" />
+    <link rel="stylesheet" href="./ui/performance.css" />
   </head>
   <body>
+    <aside id="profileNotice" hidden role="status">
+      <span id="profileMessage"></span><button type="button" id="profileRetry">Retry</button>
+    </aside>
     <section id="startupScreen" class="startup-screen" aria-label="Startup checks">
       <div class="startup-card">
         <h1><img src="./images/app-icon.svg" alt="" width="44" height="44" />Stack It Up</h1><p>Preparing your cubes…</p>
@@ -455,6 +460,63 @@
 <!-- setup-rules:end --></div>
       <div class="session-actions"><button id="setupCancel">Cancel</button><button id="setupStart" class="primary">Start game</button></div>
     </dialog>
+    <dialog id="cubePicker" class="settings-dialog" aria-labelledby="cubePickerTitle"></dialog>
+
+    <dialog id="performanceDialog" class="settings-dialog" aria-labelledby="performanceTitle">
+      <header><h2 id="performanceTitle">Device performance</h2>
+        <button type="button" id="performanceClose" aria-label="Close performance settings">Close</button></header>
+      <section>
+        <label for="deviceQuality">Display quality</label>
+        <select id="deviceQuality">
+          <option value="auto">Automatic</option>
+          <option value="full">Full · up to 2×</option>
+          <option value="balanced">Balanced · up to 1.5×</option>
+          <option value="saver">Battery saver · up to 1×</option>
+        </select>
+        <p id="qualityStatus" role="status"></p>
+        <p>This setting stays on this device. Exports and saved appearance settings keep their original detail.</p>
+        <button type="button" id="fullQuality">Use full quality</button>
+      </section>
+      <section>
+        <h3>Measure this session</h3>
+        <p id="runtimeSummary"></p>
+        <p>Start a recording, play or orbit, then return here to stop. The report includes frame intervals, worker counts, memory and power readings when available.</p>
+        <div class="performance-actions">
+          <button type="button" id="recordSession" class="primary">Start recording</button>
+          <button type="button" id="copySession" hidden>Copy report</button>
+          <button type="button" id="saveSession" hidden>Save JSON</button>
+        </div>
+        <p id="recordResult" role="status"></p>
+        <textarea id="sessionReport" aria-label="Session performance report" rows="4" readonly hidden></textarea>
+      </section>
+      <section>
+        <h3>Rendering benchmark</h3>
+        <p>Compare two packing families in a separate test. Opening it reloads the app and clears the current game’s Undo history. Save any report you want to keep first.</p>
+        <button type="button" id="openBenchmark">Open benchmark</button>
+        <p id="benchmarkError" role="status"></p>
+      </section>
+    </dialog>
+    <dialog id="backupDialog" class="settings-dialog" aria-labelledby="backupTitle">
+      <div class="settings-title">
+        <h2 id="backupTitle">Backup &amp; restore</h2>
+        <button type="button" id="backupClose" aria-label="Close backup">×</button>
+      </div>
+      <p>Save your games, packing positions and settings together. Bluetooth addresses stay on this device.</p>
+      <div class="backup-actions">
+        <button id="backupCreate" type="button" class="primary">Create backup</button>
+        <button id="backupCopy" type="button" disabled>Copy</button>
+        <button id="backupDownload" type="button" disabled>Save JSON</button>
+      </div>
+      <label for="backupText">Backup text</label>
+      <textarea id="backupText" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Create a backup above, paste one here or open a JSON file."></textarea>
+      <div class="backup-actions">
+        <input id="backupFile" type="file" accept="application/json,.json" hidden />
+        <button id="backupOpen" type="button">Open file</button>
+        <button id="backupPreview" type="button" disabled>Preview restore</button>
+      </div>
+      <p id="backupStatus" role="status" aria-live="polite"></p>
+      <button id="backupRestore" type="button" hidden>Restore and restart</button>
+    </dialog>
     <dialog id="stateDialog" class="settings-dialog"><h2>Share or load a puzzle</h2>
       <p>Includes hex bitmasks, queue, groups, rules, and random state. This format is for the 3×3 game.</p>
       <label for="stateText">Complete game state</label><textarea id="stateText" rows="8" spellcheck="false"></textarea>
@@ -499,6 +561,8 @@
 <button type="button" id="navviewportSettings">Viewport &amp; interface</button>
 <button type="button" id="navexplorerSettings">Family Explorer &amp; Solver</button>
 <button type="button" id="navinfoSettings">Session &amp; tools</button>
+<button type="button" id="profileBackup">Backup &amp; restore</button>
+<button type="button" id="performanceSettings">Device performance</button>
 </nav>
 <fieldset id="gameRules" class="settings-section"><legend>Game rules</legend>
 <fieldset id="freeSettings"><legend>Free Placement rules</legend>

@@ -5,7 +5,7 @@ import {explorerSettingsRoutes} from '../web/ui/explorer-settings-routes.js';
 import {RULE_CHECKS,RULE_RADIOS} from '../web/engine/game-contract.js';
 
 const voidTags=new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
-const parameters=new Set('debugCurrent debugHeld nextPiece stateText bluetoothMac calibrationRoll bluetoothShowAll gameInputSource familyExportSize familyExportLayout familyExportGap sourceLine practiceA practiceB filterPreset'.split(' '));
+const parameters=new Set('debugCurrent debugHeld nextPiece stateText deviceQuality sessionReport backupText backupFile bluetoothMac calibrationRoll bluetoothShowAll gameInputSource familyExportSize familyExportLayout familyExportGap sourceLine practiceA practiceB filterPreset'.split(' '));
 const hudAliases={
   toggleFacemaps:'game.stageFaceMap',freeMapToggle:'game.stageFaceMap',viewMode:'game.combined',
   freeSplit:'game.combined',orbitDragToggle:'orbit.touchCameraMode',freeOrbitToggle:'orbit.touchCameraMode',

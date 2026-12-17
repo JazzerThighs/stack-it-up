@@ -1,7 +1,8 @@
+import {appStorage} from '../platform/storage.js';
 import {displaySchema} from './display-schema.js';
 import {createSettingsStore} from './settings-store.js';
 export const displaySpecs=displaySchema.fields;
-let storage;try{storage=globalThis.localStorage;}catch{}
+let storage;try{storage=appStorage();}catch{}
 const store=createSettingsStore(displaySchema,storage);
 export const displaySettings=store.values;
 export const setDisplaySetting=store.set;

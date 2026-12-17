@@ -410,6 +410,13 @@ pub extern "C" fn game_export() -> u32 {
     })
 }
 #[unsafe(no_mangle)]
+pub extern "C" fn game_restore(len: u32) -> u32 {
+    if len > 512 {
+        return 0;
+    }
+    APP.with_borrow_mut(|a| a.game.restore_state(&a.transfer[..len as usize]) as u32)
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn game_import(len: u32) -> u32 {
     if len > 512 {
         return 0;

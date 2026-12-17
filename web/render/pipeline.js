@@ -1,3 +1,5 @@
+import {quality} from '../platform/quality.js';
+import {runtime} from '../performance/runtime.js';
 import {viewport} from '../ui/viewport-preferences.js';
 import {OutlineMask} from './outline-mask.js';
 import {wireframePackets} from './wireframes.js';
@@ -38,7 +40,7 @@ export function renderPackets(packets, context) {
     const profile=mixed&&owner?profiles[owner-1]:null;
     return {...p,owner,profile,positionalLighting:lightingMode(p,profile?.modelShape||this.modelShape,profile||visualSettings)};
   });
-  const pixelRatio=Math.min(globalThis.devicePixelRatio || 1,2);
+  const pixelRatio=quality.pixelRatio;
   const single=scopedShaders.get(this)??legacyShader(this.appearance);
   const screen=single.screenShader,ascii=screen==='ascii';
   const animated=animateMaterials(this,profiles||[single]);
@@ -187,4 +189,5 @@ export function renderPackets(packets, context) {
   gl.uniform1f(this.uniforms.breath, 1);
   gl.uniform1f(this.uniforms.opacity, 1);
   if(screenPass) screenPass.finish(pixelRatio);
+  runtime.draw(this,profiles||[single]);
 }

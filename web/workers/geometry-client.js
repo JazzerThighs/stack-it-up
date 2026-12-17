@@ -2,7 +2,7 @@ import {createWorkerRpc} from './rpc.js';
 // At most one running job and one replaceable pending request. Already-running
 // Wasm is not interruptible; obsolete replies are ignored before renderer upload.
 export function createGeometryClient(worker) {
-  const rpc=createWorkerRpc(worker,{errorMessage:'Geometry worker failed'});
+  const rpc=createWorkerRpc(worker,{kind:'geometry',errorMessage:'Geometry worker failed'});
   let running=false,queued=null,revision=0,disposed=false;
   const counts={requested:0,started:0,completed:0,supersededQueued:0,staleReplies:0,failed:0};
   async function pump(){

@@ -1,11 +1,18 @@
 # Smartcube controls
 
-Use the integrated [Stack It Up app](../README.md) on HTTPS or [localhost](http://127.0.0.1:4173/) with Web Bluetooth available. The app starts in **Manual** mode on each page load. A saved game never connects a device automatically.
+The [installed previews](../STANDALONE.md#files-and-sharing) start in **Manual** mode. Windows and Android 0.1.7 use native Bluetooth Low Energy to look for a GAN 16 ui. The production decoder passed a recorded session. Hardware validation is pending. Browser development builds still use Web Bluetooth over HTTPS or [localhost](http://127.0.0.1:4173/). A saved game never reconnects a device automatically.
+
+### Native preview
+
+- Select **Connect** to start scanning. Allow Nearby devices on Android 12 or later. Android 7–11 requests location permission for BLE scanning. A denial leaves Manual available. Wake the cube, then select its advertised name. Try **Show all Bluetooth devices** for an unnamed cube. The host only opens the GAN Gen4 service.
+- Keep the MAC field blank to try the address from the selected device. Enter the cube's actual MAC if address verification times out. Only manually supplied addresses enter the installed preview's history. Keep addresses out of bug reports.
+- The connection waits for decoded cube state before calibration. Choose **Cancel** in the scanner or **Disconnect** during setup to stop. After backgrounding, reconnect and recalibrate. If a selector is unsupported, use Manual.
+- A physical test still needs to establish model and firmware compatibility on each OS. The Apple transport remains pending. Apple peer UUIDs cannot fill the MAC field.
 
 ## Connect and calibrate
 
 1. Open **Stack It Up Game**, **Explorer** or **Solver**. Select the Bluetooth icon in the top bar. It switches the input selector to Bluetooth and opens **Camera & input → Input** in the shared settings dialog.
-2. Wake the cube, disconnect it from other applications and select **Connect**. Choose the device in the browser picker. Check the status below the connection controls. Close Settings to begin calibration on the board.
+2. Wake the cube, disconnect it from other applications and select **Connect**. Choose the device in the picker. Check the status below the connection controls. Close Settings to begin calibration on the board.
 3. Keep the same grip. Turn the upper face clockwise and undo it (**U U′**). Repeat for the front (**F F′**) and right (**R R′**). These reports establish the face mapping. They leave the on-screen puzzle untouched.
 4. Hold U up, F forward and R right. The display starts front-facing. Drag the displayed cube to match your natural viewing angle. Shift-drag or use Roll for tilt. Wait for a fresh gyro sample and select **Confirm alignment**. The confirmation requires a drag. Cancel returns to manual input.
 
@@ -69,7 +76,7 @@ Select **Open gyro & gesture monitor**. The settings panel closes so the board c
 
 ## Connection problems
 
-- **No device picker.** Check site permissions, the operating system's Bluetooth switch and browser support. Open the app directly on localhost or HTTPS. Compare Chrome or Edge with your usual browser. Keep the reported connection stage and error name. A `NotFoundError` alone does not establish that you cancelled.
+- **No browser device picker.** Check site permissions, the operating system's Bluetooth switch and browser support. Open the app directly on localhost or HTTPS. Compare Chrome or Edge with your usual browser. Keep the reported connection stage and error name. A `NotFoundError` alone does not establish that you cancelled.
 - **Picker opens but the cube is missing.** Wake it, disconnect other apps, enable **Show all Bluetooth devices** and try Connect again. Choose your cube from the broader list.
 - **Address detection fails.** Enter the device MAC in `AA:BB:CC:DD:EE:FF` form and retry. The address is used after selection. The input offers a local history with individual delete buttons.
 
@@ -77,4 +84,4 @@ Select **Open gyro & gesture monitor**. The settings panel closes so the board c
 
 [Bluetooth controller](../web/input/bluetooth-cube.js), [calibration](../web/input/cube-calibration.js), [pairing](../web/input/slice-pairing.js), [wide-turn math](../web/input/wide-turns.js), [neutral correction](../web/input/gyro-neutral.js) and [smoothing](../web/input/gyro-smoothing.js) own the signal path. [Controls](../web/ui/bluetooth-controls.js), [monitor](../web/ui/bluetooth-monitor.js) and [spheres](../web/ui/bluetooth-spheres.js) own the interface. [package.json](../package.json) pins smartcube-web-bluetooth. The build bundles its TypeScript entry and copies dependency licenses into the release.
 
-After a build, run `npm run test:input`, `node tests/topbar.mjs` and `npm run test:browser`. The automated devices use simulated reports. Physical validation remains open for pairing and reconnect, firmware-specific timing, all six face pairs, M/E/S and wide turns in both directions, grip drift, both resets and exclusive Solver routing. Record the cube model, firmware, browser and effective settings with results.
+After a build, run `node tests/app/devices.mjs`, `npm run test:input`, `node tests/topbar.mjs` and `npm run test:browser`. The automated devices use simulated reports. Physical validation remains open for pairing and reconnect, firmware-specific timing, all six face pairs, M/E/S and wide turns in both directions, grip drift, both resets and exclusive Solver routing. Record the cube model, firmware, browser and effective settings with results.

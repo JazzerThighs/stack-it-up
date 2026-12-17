@@ -1,3 +1,4 @@
+import {createCubeProvider} from '../platform/smartcube.js';
 import {bindBluetoothMonitor} from './bluetooth-monitor.js';
 import {setSolverTurnTarget} from './solver-turn-target.js';
 import {createBluetoothCube} from '../input/bluetooth-cube.js';
@@ -82,14 +83,13 @@ function bindMacHistory($) {
 export function bindBluetoothControls({root = document, ...options}) {
   const $ = id => root.getElementById(id);
   const rememberMac = bindMacHistory($);
-  const supported = !!globalThis.navigator?.bluetooth && globalThis.isSecureContext;
-  // Load before the Connect click so requestDevice retains user activation.
-  let library, current;
+  const provider=createCubeProvider();
+  let current;
   const refresh = () => {
     const {mode, connecting, connected, message} = current;
     $('bluetoothActions').hidden = mode !== 'bluetooth';
     $('bluetoothOptions').hidden = mode !== 'bluetooth';
-    $('bluetoothConnect').disabled = mode !== 'bluetooth' || !supported || !library || connecting || connected;
+    $('bluetoothConnect').disabled = mode !== 'bluetooth' || !provider.ready || connecting || connected;
     $('bluetoothDisconnect').disabled = !connecting && !connected;
     $('packingBluetoothControls').hidden = !connected;
     for(const id of ['packingUfrReset','packingGyroReset','bluetoothUfrReset','bluetoothGyroReset'])$(id).disabled=!connected||current.calibration!=='ready';
@@ -121,13 +121,11 @@ export function bindBluetoothControls({root = document, ...options}) {
     wideSensitivity: () => controlSettings.bluetoothWideSensitivity,
     gestureTolerance: () => controlSettings.bluetoothGestureTolerance,
     wideWindow: () => controlSettings.bluetoothWideWindow,
-    availability: () => globalThis.navigator.bluetooth.getAvailability?.(),
+    availability:provider.availability,
+    cancelConnect:provider.cancel,
     connect: async onStatus => {
       const manualMac = $('bluetoothMac').value.trim();
-      const connection = await library.connectSmartCube({onStatus,
-        deviceSelection: $('bluetoothShowAll').checked ? 'any' : 'filtered',
-        macAddressProvider: async () => manualMac || null,
-      });
+      const connection=await provider.connect({onStatus,manualMac,all:$('bluetoothShowAll').checked,root});
       rememberMac(connection.deviceMAC || manualMac);
       return connection;
     },
@@ -179,11 +177,14 @@ export function bindBluetoothControls({root = document, ...options}) {
   $('gameInputSource').addEventListener('change', async () => {
     controller.setMode($('gameInputSource').value);
     if (controller.mode !== 'bluetooth') return;
-    if (!supported) { $('bluetoothStatus').textContent = 'Bluetooth requires Chrome or Edge on HTTPS or localhost.'; return; }
     try {
-      library ||= await import('../vendor/smartcube.js');
+      await provider.load();
       refresh();
-    } catch { if (controller.mode === 'bluetooth') $('bluetoothStatus').textContent = 'Could not load Bluetooth support. Rebuild the app and reload.'; }
+      if(provider.native&&controller.mode==='bluetooth'&&!current.connecting&&!current.connected)
+        $('bluetoothStatus').textContent='GAN 16 ui preview. Select Connect to look for a cube.';
+    } catch(error) {
+      if(controller.mode==='bluetooth')$('bluetoothStatus').textContent=error.message||'Could not load Bluetooth support.';
+    }
   });
   $('bluetoothConnect').addEventListener('click', () => {
     const mac = $('bluetoothMac').value.trim();
@@ -214,6 +215,9 @@ export function bindBluetoothControls({root = document, ...options}) {
     setPaused(value) {
       if (value) drag = null;
       controller.setPaused(value);
+      // The system permission prompt can pause Android during Connect.
+      if(value&&provider.native&&(current.connected||root.getElementById('cubePicker')?.open))
+        void controller.disconnect('Cube paused. Select Connect to reconnect.');
       monitor.setPaused(value);
     },
   };

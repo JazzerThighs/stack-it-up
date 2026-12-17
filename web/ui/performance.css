@@ -1,0 +1,19 @@
+#performanceDialog[open] {
+  width:min(32rem,calc(100vw - 24px)); max-height:90dvh; overflow:auto;
+  box-sizing:border-box; padding:18px; overscroll-behavior:contain;
+}
+#performanceDialog header, .performance-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#performanceDialog header { justify-content:space-between; }
+#performanceDialog h2, #performanceDialog h3 { margin:0; line-height:1.2; }
+#performanceDialog h2 { font-size:1.25rem; }
+#performanceDialog section { padding:16px 0 2px; margin-top:14px; border-top:1px solid var(--line,#48545b); }
+#performanceDialog h3, #performanceDialog label { font-weight:650; font-size:1rem; }
+#performanceDialog p { font-size:.92rem; line-height:1.45; margin:8px 0 12px; white-space:pre-line; }
+#performanceDialog p:empty { display:none; }
+#performanceDialog button, #performanceDialog select { min-height:44px; }
+#performanceDialog select, #sessionReport { width:100%; margin-top:8px; box-sizing:border-box; }
+#sessionReport { font:12px/1.45 ui-monospace,monospace; overflow-wrap:anywhere; }
+#qualityStatus, #runtimeSummary, #recordResult { color:var(--accent,#98ead6); font-variant-numeric:tabular-nums; }
+#performanceSettings[data-recording="true"] { border-color:#fa9767; }
+#benchmarkError { color:#ffbc98; }
+#performanceDialog [hidden] { display:none!important; }

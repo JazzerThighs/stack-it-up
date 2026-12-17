@@ -249,7 +249,7 @@ export function createSpatialFamilyExplorer({$,get,getSelected,data}) {
       const layout=input('familyExportLayout').value;
       const filename='family-'+family+'-line-'+source.lineNumber+(layout==='print'?'-print-layout':'')+'.glb';
       const bytes=await captureFamilyModel(view,{sizeMm:Number(input('familyExportSize').value),layout,gapMm:Number(input('familyExportGap').value),familyId:family,lineNumber:source.lineNumber});
-      downloadModel(bytes,filename);status.textContent='Downloaded '+filename;
+      await downloadModel(bytes,filename,status);
     }catch(error){status.textContent=error.message;}
   };
   button.onclick=()=>lock('shapes');

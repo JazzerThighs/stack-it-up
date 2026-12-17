@@ -1,3 +1,4 @@
+import {appStorage} from './storage.js';
 // Two complete, independent generations per mode. A single synchronous setItem
 // publishes the next revision. Never overwrite the generation we restored from.
 const VERSION = 1;
@@ -14,7 +15,7 @@ function checksum(text) {
   return h>>>0;
 }
 
-export function createSessionStore(mode,{format=1, storage=()=>globalThis.localStorage}={}) {
+export function createSessionStore(mode,{format=1, storage=()=>appStorage()}={}) {
   const keys=[0,1].map(slot=>'stack-it-up.session.'+mode+'.'+slot);
   let current, active=-1, revision=0, last, status='unopened', blocked=false;
   const read=store=>keys.map(key=>store.getItem(key));
@@ -90,5 +91,5 @@ export function createSessionStore(mode,{format=1, storage=()=>globalThis.localS
       return true;
     } catch { status='unsaved';return false; }
   }
-  return {open,write,get status(){return status;}};
+  return {open,write,get status(){return status;},get accepted(){return active<0?null:current[active];}};
 }
