@@ -32,6 +32,7 @@ const messages={
   damaged:'The profile files could not be verified. The originals are protected.',
   unavailable:'Could not open the profile. This session is in memory only.',
   migration:'Could not read previous saves. Restart to retry the upgrade.',
+  upgrade:'Could not protect the pre-update save. Check free space and restart. The existing profile is unchanged.',
   recovered:'Recovered your last verified profile after an interrupted save.',
   unsaved:'Progress is in memory. Could not write the profile to this device.',
 };
@@ -40,6 +41,7 @@ export let profile;
 // One in-flight snapshot, with all newer edits coalesced into the next one.
 // Each acknowledgement advances only the revision actually sent to the host.
 export async function openProfile({invoke,legacy=()=>globalThis.localStorage,notify=()=>{}}){
+  let previous=false;
   let values={},token='',pending,dirty=false,blocked=false,frozen=false,status='ready';
   function report(next){
     if(status===next)return;
@@ -55,6 +57,7 @@ export async function openProfile({invoke,legacy=()=>globalThis.localStorage,not
     const saved=await invoke('load_profile');
     checkValues(saved.values);
     if(typeof saved.token!=='string')throw Error('Missing revision');
+    previous=saved.previous===true;
     token=saved.token;
     values={...saved.values};
     if(!token){
@@ -66,7 +69,7 @@ export async function openProfile({invoke,legacy=()=>globalThis.localStorage,not
     }else if(saved.recovered)report('recovered');
   }catch(reason){
     blocked=true;
-    report(['unsupported','damaged'].includes(reason)?reason:'unavailable');
+    report(['unsupported','damaged','upgrade'].includes(reason)?reason:'unavailable');
   }
 
   const storage={
@@ -119,7 +122,13 @@ export async function openProfile({invoke,legacy=()=>globalThis.localStorage,not
     }
   }
   if(dirty)await flush();
-  return {storage,flush,replace,get status(){return status;},get protected(){return blocked;}};
+  async function beforeUpdate(){
+    if(!previous)throw Error('No pre-update save on this device.');
+    const snapshot=await invoke('previous_profile');
+    checkValues(snapshot);
+    return snapshot;
+  }
+  return {storage,flush,replace,previous,beforeUpdate,get status(){return status;},get protected(){return blocked;}};
 }
 
 export async function initializeProfile(){

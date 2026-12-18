@@ -347,7 +347,7 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | game | performanceDialog | Action | `performanceClose`, `fullQuality`, `recordSession`, `copySession`, `saveSession`, `openBenchmark` |
 | game | performanceDialog | Session or command input | `deviceQuality`, `sessionReport` |
 | game | performanceDialog | Readout | `qualityStatus`, `recordResult`, `benchmarkError` |
-| game | backupDialog | Action | `backupClose`, `backupCreate`, `backupCopy`, `backupDownload`, `backupOpen`, `backupPreview`, `backupRestore` |
+| game | backupDialog | Action | `backupClose`, `backupCreate`, `backupCopy`, `backupDownload`, `backupOpen`, `backupPrevious`, `backupPreview`, `backupRestore` |
 | game | backupDialog | Session or command input | `backupText`, `backupFile` |
 | game | backupDialog | Readout | `backupStatus` |
 | game | stateDialog | Session or command input | `stateText` |

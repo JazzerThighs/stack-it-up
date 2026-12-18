@@ -1,0 +1,57 @@
+name: Desktop previews
+
+on:
+  workflow_dispatch:
+    inputs:
+      offline_windows:
+        description: Also build the Windows installer with WebView2 included
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare 7-Zip on the Mac
+        if: runner.os == 'macOS'
+        run: |
+          if ! command -v 7zz && ! command -v 7z; then brew install sevenzip; fi
+      - name: Prepare Rust and WebAssembly
+        run: |
+          rustup toolchain install 1.91.1 --profile minimal --target wasm32-unknown-unknown
+          rustup override set 1.91.1
+      - run: npm ci --ignore-scripts
+      - run: node tools/check-conflicts.mjs
+      - run: python tests/app/test_packages.py
+      - run: npm run app:icons
+      - run: python tools/desktop-preview.py
+      - name: Include the offline Windows installer
+        if: runner.os == 'Windows' && inputs.offline_windows
+        run: python tools/desktop-preview.py --reuse-frontend --offline
+      - run: npm run test:app
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+      - uses: actions/upload-artifact@v7
+        with:
+          name: stack-it-up-preview-${{ runner.os }}-${{ runner.arch }}
+          path: src-tauri/target/preview/StackItUp-*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

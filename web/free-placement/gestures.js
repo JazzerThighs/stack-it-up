@@ -1,3 +1,4 @@
+import {captureBoardPointer,releaseBoardPointer} from '../input/board-pointer.js';
 import {pickCubeFace} from '../input/drag.js';
 import {pointerRay} from '../render/camera.js';
 import {orbitSettings} from '../input/orbit-settings.js';
@@ -16,7 +17,7 @@ export function bindPieceGestures(renderer,{getMask,getOccupied,canDrag,invalida
     frame=0;
     const id=drag?.id;
     drag=null;
-    if(id!=null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    if(id!=null)releaseBoardPointer(canvas,id);
     renderer.piecePose=null;
     renderer.setPlacementGhost(0,0);
     invalidate();
@@ -56,13 +57,12 @@ export function bindPieceGestures(renderer,{getMask,getOccupied,canDrag,invalida
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0 || !e.isPrimary || !canDrag() || (e.buttons & 2)) return;
     const hit=pickCubeFace(renderer,e);
-    if(!hit) return;
+    if(!hit || drag || !captureBoardPointer(canvas,e,clear)) return;
     e.stopImmediatePropagation();e.preventDefault();
     clear();stopOrbitMotion();
     const mask=getMask(),cells=pieceCells(mask),center=centroid(cells),camera=quaternion(renderer.orientation);
     drag={id:e.pointerId,hit,cells,center,camera,viewQ:camera,rotating:false,q:identity,destination:center,
       target:{mask,center,q:identity},x:e.clientX,y:e.clientY};
-    canvas.setPointerCapture(e.pointerId);
     renderer.setPlacementGhost(mask,getOccupied());
     invalidate();
   },true);
@@ -72,8 +72,11 @@ export function bindPieceGestures(renderer,{getMask,getOccupied,canDrag,invalida
   },true);
   canvas.addEventListener('pointerup',e=>{
     if(!drag || drag.id!==e.pointerId) return;
-    e.stopImmediatePropagation();update(e);
+    e.stopImmediatePropagation();
+    if(!releaseBoardPointer(canvas,e.pointerId)){clear();return;}
+    update(e);
     const d=drag,goal=d.target;
+    drag=null;
     clear();
     commit(goal.mask,viewAxisFrame(goal.q));
     if(!animations.checked || matchMedia('(prefers-reduced-motion: reduce)').matches) return;

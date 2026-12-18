@@ -21,14 +21,16 @@ let $,views,browser,app,destination,target;
 async function mount(mode,options={}){
   if(browser){views.dispose();browser.restore();}
   browser=createBrowserFixture(html,{defaultValue:'',uniformLocation:()=>({}),
-    globals:{window:{},cancelAnimationFrame(){},Option:class{constructor(label,value){this.text=label;this.value=value;}}}});
+    globals:{window:{},cancelAnimationFrame(){},Option:class{constructor(label,value){this.text=this.textContent=label;this.value=value;}}}});
   $=browser.$;
   for(const [id,node] of browser.elements)node.id=id;
   for(const id of ['extraEdges','extraCenters','extraCorners'])$(id).value='any';
   const make=browser.document.createElement;
+  $('familyExplode').after=node=>{$('familyExplode').nextElementSibling=node;};
   browser.document.createElement=tag=>{
     const node=make(tag);
     node.add=option=>node.append(option);
+    if(tag==='select')Object.defineProperty(node,'options',{get(){return this.children;}});
     return node;
   };
   destination=make();
@@ -147,9 +149,23 @@ freeSave.start();
 assert(freeSave.hold());
 const heldPosition=engine.exportState();
 const backups=await import(new URL('platform/backup.js',assets));
-const joined=await backups.exportBackup(Object.fromEntries(records),{client});
+const {openProfile}=await import(new URL('platform/profile.js',assets));
+const beforeUpgrade=Object.fromEntries(records);
+let restoredSnapshot;
+const upgrade=await openProfile({invoke:async(command,args)=>{
+  if(command==='load_profile')return {token:'post-upgrade',values:{},previous:true};
+  if(command==='previous_profile')return structuredClone(beforeUpgrade);
+  assert.equal(command,'save_profile');
+  assert.equal(args.expected,'post-upgrade');
+  restoredSnapshot=args.values;
+  return 'after-restore';
+}});
+const joined=await backups.exportBackup(await upgrade.beforeUpdate(),{client});
 const parsed=await backups.previewBackup(joined,{client});
 assert.deepEqual(parsed.included,['game','free','family','solver']);
+assert.equal(restoredSnapshot,undefined);
+await upgrade.replace(backups.restoredValues({},parsed));
+assert.deepEqual(restoredSnapshot,parsed.values);
 for(const mode of parsed.included){
   assert.deepEqual(JSON.parse(parsed.values['stack-it-up.session.'+mode+'.0']),newest(mode));
 }
@@ -215,7 +231,23 @@ function command(value){
   const select=menu().children[1];
   select.value=value;select.onchange();
 }
-command('lock');
+const choose=$('familyExplode').nextElementSibling;
+assert.equal(choose.hidden,false);
+choose.onclick();
+const dialog=family().host.children.find(c=>c.id==='explodeSets');
+assert(dialog.open);
+const [,sets,,actions]=dialog.children;
+assert.equal(sets.children.length,6);
+for(const [index,button] of sets.children.entries()){
+  button.onclick();
+  assert(button.textContent.startsWith('Set '+(index+1)));
+  assert(actions.children.find(b=>b.textContent==='Undo packer action').disabled);
+}
+const firstOwner=family().explode.snapshot().owners[0];
+sets.children[firstOwner].onclick();
+actions.children.find(b=>b.textContent==='Lock current shape').onclick();
+assert(!dialog.open);
+assert(family().explode.snapshot().locks[firstOwner]);
 menu().children[0].onclick();
 const savedLocks=family().explode.snapshot();
 assert(savedLocks.locks.some(Boolean));

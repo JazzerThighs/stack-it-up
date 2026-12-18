@@ -4,7 +4,11 @@ Stack It Up is an offline puzzle app. One codebase, `stack-it-up-app`, serves **
 
 The installed version opens Family Explorer on first launch and remembers the last screen that opened successfully. Each of the four screens restores its own position when local storage is available. If the packing catalog cannot load, choose **Retry loading packings** or open either game.
 
-**New in 0.1.7** — Windows and Android previews include [native file pickers](STANDALONE.md#files-and-sharing), Android sharing and [GAN 16 ui input](docs/BLUETOOTH.md). Recorded GAN traffic passes replay. Hardware checks remain open on both platforms.
+**New in 0.1.9** — The [board and controls](STANDALONE.md#layout-and-input-in-019) adapt when you rotate a phone or resize a window. An interrupted drag leaves the puzzle at its last committed position. In Family Explorer, choose **Explode → Sets 1–6** to reach a piece hidden behind the cube.
+
+**Packaging in 0.1.8** — [Versioned previews](STANDALONE.md#packaging-and-recovery-in-018) include a Windows installer, a portable EXE and the Android update. After an upgrade from a native profile, use **Settings → Backup & restore → Before update** to review the previous positions. See [updating and recovery](docs/RELEASE.md) before switching between portable and installed apps.
+
+**Files and cube input in 0.1.7** — Windows and Android previews include [native file pickers](STANDALONE.md#files-and-sharing), Android sharing and [smartcube input](docs/BLUETOOTH.md). A player [confirmed a connection on Android](tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility). [M8](docs/STANDALONE_APP_PLAN.md#m8-broader-bluetooth-smartcube-support) will expand compatibility and make the Bluetooth controls brand-neutral.
 
 **Performance in 0.1.6** — [Device performance](STANDALONE.md#device-performance) adds local quality controls, live session measurements and a repeatable offline benchmark. Inactive packing views release their geometry workers while keeping their positions and uploaded meshes.
 

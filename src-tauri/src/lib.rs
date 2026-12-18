@@ -51,6 +51,7 @@ pub fn run() {
             cube::cube_close,
             performance::device_sample,
             profile::load_profile,
+            profile::previous_profile,
             profile::save_profile
         ])
         .plugin(

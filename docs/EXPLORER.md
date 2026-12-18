@@ -66,7 +66,7 @@ Under **Family Explorer & Solver**, **Packing color assignment** offers **Canoni
 
 ## Repack one set at a time
 
-**Explode** surrounds the working cube with six views of its physical sets. They share one camera and turn history. Each outer menu can collapse to a tab. Use **Cube Appearances → Family Explorer** for spacing, outer grids and controls. **Family Explorer outer cubes** styles all six outer views.
+**Explode** surrounds the working cube with six views of its physical sets. They share one camera and turn history. On a large board, each outer menu can collapse to a tab. On a small board, tap a numbered tab or use **Sets 1–6** to open the [piece actions](../web/explorer/explode/set-picker.js). The list follows physical set numbers as the camera moves. Choose a set to see its cubie inventory, shape lock and packing result. The same lock, placement, pivot, completion and Undo commands serve both menus. Close the dialog or press Escape to return to the board. Use **Cube Appearances → Family Explorer** for spacing, outer grids and controls. **Family Explorer outer cubes** styles all six outer views.
 
 1. Choose an outer set. **Place** lists shapes reachable for it. **Lock current shape** keeps a recognized shape as a constraint. Its position can still change.
 2. **Next placement** looks for a different fit. **Pivot** uses an available center face. A legal sequence may move several sets to restore the locked shapes.

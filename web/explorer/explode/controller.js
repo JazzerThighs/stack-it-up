@@ -1,3 +1,4 @@
+import {createSetPicker} from './set-picker.js';
 import {sliceCandidates} from '../../input/drag.js';
 import {pointerRay} from '../../render/camera.js';
 import {controlSettings} from '../../input/control-settings.js';
@@ -15,7 +16,7 @@ import {getViewAppearance,hasViewAppearance} from '../../ui/view-appearance.js';
 export function installExplode(view, toggle) {
   let enabled=false, active=null, owners=[], analysis, masks=[], savedPose;
   const locks=Array(6).fill(false), actions=[], menus=[], meshes=[], outerMeshes=[], outerFixed=[];
-  let layer, notice, hiddenAt;
+  let layer, notice, hiddenAt, picker, compact=false;
 
   let centers,spacing,corners,outerScale=1;
   function fitScene(rect) {
@@ -39,6 +40,7 @@ export function installExplode(view, toggle) {
     return (view.zoomScale||1)*Math.max(1,Math.min((rect.width-16)/(2*width),(rect.height-16)/(2*height)));
   }
   function loaded(state) {
+    picker?.close();
     active=null;
     hiddenAt=null;
     locks.fill(false);
@@ -74,7 +76,11 @@ export function installExplode(view, toggle) {
       layer.append(panel);
       const menu={panel,tab,commands,folded:matchMedia('(max-width:760px)').matches};
       menus.push(menu);
-      tab.onclick=()=>{menu.folded=!menu.folded;refreshMenus();view.invalidate();view.onCommit?.();};
+      tab.onclick=()=>{
+        if(compact){picker.show(owners[slot]);return;}
+        menu.folded=!menu.folded;
+        refreshMenus();view.invalidate();view.onCommit?.();
+      };
       commands.onchange=()=>{
         const value=commands.value;
         commands.selectedIndex=0;
@@ -83,16 +89,28 @@ export function installExplode(view, toggle) {
       commands.setAttribute('aria-label',face+' outer cube actions');
     }
     view.host.append(layer);
+    picker=createSetPicker(view.host,toggle,i=>({
+      mask:masks[i],lock:locks[i],commands:menus[owners.indexOf(i)].commands,
+      completion:notice.textContent,
+    }),execute);
     const grid=[];surfaceGrid(grid);view.upload(view.grid,new Float32Array(grid));
   }
+  function labelMenu(slot) {
+    const {tab,commands,folded}=menus[slot];
+    const i=owners[slot], letter=shape(masks[i]);
+    tab.textContent=compact?String(i+1):(folded?'+ ':'− ')+'Set '+(i+1)+(folded?'':' · '+(locks[i]?'Locked '+locks[i]:letter||'Split'));
+    tab.title=(compact?'Open':folded?'Expand':'Minimize')+' '+slots[slot]+' menu · '+inventory(masks[i]);
+    tab.setAttribute('aria-label',compact?'Set '+(i+1)+' actions':tab.textContent);
+    tab.setAttribute('aria-haspopup',compact?'dialog':'false');
+    if(compact)tab.removeAttribute('aria-expanded');
+    else tab.setAttribute('aria-expanded',String(!folded));
+    commands.hidden=compact||folded;
+  }
   function refreshMenus() {
-    for(const [slot,{panel,tab,commands,folded}] of menus.entries()){
+    for(const [slot,{panel,commands}] of menus.entries()){
       const i=owners[slot], letter=shape(masks[i]);
-      tab.textContent=(folded?'+ ':'− ')+'Set '+(i+1)+(folded?'':' · '+(locks[i]?'Locked '+locks[i]:letter||'Split'));
-      tab.title=(folded?'Expand':'Minimize')+' '+slots[slot]+' menu · '+inventory(masks[i]);
-      tab.setAttribute('aria-expanded',String(!folded));
-      commands.hidden=folded;
-      commands.disabled=!!active||view.orbitOnly;
+      labelMenu(slot);
+      commands.disabled=!!active||view.orbitOnly||view.demoPlaying;
       commands.replaceChildren(new Option('Piece actions',''));
       if(view.demoPlaying)continue;
       const add=(label,value,disabled=false)=>{const option=new Option(label,value);option.disabled=disabled;commands.add(option);};
@@ -110,10 +128,11 @@ export function installExplode(view, toggle) {
   function refresh() {
     if(!enabled||active)return;
     masks=pieceMasks(view.cells);
-    if(view.demoPlaying){refreshMenus();notice.textContent='';return;}
+    if(view.demoPlaying){refreshMenus();notice.textContent='';picker.update(false);return;}
     analysis=completions(masks,locks);
     refreshMenus();
     notice.textContent=analysis.footprints?'Complete packing fits these placements.':analysis.witness?'Complete packing fits if locked shapes move.':'Semi-packing only.';
+    picker.update(true);
   }
   function undo() {
     if(!enabled||active||!actions.length)return false;
@@ -190,6 +209,7 @@ export function installExplode(view, toggle) {
     toggle.setAttribute('aria-pressed',String(enabled));
     if(!layer)mount();
     layer.hidden=!enabled;
+    if(!enabled)picker.update(false);
     view.host.classList.toggle('exploded',enabled);
     if(enabled){
       savedPose=restored?restored.savedPose:view.orientation.slice();
@@ -217,6 +237,12 @@ export function installExplode(view, toggle) {
     for(const packet of packets)packet.modelScale=sceneScale;
     const rotation=frame&&turnTransform(frame.move,frame.t);
     view.host.style.setProperty('--explode-tools-height',toggle.parentElement.offsetHeight+'px');
+    const small=rect.width<=500 || rect.height<=300;
+    if(compact!==small){
+      compact=small;
+      layer.classList.toggle('numbered',small);
+      for(let slot=0;slot<menus.length;slot++)labelMenu(slot);
+    }
     layer.style.left=view.canvas.offsetLeft+'px';
     layer.style.top=view.canvas.offsetTop+'px';
     layer.style.width=rect.width+'px';layer.style.height=rect.height+'px';
@@ -248,9 +274,9 @@ export function installExplode(view, toggle) {
         if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!(outer||visualSettings).solidFixed});
       });
       if(explodeOuterGrids)packets.push({id:'grid',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale*outerScale,offset:atCube(center,[0,0,0])});
-      panel.hidden=!explodeMenus;
+      panel.hidden=!explodeMenus || view.demoPlaying;
       if(panel.hidden)continue;
-      const [x,y]=view.project(menuAnchor(slot,folded,centers,outerScale));
+      const [x,y]=view.project(menuAnchor(slot,compact||folded,centers,outerScale));
       const clamp=(n,max)=>Math.max(0,Math.min(n,max));
       panel.style.left=clamp(rect.width/2+x*view.unit-panel.offsetWidth/2,rect.width-panel.offsetWidth)+'px';
       panel.style.top=clamp(rect.height/2-y*view.unit-panel.offsetHeight/2,rect.height-panel.offsetHeight)+'px';
@@ -258,6 +284,8 @@ export function installExplode(view, toggle) {
     }
   }
   return {get enabled(){return enabled;}, get working(){return !!active;}, loaded,snapshot,cancel,refresh,undo,turn:turnPiece,draw,
+    closeMenu:()=>picker?.close(),
+    destroy(){picker?.destroy();toggle.onclick=null;},
     resetCamera(){view.orientation=sceneOrientation.slice();},
     uploadOuter(fragments,fixed){
       fragments.forEach((mesh,i)=>view.upload(outerMeshes[i]??=view.buffer(),mesh));

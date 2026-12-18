@@ -10,6 +10,10 @@ from zipfile import ZipFile
 def check_variant(package, host, variant):
     """Check the launch configuration and the asset keys in the Tauri host."""
     config = json.loads(package.read("assets/tauri.conf.json"))
+    expected_version = json.loads((Path(__file__).resolve().parents[2] /
+                                   "src-tauri/tauri.conf.json").read_text("utf8"))["version"]
+    if config.get("version") != expected_version:
+        raise ValueError("Android host build version differs from the checkout")
     entry = "app-check/index.html" if variant == "probe" else "index.html"
     window, = config["app"]["windows"]
     if (config["identifier"] != "io.github.jazzerthighs.stackitup"
@@ -40,7 +44,7 @@ def check_variant(package, host, variant):
                  "platform/storage.js", "platform/profile.js", "platform/backup.js", "ui/backup.js", "game/checkpoint.js",
                  "performance/index.html", "performance/probe.js", "performance/runtime.js", "performance/benchmark.js",
                  "ui/performance.js", "platform/quality.js",
-                 "platform/documents.js", "platform/smartcube.js", "platform/gan.js",
+                 "platform/documents.js", "platform/smartcube.js", "platform/gan.js", "vendor/NOTICES.txt",
                  "explorer/sessions.js", "explorer/checkpoint.js", "ui/solver-turn-target.js",
                  "explorer/data-worker.js", "explorer/data/manifest.json",
                  "explorer/print-kit/worker.js", "engine/forecast-worker.js"):

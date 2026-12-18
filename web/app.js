@@ -1,3 +1,5 @@
+import {bindLayout} from './shell/layout.js';
+import {cancelBoardPointer} from './input/board-pointer.js';
 import {viewport,bindViewportControls} from './ui/viewport-preferences.js';
 import {initializeTopbar} from './ui/topbar.js';
 import {gamePrintSnapshot} from './explorer/print-kit/snapshot.js';
@@ -537,17 +539,6 @@ function ensureGameViews() {
   renderers[0].onState=updateFaceMaps;
   syncFaceMapLayout();
   refreshSettings();
-  const stage = document.querySelector(".views");
-  const resizeStage = () => {
-    const rect = stage.getBoundingClientRect();
-    stage.classList.toggle("vertical", rect.height > rect.width);
-    invalidate();
-  };
-  const stageObserver = new ResizeObserver(resizeStage);
-  stageObserver.observe(stage);
-  resizeStage();
-  const observer = new ResizeObserver(invalidate);
-  renderers.forEach((r) => observer.observe(r.canvas));
   if (state) update($('message').textContent);
 }
 
@@ -595,7 +586,9 @@ export { context };
 
 // Keep game state and explorer settings alive while switching applications.
 const freeGame=bindFreeGame($,context,freeRenderers,syncDisplaySettings,(dx,dy,pose)=>orbitCamera(dx,dy,pose,freeRenderers));
+const disposeLayout=bindLayout({invalidate});
 function stopInput() {
+  cancelBoardPointer();
   stopOrbitMotion();
   bluetoothCube.suspend();
 }
@@ -616,6 +609,7 @@ bindLifecycle({
   blur: stopInput,
   back: () => screens.cancelGesture() || handleBack($),
   dispose() {
+    disposeLayout();
     screens.dispose();
     void bluetoothCube.disconnect();
   },
@@ -659,22 +653,6 @@ function syncFaceMapLayout() {
   invalidate();
 }
 $("toggleFacemaps").onclick = () => viewport.set('stageFaceMap',!viewport.values.stageFaceMap);
-
-// The control pool can occupy several rows when space is tight or debug controls appear.
-const hudObserver = new ResizeObserver(entries => {
-  for(const {target} of entries){
-    if(target.offsetHeight)target.parentElement.style.setProperty('--piece-hud-bottom',
-      (target.offsetTop + target.offsetHeight + 4) + 'px');
-  }
-});
-document.querySelectorAll('.views > .piece-hud').forEach(hud=>hudObserver.observe(hud));
-const stageTools = document.querySelector('.views > .stage-tools');
-new ResizeObserver(() => {
-  if (stageTools.offsetHeight) {
-    const bottom = parseFloat(getComputedStyle(stageTools).bottom);
-    stageTools.parentElement.style.setProperty('--tools-space', (stageTools.offsetHeight + bottom + 4) + 'px');
-  }
-}).observe(stageTools);
 
 bindControlSettings(document,()=>{
   for(const r of [...renderers,...freeRenderers]){

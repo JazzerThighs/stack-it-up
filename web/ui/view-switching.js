@@ -67,7 +67,10 @@ export function bindApplicationTabs({$,mountExplorer,packingProgress,startupChec
     for(const id of ['navinfoSettings','infoSettings']) $(id).hidden=screen==='free';
     $('explorerPage').setAttribute('aria-labelledby',screen==='solver'?'solverTab':'explorerTab');
     for(const [id,name]of screens){const button=$(id);button.setAttribute('aria-current',name===screen?'page':'false');button.setAttribute('aria-selected',String(name===screen));button.tabIndex=0;}
-    $('screenSelect').textContent=screens.find(s=>s[1]===screen)[2]+' ▾';
+    const title=screens.find(s=>s[1]===screen)[2];
+    $('screenSelect').textContent=title+' ▾';
+    $('screenSelect').dataset.short={game:'Game',explorer:'Explorer',solver:'Solver',free:'Free'}[screen];
+    $('screenSelect').setAttribute('aria-label',title+' ▾');
     $('screenMenu').hidden=true;$('screenSelect').setAttribute('aria-expanded','false');
     if(!explorer){
       try {

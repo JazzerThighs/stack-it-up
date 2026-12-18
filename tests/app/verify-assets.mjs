@@ -1,3 +1,5 @@
+import {assetDigest} from '../../tools/version-build.mjs';
+import {frontendNotices} from '../../tools/app-notices.mjs';
 // Run after the web build. Check the exact directory the native host embeds.
 import assert from 'node:assert/strict';
 import { isUtf8 } from 'node:buffer';
@@ -28,7 +30,7 @@ assert.equal(config.app.withGlobalTauri,true);
 assert.deepEqual(grants.permissions, ['profile','performance','devices']);
 assert.match(read(join(native,'permissions/devices.toml')), /commands\.allow = \["device_features", "begin_file", "append_file", "finish_file", "cancel_file", "open_backup", "open_link", "share_text", "cube_scan", "cube_connect", "cube_write", "cube_close"\]/);
 assert.match(read(join(native,'permissions/performance.toml')), /commands\.allow = \["device_sample"\]/);
-assert.match(read(join(native,'permissions/profile.toml')), /commands\.allow = \["load_profile", "save_profile"\]/);
+assert.match(read(join(native,'permissions/profile.toml')), /commands\.allow = \["load_profile", "save_profile", "previous_profile"\]/);
 assert.equal(csp['script-src'], "'self' 'wasm-unsafe-eval'");
 assert.equal(csp['worker-src'], "'self'");
 assert.equal(csp['connect-src'], "'self' ipc: https://ipc.localhost");
@@ -68,6 +70,12 @@ assert.deepEqual(readFileSync(join(release,'images/app-icon.svg')), readFileSync
   'The app and launcher must share one cube design');
 checkHtml(join(release, 'index.html'));
 const assets = files(release);
+const digest=await assetDigest(release,assets.map(file=>relative(release,file).replaceAll('\\','/')));
+assert.equal(digest.slice(0,16),version,'The frontend changed since the build');
+assert.equal(read(join(release,'vendor/NOTICES.txt')),await frontendNotices(root),'Dependency notices changed');
+assert.equal(read(join(dist,'vendor/NOTICES.txt')),read(join(release,'vendor/NOTICES.txt')));
+for(const dir of [dist,release])assert(read(join(dir,'index.html')).includes('<strong id="appVersion">Stack It Up '+config.version+'</strong>'),'App version mismatch');
+assert.match(read(join(native,'Cargo.lock')),new RegExp('name = "stack-it-up-app"\\s+version = "'+config.version.replaceAll('.','\\.')+'"'));
 for (const file of assets) {
   if (/\.(?:js|mjs|css|html|json|svg)$/i.test(file)) {
     assert(isUtf8(readFileSync(file)), 'Invalid UTF-8 in ' + relative(release, file));

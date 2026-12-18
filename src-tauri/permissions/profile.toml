@@ -1,4 +1,4 @@
 [[permission]]
 identifier = "profile"
 description = "Read or replace the application's versioned profile. The host chooses all paths."
-commands.allow = ["load_profile", "save_profile"]
+commands.allow = ["load_profile", "save_profile", "previous_profile"]

@@ -4,6 +4,8 @@ The installed Windows, macOS and Android apps share this implementation. iOS fol
 
 This plan tracks what is implemented in the main app and what still needs evidence. **Implemented** means the behavior has a source owner and a verification path. The open checklist below tracks work that automated tests alone cannot settle. The [settings refactor](SETTINGS_REFACTOR_PLAN.md), [3D migration](3d-implementation.md) and [maintenance notes](MAINTENANCE_NOTES.md) retain their own decisions and history.
 
+**Next milestone · [M8. Broader Bluetooth smartcube support](STANDALONE_APP_PLAN.md#m8-broader-bluetooth-smartcube-support).** Expand native protocol coverage, support cubes without motion sensors and remove brand-specific wording from the connection flow. The [mobile report](../tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility) confirms a successful connection and a working layout.
+
 ## Current delivery status
 
 | Area | Implemented behavior | Verification entry point |
@@ -45,7 +47,7 @@ This plan tracks what is implemented in the main app and what still needs eviden
 
 Use [the development workflow](DEVELOPMENT.md) for the current build and CI commands. Record the build, device, browser, settings, action and observed result for each manual check.
 
-- [ ] **Physical smartcube.** Verify pairing, all face directions, neutral correction, wide and slice return, Solver routing and both reset actions on a real device. Replay events cover software routing only.
+- [ ] **Physical smartcube.** Repeat connection on each supported platform and protocol. Verify reconnect, all face directions, neutral correction, wide and slice return, Solver routing and both reset actions on a real device. Replay events cover software routing only.
 - [ ] **Desktop and mobile interaction.** Check the header and HUD at 320 and 390 CSS pixels, near layout breakpoints and on wide screens. Exercise touch cancellation, screen rotation, keyboard focus, all nine facemaps, Explode menus at the top of the viewport and both games' compact layouts.
 - [ ] **Visual and resource checks.** Inspect retained cuts, front outlines at occlusion boundaries, layered shaders, context recovery and repeated screen changes. Compare current hardware results with the [recorded scope](performance/BROWSER_BENCHMARK.md) before making performance claims.
 - [ ] **Physical kit.** Print and assemble a representative 3MF, record printer and material, inspect moving clearances and report any resampled cells. Mesh checks alone do not establish mechanical fit.

@@ -43,7 +43,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 tests/app/test_packages.py
           python3 tools/android-preview.py
+          python3 tools/preview.py src-tauri/target/preview/android/release.json
           cd src-tauri/target/preview/android
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v7

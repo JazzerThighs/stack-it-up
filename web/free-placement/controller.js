@@ -55,9 +55,10 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
     const piece=pieces[id-1];
     hud.refresh(piece.id,held || 0,queue);
     $('freeTarget').setAttribute('aria-label',piece.name+' tetromino');
-    $('freeHoldStatus').textContent = holdUsed ? 'After placement' : held ? 'Swap' : 'Empty';
+    $('freeHoldStatus').textContent = holdUsed ? 'Used' : held ? 'Swap' : 'Empty';
     $('freeHoldPiece').disabled = resolving || over || holdUsed;
-    $('freeHoldPiece').setAttribute('aria-label','Hold / swap: '+(pieces[held-1]?.name || 'empty'));
+    $('freeHoldPiece').setAttribute('aria-label','Hold / swap: '+(pieces[held-1]?.name || 'empty')+
+      (holdUsed?', available after placement':''));
   }
   function render(boardChanged=false) {
     cancelGesture?.();
@@ -218,15 +219,6 @@ export function bindFreeGame($, context, views, syncDisplay, onOrbit) {
       if (scene.visible === false || $('freePage').hidden || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select,[contenteditable]')) return;
       if (e.key.toLowerCase()==='c') {e.preventDefault();hold();}
     });
-    const resize=new ResizeObserver(()=>{
-      const stage=$('freeViews'),rect=stage.getBoundingClientRect();
-      if(!rect.width) return;
-      stage.classList.toggle('vertical',rect.height>rect.width);
-      stage.style.setProperty('--tools-space',($('freeTools').offsetHeight+20)+'px');
-      context.invalidate();
-    });
-    resize.observe($('freeViews'));
-    resize.observe($('freeTools'));
     subscribeViewAppearance(()=>{refreshHud();maps(state);});
     layout();
     state=new Uint32Array(SNAPSHOT_WORDS);

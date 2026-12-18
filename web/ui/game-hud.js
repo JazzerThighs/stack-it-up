@@ -75,7 +75,7 @@ export function bindGameHud({$, play, holdPiece, names, getState}) {
     const p = state[S.PIECE];
     refreshPiecePreviews();
     $("holdStatus").textContent = state[S.HOLD_USED]
-      ? "After placement"
+      ? "Used"
       : state[S.HELD]
         ? "Swap"
         : "Empty";

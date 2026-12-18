@@ -3,7 +3,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#111519" />
     <title>Stack It Up</title>
     <link rel="icon" type="image/svg+xml" href="./images/app-icon.svg" />
@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="./ui/sticker-grid.css" />
     <link rel="stylesheet" href="./ui/backup.css" />
     <link rel="stylesheet" href="./ui/performance.css" />
+    <link rel="stylesheet" href="./shell/layout.css" />
   </head>
   <body>
     <aside id="profileNotice" hidden role="status">
@@ -46,7 +47,16 @@
     <dialog id="qrDialog" class="topbar-dialog" aria-labelledby="qrTitle"><header><h2 id="qrTitle">Stack It Up links</h2><button id="qrClose" type="button">Close</button></header><div class="qr-links">
       <section><h3>Open the app</h3><img src="./images/stackitupappqrcode.png" width="232" height="232" alt="QR code for the Stack It Up app"><a href="https://jazzerthighs.github.io/stack-it-up/">https://jazzerthighs.github.io/stack-it-up/</a></section>
       <section><h3>GitHub repository</h3><img src="./images/stackituprepoqrcode.png" width="232" height="232" alt="QR code for the Stack It Up GitHub repository"><a href="https://github.com/JazzerThighs/stack-it-up">https://github.com/JazzerThighs/stack-it-up</a></section>
-    </div></dialog>
+    </div>
+      <footer class="app-about">
+        <strong id="appVersion">Stack It Up</strong>
+        <span id="appBuild"></span>
+        <details id="appCredits">
+          <summary>Software licenses &amp; design credits</summary>
+          <pre id="appNotices" tabindex="0"></pre>
+        </details>
+      </footer>
+    </dialog>
 
     <main class="explorer-active">
       <header class="topbar">
@@ -54,10 +64,10 @@
         <div class="screen-picker">
           <button id="screenSelect" type="button" aria-expanded="false" aria-controls="screenMenu">Explorer <span aria-hidden="true">▾</span></button>
           <nav id="screenMenu" aria-label="Screens" hidden>
-            <button id="gameTab" type="button" aria-controls="gamePage">Stack It Up Game</button>
-            <button id="explorerTab" type="button" aria-controls="explorerPage" aria-current="page">Tetracube Packing Family Explorer</button>
-            <button id="solverTab" type="button" aria-controls="explorerPage">A to B Solver</button>
-            <button id="freeTab" type="button" aria-controls="freePage">Free Placement Game</button>
+            <button id="gameTab" type="button" aria-controls="gamePage" aria-label="Stack It Up Game">Stack It Up Game<small>Turn layers to build the next piece.</small></button>
+            <button id="explorerTab" type="button" aria-controls="explorerPage" aria-current="page" aria-label="Tetracube Packing Family Explorer">Tetracube Packing Family Explorer<small>Browse packings and inspect individual pieces.</small></button>
+            <button id="solverTab" type="button" aria-controls="explorerPage" aria-label="A to B Solver">A to B Solver<small>Find a path between two cube positions.</small></button>
+            <button id="freeTab" type="button" aria-controls="freePage" aria-label="Free Placement Game">Free Placement Game<small>Rotate, move and place each piece yourself.</small></button>
           </nav>
         </div>
         <button id="settingsOpen" class="topbar-icon" type="button" aria-label="Open settings" aria-haspopup="dialog" title="Settings"><span aria-hidden="true">&#x2699;&#xFE0F;</span></button>
@@ -512,6 +522,7 @@
       <div class="backup-actions">
         <input id="backupFile" type="file" accept="application/json,.json" hidden />
         <button id="backupOpen" type="button">Open file</button>
+        <button id="backupPrevious" type="button" hidden>Before update</button>
         <button id="backupPreview" type="button" disabled>Preview restore</button>
       </div>
       <p id="backupStatus" role="status" aria-live="polite"></p>

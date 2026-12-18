@@ -28,11 +28,12 @@ const legacy={
   [screen]:'game',[spin]:'0',[address]:'["private"]','unrelated':'ignore',
 };
 const original=structuredClone(legacy);
-function host(){
+function host(previous=null){
   let token='',values={},fail=false,hold=null;
   const writes=[];
   async function invoke(command,args){
-    if(command==='load_profile')return {token,values:structuredClone(values)};
+    if(command==='load_profile')return {token,values:structuredClone(values),previous:!!previous};
+    if(command==='previous_profile')return structuredClone(previous);
     assert.equal(command,'save_profile');
     const {expected}=args;
     writes.push(args);
@@ -164,7 +165,7 @@ console.log('PASS: isolated backup preview, schema and engine rejection, retaine
 // Run the actual built bootstrap with a WebView bridge double. Settings must
 // observe the migrated cache during import, before the app creates its stores.
 const dist=new URL('../../dist/',import.meta.url);
-const live=host();
+const live=host(preview.values);
 let reloaded=false;
 const fixture=createBrowserFixture(readFileSync(new URL('index.html',dist),'utf8'),{
   globals:{isTauri:true,localStorage:memory(legacy),__TAURI__:{core:live},cancelAnimationFrame(){},
@@ -184,6 +185,14 @@ try{
   assert.equal(orbitSettings.orbitSettling,false);
   assert(!live.values[address]);
   $('profileBackup').onclick();
+  assert(!$('backupPrevious').hidden);
+  await $('backupPrevious').onclick();
+  assert.match($('backupStatus').textContent,/Pre-update positions loaded/);
+  assert($('backupRestore').hidden);
+  assert(!reloaded);
+  await $('backupPreview').onclick();
+  assert(!$('backupRestore').hidden,$('backupStatus').textContent);
+  assert.deepEqual(context.engine.exportState(),initial.exportState());
   await $('backupCreate').onclick();
   assert($('backupText').value.includes('StackItUp-backup'),$('backupStatus').textContent);
   await $('backupPreview').onclick();

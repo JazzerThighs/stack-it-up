@@ -29,6 +29,8 @@ export function handleBack($, settingsBack = backInSettings) {
     return true;
   }
   const root = $('explorer').shadowRoot;
+  const sets = root?.getElementById('explodeSets');
+  if (sets?.open) { sets.close(); return true; }
   if (!$('explorerPage').hidden && root?.getElementById('packingPicker')?.open) {
     root.getElementById('closePackingPicker').click();
     return true;

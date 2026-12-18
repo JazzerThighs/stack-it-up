@@ -341,7 +341,7 @@ button.primary { background:var(--accent);color:#142724; }
 .packing-picker #practiceNavigation input { width:100%; }
 .packing-picker #practiceStatus,.packing-picker #practiceNavigation .hint { font-size:12px; line-height:1.5; color:#a9c3c4; }
 @media(max-width:640px) {
- .packing-picker .packing-picker-content { position:fixed; inset:70px 8px 8px; width:auto; max-height:none; border-radius:14px; }
+ .packing-picker .packing-picker-content { position:fixed; inset:auto 6px; width:auto; max-height:none; border-radius:14px; }
  .picker-heading { padding:16px; gap:10px; }
  .picker-heading h2 { font-size:21px; }
  .picker-scroll { padding:14px; }
@@ -515,7 +515,7 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
       grid-area:2 / 1 / 5; display:grid; grid-template-rows:subgrid;
       position:relative; inset:auto; height:auto; min-height:0;
     }
-    #familyExplorePanel #familyExploreCube > .packing-canvas { grid-area:1 / 1; position:static; width:100%; height:100%; min-width:0; }
+    #familyExplorePanel #familyExploreCube > .packing-canvas { --separate-controls:1; grid-area:1 / 1; position:static; width:100%; height:100%; min-width:0; }
     #familyExploreCube .packing-arrow-controls { grid-row:1; }
     #familyExploreCube .packing-classic-controls { grid-row:1; bottom:4px; }
     #familyExplorePanel #familyMapPanel { grid-area:3 / 1; position:relative; inset:auto; min-height:0; }
@@ -524,4 +524,172 @@ input, textarea, [contenteditable="true"], [contenteditable="true"] * {
     #familyExploreCube .explode-layer { overflow:visible; }
     #familyExploreCube .explode-notice { width:100%; top:auto; bottom:100%; box-sizing:border-box; }
   }
+}
+
+/* The host supplies the visible height and actual header size to this shadow root. */
+@media (max-width:900px), (max-height:640px) {
+  .packing-picker .packing-picker-content {
+    --picker-top:calc(var(--bar-height,0px) + var(--safe-top,0px) + 4px);
+    position:fixed;
+    inset:calc(var(--shell-top,0px) + var(--picker-top)) max(6px,env(safe-area-inset-right)) auto max(6px,env(safe-area-inset-left));
+    height:calc(var(--shell-height,100dvh) - var(--picker-top) - var(--safe-bottom,0px) - 6px);
+    width:auto;
+    max-height:none;
+    box-sizing:border-box;
+  }
+  .picker-heading { padding:10px 12px; gap:6px; }
+  .picker-heading h2 { font-size:16px; margin:0; }
+  .picker-heading .settings-eyebrow, .picker-heading p { display:none; }
+  .picker-scroll { scroll-padding-block:16px; }
+}
+@media(max-height:440px) {
+  .picker-heading { padding:4px 8px; }
+  .picker-heading > div { flex:1 1 auto; }
+  .picker-heading button { min-height:36px; }
+}
+
+/* The Solver has one row for navigation, and a separate stage per endpoint.
+   Its demo actions and manual controls participate in the same grid as the canvas. */
+@supports (grid-template-rows:subgrid) {
+  #practicePanel:not([hidden]) {
+    display:grid;
+    grid-template:auto minmax(0,1fr) / auto minmax(0,1fr);
+    gap:4px;
+    padding:6px;
+    box-sizing:border-box;
+  }
+  #practicePanel .practice-view-tabs { position:static; grid-area:1 / 1; }
+  #practiceProgress {
+    grid-area:1 / 2; position:static; place-self:center end;
+    min-width:0; max-width:100%; line-height:1.25; text-align:right;
+    max-height:44px; overflow:auto; box-sizing:border-box;
+  }
+  #practicePanel .practice-cubes { grid-area:2 / 1 / 3 / -1; min-width:0; }
+  #practicePanel .practice-cubes .cube-card {
+    display:grid!important; grid-template:auto minmax(0,1fr) auto auto / minmax(0,1fr);
+    min-width:0; min-height:0;
+  }
+  @media (min-width:761px) and (min-height:611px) {
+    #practicePanel .practice-cubes { grid-template-rows:auto minmax(0,1fr) auto auto; row-gap:0; }
+    #practicePanel .practice-cubes .cube-card { grid-row:1 / -1; grid-template-rows:subgrid; }
+  }
+  #practicePanel .cube-card h2 {
+    position:static; grid-area:1 / 1;
+    margin:2px 8px; max-width:none; padding:0;
+  }
+  #practicePanel .cube-card > .cube {
+    position:relative; grid-area:2 / 1 / -1 / 2;
+    display:grid; grid-template-rows:subgrid; height:auto;
+    grid-template-columns:minmax(0,1fr); min-height:0;
+  }
+  #practicePanel .cube > .packing-canvas {
+    --separate-controls:1;
+    position:static; grid-area:1 / 1; min-width:0; min-height:0;
+  }
+  #practicePanel .practice-demo-actions, #practicePanel .packing-actions {
+    position:relative; grid-area:3 / 1; inset:auto;
+    margin:4px; gap:4px; justify-content:center;
+    min-height:0; max-height:26dvh; overflow:auto; align-content:start;
+  }
+  #practicePanel .packing-move-status { position:static; align-self:center; }
+  #practicePanel .packing-arrow-controls { grid-area:1 / 1; }
+  #practicePanel .packing-classic-controls { grid-area:1 / 1; bottom:4px; }
+}
+
+/* Short landscape: keep controls to the right and tabs within reach. */
+@media (min-width:540px) and (max-height:610px) {
+  .app { padding:4px; gap:4px; --side-tools:clamp(214px,35%,316px); }
+  .app > .toolbar { min-height:38px; }
+  .app .navigation .packing-picker > summary { padding:4px 10px; font-size:14px; min-height:36px; }
+  .app .navigation .family-explore-info > summary { font-size:12px; }
+  #familyExplorePanel:not([hidden]) {
+    display:grid;
+    grid-template:auto minmax(0,1fr) / minmax(0,1fr) var(--side-tools);
+  }
+  #familyExplorePanel:has(.tools-minimized) { --side-tools:0px; }
+  #familyExplorePanel h2#familyExploreTitle {
+    position:static; grid-area:1 / 1 / 2 / -1; font-size:12px;
+    padding:0; margin:5px 8px; line-height:1.25;
+  }
+  #familyExplorePanel #familyExploreCube {
+    display:grid; position:relative; inset:auto; height:auto; min-height:0;
+    grid-area:2 / 1 / -1 / -1; grid-template:minmax(0,1fr) / minmax(0,1fr) var(--side-tools);
+  }
+  #familyExplorePanel #familyExploreCube > .packing-canvas {
+    --separate-controls:1;
+    grid-area:1 / 1; position:static; height:100%; width:100%; min-width:0; min-height:0;
+  }
+  #familyExplorePanel.show-family-maps #familyExploreCube > .packing-canvas { width:50%; }
+  #familyExplorePanel #familyMapPanel {
+    grid-area:2 / 1; position:relative; inset:auto; width:50%;
+    min-height:0; justify-self:end; padding:3px;
+  }
+  #familyExplorePanel #familyExploreCube.exploded > .packing-canvas { margin-top:28px; height:calc(100% - 28px); }
+  #familyExploreCube .packing-arrow-controls, #familyExploreCube .packing-classic-controls { grid-area:1 / 1; }
+  #familyExploreCube .packing-classic-controls { bottom:4px; }
+  #familyExploreCube .explode-layer { overflow:visible; }
+  #familyExploreCube .explode-notice { width:100%; top:auto; bottom:100%; box-sizing:border-box; }
+  #familyViewportControls {
+    grid-area:1 / 2; position:relative; inset:auto; align-content:start;
+    justify-content:start; overflow:auto; min-height:0; gap:4px;
+    margin:0 4px 44px; padding:0; scrollbar-width:thin;
+  }
+  #familyViewportControls .packing-move-status { position:static; align-self:center; }
+  #familyExploreCube .family-tools-toggle { bottom:4px; right:6px; }
+  #practicePanel .practice-cubes { grid-template-columns:minmax(0,1fr); }
+  #practicePanel[data-active="start"] #practiceTargetPanel,
+  #practicePanel[data-active="target"] #practiceStartPanel { display:none!important; }
+  @supports (grid-template-rows:subgrid) {
+    #practicePanel .practice-cubes .cube-card { grid-template:auto minmax(0,1fr) / minmax(0,1fr) var(--side-tools); }
+    #practicePanel .cube-card > .cube { grid-area:1 / 1 / -1 / -1; grid-template-columns:subgrid; }
+    #practicePanel .cube > .packing-canvas, #practicePanel .packing-arrow-controls,
+    #practicePanel .packing-classic-controls { grid-area:2 / 1; }
+    #practicePanel .practice-demo-actions { grid-area:1 / 2; margin:0 2px 4px; }
+    #practicePanel .packing-actions { grid-area:2 / 2; margin:0 2px; max-height:none; }
+    #practicePanel .practice-demo-actions button { padding:4px 6px; }
+  }
+}
+/* Numbered tabs leave room for the model when six expanded menus would overlap.
+   The same actions are available by set number, even for a hidden rear cube. */
+.explode-layer.numbered .explode-menu { border-radius:50%; }
+.explode-layer.numbered .explode-menu button {
+  width:30px; height:30px; padding:0; border:0; border-radius:50%;
+  background:var(--panel); color:var(--ink); font-weight:750; font-size:14px;
+}
+#explodeSets {
+  box-sizing:border-box;
+  width:min(470px,calc(100vw - 16px));
+  max-width:none;
+  max-height:calc(var(--shell-height,100dvh) - var(--safe-top,0px) - var(--safe-bottom,0px) - 16px);
+  border:1px solid var(--border); border-radius:16px; padding:14px;
+  background:var(--panel); color:var(--ink,#edf6f2);
+  text-align:left; overscroll-behavior:contain;
+}
+#explodeSets::backdrop { background:#0009; }
+#explodeSets header { display:flex; justify-content:space-between; align-items:center; margin:0 0 12px; }
+#explodeSets header h2 { position:static; font-size:20px; margin:0; padding:0; color:inherit; text-transform:none; }
+#explodeSets button { font:inherit; font-weight:550; min-width:0; min-height:46px; padding:6px 8px; border-radius:9px; }
+#explodeSets button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#explodeSets .set-list, #explodeSets .set-actions { display:grid; gap:7px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+#explodeSets .set-list button[aria-pressed="true"] { background:var(--accent); color:var(--bg,#142328); }
+#explodeSets p { position:static; margin:12px 0; font-size:14px; line-height:1.45; color:inherit; }
+#explodeSets .set-actions {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  padding-top:12px; border-top:1px solid var(--border);
+}
+@media (max-width:480px) {
+  #explodeSets { padding:12px; font-size:14px; }
+  #explodeSets button { padding:6px 4px; min-height:48px; }
+}
+@media (min-width:540px) and (max-height:480px) {
+  #explodeSets[open] {
+    display:grid; width:min(92vw,760px); height:min(340px,calc(var(--shell-height,100dvh) - 16px));
+    grid-template:auto auto minmax(0,1fr) / 40% minmax(0,1fr);
+    column-gap:14px; padding:10px;
+  }
+  #explodeSets header { grid-area:1 / 1 / 2 / 2; margin:0 0 6px; }
+  #explodeSets .set-actions { grid-area:1 / 2 / 4 / 3; border-top:0; padding:3px; min-height:0; overflow:auto; align-content:start; }
+  #explodeSets .set-list { grid-area:2 / 1 / 3 / 2; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #explodeSets button { min-height:40px; font-size:13px; }
+  #explodeSets p { grid-area:3 / 1 / 4 / 2; min-height:0; overflow:auto; margin:6px 0 0; font-size:12px; }
 }

@@ -1,3 +1,4 @@
+import {checkBoardPointer} from '../input/board-pointer.js';
 import {quality} from '../platform/quality.js';
 import {getViewAppearance,hasViewAppearance,withViewAppearance,appearanceViewFor} from '../ui/view-appearance.js';
 import {createGeometryPreparation} from '../workers/geometry-preparation.js';
@@ -149,9 +150,13 @@ export class PackingCube extends Renderer {
       this.widthButton=button('Regular turns',()=>setControlSetting('wideTurns',!controlSettings.wideTurns));
     }
     this.stopControls=subscribeControls(()=>this.syncControls());this.syncControls();
-    this.observer = new ResizeObserver(() => this.invalidate());
+    this.observer = new ResizeObserver(() => {
+      checkBoardPointer();
+      this.separateControls=globalThis.getComputedStyle?.(canvas)?.getPropertyValue?.('--separate-controls')?.trim()==='1';
+      this.invalidate();
+    });
     this.observer.observe(host);
-    if(host.id==='familyExploreCube')this.observer.observe(canvas);
+    this.observer.observe(canvas);
     canvas.addEventListener("keydown", (e) => {
       if (e.key === "Home") {
         this.resetView();
@@ -390,6 +395,7 @@ export class PackingCube extends Renderer {
     this.paused=value;
     if(value){
       this.cancelDrag?.();
+      this.explode?.closeMenu();
       if(this.pendingFrame)globalThis.cancelAnimationFrame?.(this.pendingFrame);
       if(this.shaderFrame)globalThis.cancelAnimationFrame?.(this.shaderFrame);
       this.pendingFrame=this.shaderFrame=0;
@@ -423,7 +429,7 @@ export class PackingCube extends Renderer {
       this.canvas.height = h;
     }
     // A separate control row already accounts for the HUD in the canvas height.
-    const reserved = this.host.id === 'familyExploreCube' && this.host.clientHeight > rect.height + 48 ? 16 : 120;
+    const reserved = this.separateControls ? 16 : 120;
     this.unit = (this.zoomScale||1)*Math.max(8, Math.min(rect.width - 32, rect.height - reserved) / (this.fitScale || 6.0));
     if(this.explode?.enabled)this.unit=this.explode.unit(rect);
     gl.viewport(0, 0, w, h);
@@ -478,6 +484,8 @@ export class PackingCube extends Renderer {
   }
   destroy() {
     this.destroyed=true;
+    this.cancelDrag?.();
+    this.explode?.destroy?.();
     if(this.shaderFrame)cancelAnimationFrame(this.shaderFrame);
     this.geometry?.dispose();
     this.orbitController?.dispose();

@@ -4,6 +4,7 @@
     "targets": ["nsis"],
     "useLocalToolsDir": true,
     "windows": {
+      "allowDowngrades": false,
       "nsis": { "installMode": "currentUser" }
     }
   }

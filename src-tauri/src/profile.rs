@@ -13,6 +13,9 @@ use tauri::Manager;
 type Values = BTreeMap<String, String>;
 type Result<T> = std::result::Result<T, &'static str>;
 const VERSION: u32 = 1;
+const APP: &str = env!("CARGO_PKG_VERSION");
+const MARKER: &str = "writer-version.txt";
+const SNAPSHOT: &str = concat!("before-", env!("CARGO_PKG_VERSION"), ".json");
 const MAX_SIZE: usize = 2 * 1024 * 1024;
 const SLOTS: [&str; 2] = ["profile-0.json", "profile-1.json"];
 
@@ -62,6 +65,7 @@ pub(crate) struct Loaded {
     token: String,
     values: Values,
     recovered: bool,
+    previous: bool,
 }
 
 fn digest(revision: u64, values: &Values) -> String {
@@ -165,10 +169,71 @@ fn lock(dir: &Path) -> Result<File> {
     Ok(file)
 }
 
+fn release(text: &str) -> Result<[u32; 3]> {
+    let mut parts = text.trim().split('.');
+    let mut numbers = [0; 3];
+    for number in &mut numbers {
+        let component = parts.next().ok_or("unsupported")?;
+        if !component.bytes().all(|c| c.is_ascii_digit()) {
+            return Err("unsupported");
+        }
+        *number = component.parse().map_err(|_| "unsupported")?;
+    }
+    if parts.next().is_some() {
+        return Err("unsupported");
+    }
+    Ok(numbers)
+}
+
+// Called under profile.lock. Publish the independent recovery copy before
+// recording the new writer. An interruption between the renames is retryable.
+fn prepare_upgrade(dir: &Path, record: &Record) -> Result<()> {
+    let marker = dir.join(MARKER);
+    match fs::read_to_string(&marker) {
+        Ok(value) => match release(&value)?.cmp(&release(APP)?) {
+            std::cmp::Ordering::Greater => return Err("unsupported"),
+            std::cmp::Ordering::Equal => return Ok(()),
+            std::cmp::Ordering::Less => {}
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(_) => return Err("read"),
+    }
+    let staged = dir.join("upgrade-pending");
+    let write = |data: &[u8]| -> Result<()> {
+        let mut file = File::create(&staged).map_err(|_| "upgrade")?;
+        file.write_all(data)
+            .and_then(|_| file.sync_all())
+            .map_err(|_| "upgrade")
+    };
+    if record.revision > 0 {
+        let backup = dir.join(SNAPSHOT);
+        let verified = |path: &Path| matches!(read_slot(path),Ok(Slot::Valid(copy)) if copy.checksum==record.checksum);
+        if !backup.try_exists().map_err(|_| "upgrade")? {
+            write(&serde_json::to_vec(record).map_err(|_| "upgrade")?)?;
+            if !verified(&staged) {
+                return Err("upgrade");
+            }
+            fs::rename(&staged, &backup).map_err(|_| "upgrade")?;
+        }
+        if !verified(&backup) {
+            return Err("upgrade");
+        }
+    }
+    write(APP.as_bytes())?;
+    fs::rename(staged, marker).map_err(|_| "upgrade")?;
+    #[cfg(unix)]
+    File::open(dir)
+        .and_then(|d| d.sync_all())
+        .map_err(|_| "upgrade")?;
+    Ok(())
+}
+
 fn load(dir: &Path) -> Result<Loaded> {
     let _guard = lock(dir)?;
     let (_, record, recovered) = current(dir)?;
+    prepare_upgrade(dir, &record)?;
     Ok(Loaded {
+        previous: dir.join(SNAPSHOT).is_file(),
         token: record.checksum,
         values: record.values,
         recovered,
@@ -179,6 +244,7 @@ fn save(dir: &Path, expected: &str, values: Values) -> Result<String> {
     validate(&values)?;
     let _guard = lock(dir)?;
     let (active, old, _) = current(dir)?;
+    prepare_upgrade(dir, &old)?;
     if old.checksum != expected {
         // A reply can be lost after the rename. Retrying the identical
         // snapshot is safe, but never let a stale writer replace other edits.
@@ -235,6 +301,23 @@ fn profile_dir(app: &tauri::AppHandle) -> Result<PathBuf> {
 pub(crate) async fn load_profile(app: tauri::AppHandle) -> Result<Loaded> {
     let dir = profile_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || load(&dir))
+        .await
+        .map_err(|_| "read")?
+}
+
+fn previous(dir: &Path) -> Result<Values> {
+    let _guard = lock(dir)?;
+    if let Slot::Valid(record) = read_slot(&dir.join(SNAPSHOT))? {
+        Ok(record.values)
+    } else {
+        Err("damaged")
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn previous_profile(app: tauri::AppHandle) -> Result<Values> {
+    let dir = profile_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || previous(&dir))
         .await
         .map_err(|_| "read")?
 }
@@ -319,6 +402,57 @@ mod tests {
         fs::write(dir.join(SLOTS[0]), b"{").unwrap();
         fs::write(other, b"{").unwrap();
         assert_eq!(save(dir, "", values("fresh")), Err("damaged"));
+    }
+    #[test]
+    fn upgrade_keeps_all_modes_after_both_generations_rotate() {
+        let temp = Temp::new();
+        let dir = &temp.0;
+        let mut original = Values::new();
+        for mode in ["game", "free", "family", "solver"] {
+            original.insert(
+                format!("stack-it-up.session.{mode}.0"),
+                format!("checkpoint-{mode}"),
+            );
+        }
+        let one = save(dir, "", original.clone()).unwrap();
+        assert!(!load(dir).unwrap().previous);
+        // 0.1.7 used the same envelope and had no writer marker.
+        fs::remove_file(dir.join(MARKER)).unwrap();
+        let upgraded = load(dir).unwrap();
+        assert!(upgraded.previous);
+        assert_eq!(upgraded.values, original);
+        let two = save(dir, &one, values("next")).unwrap();
+        let three = save(dir, &two, values("last")).unwrap();
+        assert_eq!(previous(dir).unwrap(), original);
+        assert_eq!(load(dir).unwrap().values, values("last"));
+        save(dir, &three, previous(dir).unwrap()).unwrap();
+        assert_eq!(load(dir).unwrap().values, original);
+        fs::write(dir.join(SNAPSHOT), b"{").unwrap();
+        assert_eq!(previous(dir), Err("damaged"));
+        assert_eq!(load(dir).unwrap().values, original);
+    }
+    #[test]
+    fn migration_fails_closed_and_retries_after_interruption() {
+        let temp = Temp::new();
+        let dir = &temp.0;
+        let token = save(dir, "", values("old")).unwrap();
+        let marker = dir.join(MARKER);
+        fs::write(&marker, "0.1.7").unwrap();
+        let staging = dir.join("upgrade-pending");
+        fs::create_dir(&staging).unwrap();
+        assert_eq!(save(dir, &token, values("new")), Err("upgrade"));
+        assert_eq!(fs::read_to_string(&marker).unwrap(), "0.1.7");
+        fs::remove_dir(staging).unwrap();
+        // Simulate an exit after publishing the backup but before the marker.
+        fs::copy(dir.join(SLOTS[0]), dir.join(SNAPSHOT)).unwrap();
+        assert_eq!(load(dir).unwrap().token, token);
+        assert_eq!(previous(dir).unwrap(), values("old"));
+        for version in ["0.10.0", "1.0.0", "unrecognized"] {
+            fs::write(&marker, version).unwrap();
+            assert_eq!(load(dir).err(), Some("unsupported"));
+            assert_eq!(save(dir, &token, values("new")), Err("unsupported"));
+        }
+        assert_eq!(current(dir).unwrap().1.values, values("old"));
     }
     #[test]
     fn scope_size_and_process_lock() {

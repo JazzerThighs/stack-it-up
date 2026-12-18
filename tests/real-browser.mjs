@@ -282,6 +282,25 @@ try{
    pool.dispatchEvent(new Event('change',{bubbles:true}));
    return restored && choice!==before[1] && fromStore;
  })()`),'cancelling a New Game draft preserves live rules and queue choices');
+ for(const [width,height] of [[320,640],[360,740],[390,844],[430,900],[640,320],[844,390],[768,1024],[1280,720]]){
+   await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<900});
+   for(const page of ['free','game']){
+     assert(await evaluate(`(async()=>{
+       document.getElementById('${page}Tab').click();
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+       const stage=document.querySelector('#${page}Page .views');
+       const box=selector=>stage.querySelector(selector).getBoundingClientRect();
+       const board=box('.control-viewport'),tools=box('.stage-tools'),hud=box('.piece-hud');
+       const docked=${height<=390 || width===1280};
+       if(stage.classList.contains('docked')!==docked || board.height<90 || board.width<125 ||
+          tools.height<30 || tools.bottom>innerHeight+1 || hud.right>innerWidth+1 ||
+          (docked ? board.right>Math.min(hud.left,tools.left)+1 :
+             board.top<hud.bottom-1 || board.bottom>tools.top+1))
+         throw Error('Board overlaps controls '+JSON.stringify({board,tools,hud,innerWidth,innerHeight}));
+       return true;
+     })()`),page+' board and tools at '+width+' × '+height);
+   }
+ }
  await evaluate("document.getElementById('freeTab').click(); document.getElementById('freeMapToggle').click()");
  for (const width of [320,390,1280]) {
    await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
@@ -347,8 +366,9 @@ try{
      const bounds = panel.getBoundingClientRect();
      const toolbar = document.querySelector('.stage-tools').getBoundingClientRect();
      if (button.getAttribute('aria-pressed') !== 'true' || !panel.checkVisibility() ||
-         panel.clientHeight <= 0 || panel.scrollWidth > panel.clientWidth + 1 || bounds.bottom > toolbar.top + 1)
-       throw Error('Facemaps overflow or overlap bottom controls at ' + innerWidth);
+         panel.clientHeight <= 0 || panel.scrollWidth > panel.clientWidth + 1 ||
+         (bounds.bottom > toolbar.top + 1 && bounds.right > toolbar.left + 1))
+       throw Error('Facemaps overflow or overlap controls at ' + innerWidth);
      const grids = [...panel.querySelectorAll('.face-grid')];
      if (grids.length !== 9 || grids.some(grid => {
        const rect = grid.getBoundingClientRect();
@@ -775,12 +795,33 @@ try{
    const canvas=cube.canvas.getBoundingClientRect(), maps=root.getElementById('familyMapPanel').getBoundingClientRect();
    const tab=root.querySelector('.explode-menu button');
    tab.click();
-   const bounds=tab.getBoundingClientRect(), select=tab.nextElementSibling;
-   const ok=(select.hidden===(tab.getAttribute('aria-expanded')==='false')) &&
-     bounds.left>=canvas.left-1 && bounds.right<=canvas.right+1 && canvas.bottom<=maps.top+1;
+   const bounds=tab.getBoundingClientRect(), dialog=root.getElementById('explodeSets');
+   const choices=[...dialog.querySelectorAll('.set-list button')];
+   const ok=dialog.open && tab.nextElementSibling.hidden && choices.length===6 &&
+     choices.every((button,i)=>{
+       button.click();
+       return button.textContent.startsWith('Set '+(i+1)) && button.getAttribute('aria-pressed')==='true' &&
+         dialog.querySelector('.set-actions').textContent.includes('Play complete packing');
+     }) && bounds.left>=canvas.left-1 && bounds.right<=canvas.right+1 && canvas.bottom<=maps.top+1;
+   dialog.close();
    root.getElementById('familyExplode').click();
    return ok;
  })()`),'Explode menus stay inside the mobile cube viewport alongside Facemaps');
+ await call('Emulation.setDeviceMetricsOverride',{width:640,height:320,deviceScaleFactor:1,mobile:true});
+ assert(await evaluate(`(async()=>{
+   const root=${familyRoot},toggle=root.getElementById('familyExplode');
+   toggle.click();
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const dialog=root.getElementById('explodeSets');
+   root.querySelector('[aria-controls="explodeSets"]').click();
+   const box=selector=>dialog.querySelector(selector).getBoundingClientRect();
+   const list=box('.set-list'), actions=box('.set-actions');
+   const ok=dialog.open && list.right<=actions.left && list.bottom<=innerHeight &&
+     actions.height>150 && actions.bottom<=innerHeight && dialog.scrollWidth<=dialog.clientWidth+1;
+   dialog.close();
+   toggle.click();
+   return ok;
+ })()`),'Landscape Explode keeps the six selectors beside a scrollable action list');
  for (const width of [320, 390, 1280]) {
    await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
    assert(await evaluate(`(async()=>{

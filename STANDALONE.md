@@ -4,7 +4,7 @@ Use `stack-it-up-app` for all new work. Each installed app bundles the four scre
 
 | Target | Current status | Next check |
 | --- | --- | --- |
-| Windows x64 | Portable preview available | [Try Save As and cube input](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017) and verify the installed profile separately |
+| Windows x64 | Portable and current-user installer | [Test both upgrades](tests/app/DEVICE_CHECKS.md#upgrade-and-recovery-in-018) with separate profiles |
 | macOS | Primary desktop target, first bundle pending | [Run a packaged build on a Mac](#macos) |
 | Android arm64 | Debug APK available | [Update the phone preview](#update-the-phone-preview) |
 | iOS | Later phase | Test on an iPhone when that phase begins |
@@ -15,7 +15,10 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 
 | File | Use |
 | --- | --- |
-| `StackItUp-0.1.7.exe` | Current portable game with Save As, a backup picker and experimental GAN 16 ui input. Keep it beside your existing `StackItUpData` folder. |
+| `StackItUp-0.1.9.exe` | Current portable game with responsive layouts and pre-update recovery. Use the folder containing your existing `StackItUpData`. |
+| `StackItUp-Setup-0.1.9.exe` | Current-user installer. Use a [backup](#backup-and-restore) to transfer portable saves. Setup may download WebView2 if it is missing. |
+| `StackItUp-0.1.8.exe` and `StackItUp-Setup-0.1.8.exe` | Previous portable game and installer with pre-update recovery. |
+| `StackItUp-0.1.7.exe` | Earlier portable game with Save As, a backup picker and experimental smartcube input. Keep it beside your existing `StackItUpData` folder. |
 | `StackItUp-0.1.6.exe` | Earlier portable build with quality controls, session recording and an offline benchmark. Keep the existing `StackItUpData` folder beside it. |
 | `StackItUp-0.1.5.exe` | Earlier portable game with native profiles, preserved piece cuts and backup preview. Keep it next to the existing `StackItUpData` folder. |
 | `StackItUp-0.1.4.exe` | Earlier portable game with Family Explorer and Solver recovery. |
@@ -26,7 +29,7 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 | `diagnostics/DeviceChecks.exe` | Run the 0.1.0 device checks in a separate folder, then choose **Open the game**. This debug build uses its own portable profile. |
 | `StackItUp-Setup.exe` | Original 0.1.0 current-user NSIS installer with normal application storage. The installer may need a connection to obtain WebView2 on a machine that lacks it. |
 
-Close earlier copies before launching 0.1.7. The portable, installed and browser profiles are separate. Keep the portable data folder if you move the executable. The cube logo opens the QR dialog with links to the legacy site and repository.
+Close earlier copies before launching 0.1.9. The portable, installed and browser profiles are separate. Keep the portable data folder if you move the executable. The cube logo opens the QR dialog with the app version, build ID, local credits and links. See [updating safely](docs/RELEASE.md#updating-a-device).
 
 ## Device performance
 
@@ -49,11 +52,13 @@ Version 0.1.7 adds Windows Save As and Android's system document picker. Open **
 
 Save a performance report or backup as JSON through the same picker. On Android, use **Share…** for a game state or a packing reference. Copyable text stays available. The two QR links and optional mechanism schematic open the system browser. These links need connectivity. All model generation, assembly instructions and game logic work offline.
 
-**Cube input** starts in Manual. On the [Bluetooth panel](docs/BLUETOOTH.md), select **Connect** to start discovery. The Windows and Android previews target GAN 16 ui. Physical calibration, permission handling and reconnect still need [device checks](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017). A Mac build and Core Bluetooth support are pending. iPhone support is scheduled later.
+**Cube input** starts in Manual. On the [Bluetooth panel](docs/BLUETOOTH.md), select **Connect** to start discovery. The Windows and Android previews currently support one protocol. A player [connected a physical cube on Android](tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility). Physical calibration, permission handling and reconnect still need [device checks](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017). A Mac build and Core Bluetooth support are pending. iPhone support is scheduled later.
 
 ## Backup and restore
 
-On its first run, 0.1.5 copies the supported preferences and saves from that installation's WebView. The original records stay in place. Older builds keep reading those earlier records. Changes made in either version after migration do not sync to the other. An existing browser or website profile is separate.
+**Before update** appears after upgrading an existing native profile to 0.1.8 or later. It prepares the previous positions for export or preview. Restoring requires a separate confirmation. Keep an external backup before updating and before restoring. See [recovery and rollback](docs/RELEASE.md#recovering-a-position).
+
+On the first launch without a native profile, 0.1.5 and later copy the supported preferences and saves from that installation's WebView. The original records stay in place. Older builds keep reading those earlier records. Changes made in either version after migration do not sync to the other. An existing browser or website profile is separate.
 
 1. Open **Settings → Backup & restore** and choose **Create backup**. The app checks the saved games and packing positions before showing the JSON.
 2. Use **Copy** or **Save JSON**. Keep the backup outside the app's data folder. Reopen the selected file to check it. If the picker or clipboard is unavailable, select the text and copy it manually.
@@ -79,7 +84,7 @@ The installed app alternates between two verified files in its private profile. 
 
 The commands below cover the Windows development machine. The [Mac build](#macos) has its own validation steps.
 
-Use Node.js 22 or newer, npm, 7-Zip, Rust with the MSVC toolchain, Visual Studio C++ build tools, a Windows SDK and WebView2. See [Windows prerequisites](https://v2.tauri.app/start/prerequisites/) and [the development guide](docs/DEVELOPMENT.md). Start in this checkout. Dependency installation and the first native build may need network access. Use the project-local Tauri CLI.
+Use Node.js 22 or newer, npm, Python 3.11 or newer, 7-Zip, Rust with the MSVC toolchain, Visual Studio C++ build tools, a Windows SDK and WebView2. See [Windows prerequisites](https://v2.tauri.app/start/prerequisites/) and [the development guide](docs/DEVELOPMENT.md). Start in this checkout. Dependency installation and the first native build may need network access. Use the project-local Tauri CLI.
 
 Run the commands in order, stopping on failure. All builders share `dist/`. The engine workspace uses the root `Cargo.lock`. Native dependencies are pinned separately in [src-tauri/Cargo.lock](src-tauri/Cargo.lock).
 
@@ -88,6 +93,7 @@ rustup target add wasm32-unknown-unknown
 npm.cmd ci --ignore-scripts
 npm.cmd run app:icons
 node tools/check-conflicts.mjs
+python tests/app/test_packages.py
 npm.cmd test
 node tests/explorer-explode.mjs
 npm.cmd run test:app
@@ -100,6 +106,8 @@ The last command checks local navigation and the files exposed by Tauri's embedd
 
 | PowerShell command | Output or behavior |
 | --- | --- |
+| `npm.cmd run package:windows` | Versioned portable game and current-user installer with [checksums and notices](docs/RELEASE.md#building-a-preview) |
+| `npm.cmd run package:windows:offline` | Separate installer with bundled WebView2. Requires access to the runtime while packaging. |
 | `npm.cmd run app:dev` | Build the frontend and launch the development window. Restart after frontend changes. |
 | `npm.cmd run app:build -- --debug` | Game at `src-tauri/target/debug/stack-it-up-app.exe` using normal storage |
 | `npm.cmd run app:build` | Release at `src-tauri/target/release/stack-it-up-app.exe` using normal storage |
@@ -107,21 +115,21 @@ The last command checks local navigation and the files exposed by Tauri's embedd
 | `npm.cmd run app:portable -- --debug --config src-tauri/probe.json` | Same debug path with the diagnostic page and portable storage |
 | `npm.cmd run app:installer` | Release plus an unsigned current-user setup executable in `src-tauri/target/release/bundle/nsis/` |
 
-Copy each executable to its own folder before switching variants. A later build with the same profile replaces the binary. The [host](src-tauri/tauri.conf.json) embeds the verified `dist/` tree. A player needs no Node installation or development server. The diagnostic page runs only when [the probe configuration](src-tauri/probe.json) is supplied. A regular build restores the game entry page and removes the staged diagnostics.
+For the individual `app:` commands, copy each executable to its own folder before switching variants. A later build with the same profile replaces the binary. The [host](src-tauri/tauri.conf.json) embeds the verified `dist/` tree. A player needs no Node installation or development server. The diagnostic page runs only when [the probe configuration](src-tauri/probe.json) is supplied. A regular build restores the game entry page and removes the staged diagnostics.
 
 ## macOS
 
-The first Mac bundle is planned. The current `app:build` script in [package.json](package.json) passes `--no-bundle`, and [the base configuration](src-tauri/tauri.conf.json) disables bundling. A successful compile alone does not produce the planned `.app` preview.
+The [desktop builder](tools/desktop-preview.py) can request an app bundle on the host Mac. The [manual workflow](.github/workflows/desktop-preview.yml) also includes a Mac runner. The first successful bundle and device results are pending.
 
-1. On a Mac, start from a clean checkout and run [the shared checks](docs/DEVELOPMENT.md#build-from-a-checkout). Confirm the archive extractor, Rust/Wasm target and local CLI work with that host's toolchain.
-2. Prepare a macOS bundle configuration and icon from the [source artwork](src-tauri/app-icon.svg). Reuse the shared `dist/` build. Package the [diagnostic entry](src-tauri/probe.json) first and the regular game second, keeping each output separate.
-3. Run the [Mac checklist](tests/app/DEVICE_CHECKS.md#macos) on the packaged apps. Record which architectures have passed before choosing a release package.
+1. On the target Mac, start with [the shared checks](docs/DEVELOPMENT.md#build-from-a-checkout), Xcode command-line tools, Python 3.11 or later and 7-Zip. Run `npm run app:icons`.
+2. Run `npm run package:macos`. The builder checks the identifier, version, icon, CPU and embedded assets, then packages the local game bundle in a ZIP under `src-tauri/target/preview/`.
+3. Run the [Mac checklist](tests/app/DEVICE_CHECKS.md#macos). Record the macOS release, architecture, webview and signing status. Distribution signing and notarization remain pending.
 
 ## Android arm64
 
 ### Update the phone preview
 
-For the [0.1.7 file and cube update](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The preview folder also contains archives for 0.1.0 through 0.1.6.
+For the [0.1.9 upgrade](tests/app/DEVICE_CHECKS.md#layout-and-input-in-019), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The sibling folders `android-0.1.0/` through `android-0.1.8/` preserve previous builds. They contain no player saves.
 
 ### Build the two previews
 
@@ -132,11 +140,11 @@ tools\android-preview.cmd
 explorer.exe src-tauri\target\preview\android
 ```
 
-The [preview builder](tools/android-preview.py) builds Device Checks first and the game last. It checks the launch page, embedded asset names, native architecture, APK alignment and signing certificate before copying both files and `SHA256SUMS` to the preview folder. The last build leaves the normal game in `dist/`. The two APKs have the same application ID and replace each other. Use the [phone checklist](tests/app/DEVICE_CHECKS.md#android-phone) to test them in order.
+The [preview builder](tools/android-preview.py) builds Device Checks first and the game last. It checks the launch page, embedded asset names, native architecture, APK alignment and signing certificate before copying both files, `SHA256SUMS`, `native-notices.txt` and `release.json` to the preview folder. It checks the existing signer and version, then archives a verified earlier pair before updating the current files. The last build leaves the normal game in `dist/`. The two APKs have the same application ID and replace each other. Use the [phone checklist](tests/app/DEVICE_CHECKS.md#android-phone) to test them in order.
 
 ### Set up a fresh checkout
 
-Complete the shared setup above. Install Python 3, a JDK and the [Android prerequisites](https://v2.tauri.app/start/prerequisites/#android). Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` to the JDK, SDK and versioned NDK directories. The Windows build used JDK 25, Android platforms 36 and 37.0, Build Tools 36.0.0, Platform Tools 37.0.3 and NDK r29 (29.0.14206865). The [Gradle project](src-tauri/gen/android/) includes the application activity, resources and wrapper. Preserve its changes when updating Tauri.
+Complete the shared setup above. Install Python 3.11 or later, a JDK and the [Android prerequisites](https://v2.tauri.app/start/prerequisites/#android). Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` to the JDK, SDK and versioned NDK directories. The Windows build used JDK 25, Android platforms 36 and 37.0, Build Tools 36.0.0, Platform Tools 37.0.3 and NDK r29 (29.0.14206865). The [Gradle project](src-tauri/gen/android/) includes the application activity, resources and wrapper. Preserve its changes when updating Tauri.
 
 ```powershell
 rustup target add aarch64-linux-android wasm32-unknown-unknown
@@ -149,11 +157,45 @@ For a single build with the environment already configured, use `npm.cmd run app
 
 With Actions enabled, select **Android arm64 preview**, then **Run workflow** and the branch you want to build. The [workflow](.github/workflows/android-preview.yml) runs only on request. It selects Java 17 and the hosted Android tools, prepares both Rust targets and runs the same Python builder on one runner.
 
-The [APK check](tests/app/check-apk.py) verifies the ZIP contents, Android manifest, bytecode and arm64 native host. The job also verifies each debug signature, rejects identical output files and records SHA-256 hashes. A successful run retains the `stack-it-up-android-arm64-debug` artifact for seven days with `StackItUp-arm64-debug.apk`, `DeviceChecks-arm64-debug.apk` and `SHA256SUMS`. Both variants use the same job's debug key. A later job may use a different key. Keep preview installs separate from any data you need to preserve.
+The [APK check](tests/app/check-apk.py) verifies the ZIP contents, Android manifest, bytecode and arm64 native host. The job also verifies each debug signature, rejects identical output files and records SHA-256 hashes. A successful run retains the `stack-it-up-android-arm64-debug` artifact for seven days with `StackItUp-arm64-debug.apk`, `DeviceChecks-arm64-debug.apk`, `SHA256SUMS`, `native-notices.txt` and `release.json`. Both variants use the same job's debug key. A later job may use a different key. Keep preview installs separate from any data you need to preserve.
 
-The local `win-android-app` branch tracks `origin/win-android-app`. The 0.1.7 builds below were produced locally. An Actions run would use the selected branch on the remote.
+The local `win-android-app` branch tracks `origin/win-android-app`. The 0.1.9 builds below were produced locally. An Actions run would use the selected branch on the remote.
+
+## Build record for 18 December 2026
+
+### Layout and input in 0.1.9
+
+Controls now move beside the board in short landscape and wide desktop windows. Rotate or resize during a turn to cancel it. In Free Placement, a cancelled gesture clears the preview and keeps the last committed pose. A used Hold pocket reads **Used** until the next placement. In Explorer, turn on **Explode** and choose **Sets 1–6** to reach any outer piece. The list follows physical set numbers even when a piece is hidden. Solver retains the selected endpoint when switching between one and two visible cubes.
+
+All four preview packages embed frontend `c6b1c0c762e8f1b6`. Both Windows x64 packages are unsigned. The portable executable and extracted installer payload passed icon, storage mode, launch and content checks. Both ARM64 debug APKs use version code 1009 and the local 0.1.8 certificate. Temporary Gradle settings for the existing debug key and generated Java constants were removed after the build. The verified 0.1.8 APKs are preserved under `src-tauri/target/preview/android-0.1.8/`.
+
+`npm test` passed with 4,488 engine snapshots. The standalone and Explode suites, nine packaging tests and twelve native tests passed. The native tests matched 3,104 embedded files to the frontend. The test executable reported a missing icon resource. Both packaged Windows executables passed their separate icon checks.
+
+The local in-app browser rendered all four screens. See the [measurements and device checklist](tests/app/DEVICE_CHECKS.md#layout-and-input-in-019). The separate `npm run test:browser` run stopped before app startup when Chrome's GPU process exited with code `-1073741790`. Native installation, phone rotation, system Back, real-device upgrades and rollback still need testing.
+
+```text
+e8da1a57fcd102c81dd7773487b8528dd267bb11f95fdb8ee736dc85fd532716  StackItUp-0.1.9.exe
+38f41fef6be623aadbcb17276dc4e129ccd726fe4a329dabb32214c443edf76c  StackItUp-Setup-0.1.9.exe
+968f7a1e54c5ec1e0dec4f73c0d5945ce70d12cba18f2b1e332a74343418640c  DeviceChecks-arm64-debug.apk
+40a89546f623b4e74174815ddfb01568003d01009266eee60d07b27b52cf5d33  StackItUp-arm64-debug.apk
+```
 
 ## Build record for 17 December 2026
+
+### Packaging and recovery in 0.1.8
+
+All four local packages embed frontend `2e3cc4814ca09ef4`. The portable and installed Windows x64 builds passed checks for version, icons, storage mode, launch files and the complete catalog. The installer passed integrity and extracted payload checks. It uses current-user installation and disallows downgrades. Both Windows packages are unsigned. The separate WebView2 offline variant and Mac preview still require builds on suitable hosts.
+
+Both Android ARM64 debug APKs use version code 1008 and the same certificate as the local 0.1.7 pair. Launch targets, catalog, native libraries, document and Bluetooth classes, 16 KiB ZIP alignment and signatures passed inspection. Temporary local Gradle settings for the existing debug key and generated Java constants were removed after packaging. The previous pair was verified and preserved under `src-tauri/target/preview/android-0.1.7/`.
+
+`npm test`, the separate Explode and app suites, nine packaging tests and all twelve native tests passed. Native checks compared 3,096 embedded assets against the release. The Rust test executable still reported a missing icon resource. The packaged Windows EXEs passed icon checks. Chrome and Brave reported GPU process failure `-1073741790` during real-browser startup. Edge closed its debugging pipe. [Device upgrades and rollback](tests/app/DEVICE_CHECKS.md#upgrade-and-recovery-in-018), CI execution, [notice review and signing](docs/RELEASE.md#distribution-checks) are pending.
+
+```text
+a645091d0f9eb02f6084598473f49a509b74d38628a609c6a95e3a83f8e1e7ca  StackItUp-0.1.8.exe
+eee7423f8f4a2ea7f6f8f8509e2d8db10ebf67dad2f7f2aee5fe42ddd6eb952a  StackItUp-Setup-0.1.8.exe
+54ea0c29a57859117fd41d55745c8757ccc6d36b12e7a53a946c7b52db670796  StackItUp-arm64-debug.apk
+a6068d3d3d96822a537550eb44bbd9e3aebb246051d98842484881c0ab304f65  DeviceChecks-arm64-debug.apk
+```
 
 ### Files and cube input in 0.1.7
 

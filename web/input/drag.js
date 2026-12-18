@@ -1,3 +1,4 @@
+import {captureBoardPointer,releaseBoardPointer} from './board-pointer.js';
 import {orbitSettings,pointerOrbitAction} from './orbit-settings.js';
 import {createSettlingOrbit,stopOrbitMotion} from './settling-orbit.js';
 import {pointerRay} from "../render/camera.js";
@@ -70,6 +71,7 @@ function installCubeDrag(r, onOrbit, context) {
   const orbit = r.orbitController = createSettlingOrbit(r,onOrbit);
   let drag = null;
   let lastHover = null;
+  let chordStart;
   const hover = (e) => {
     lastHover = e;
     if (context.lockMode) { r.hover = null; r.identityHover = null; canvas.style.cursor = pickBand(r,e,context.state)>=0 ? "pointer" : "default"; context.invalidate(); return; }
@@ -103,6 +105,7 @@ function installCubeDrag(r, onOrbit, context) {
     if (!drag) return;
     const d = drag;
     drag = null;
+    if(!releaseBoardPointer(canvas,d.id)) cancel=true;
     r.orbitDragging = false;
     if (d.newOrbit) { orbit.release(cancel); return; }
     if (d.lockClick) {
@@ -134,13 +137,17 @@ function installCubeDrag(r, onOrbit, context) {
   const beginDrag = (e) => {
     if (drag) return;
     const {action,outside,chord}=pointerOrbitAction(e);
-    if(action==='off')return;
+    chordStart=undefined;
+    if(action==='off'){
+      if(e.isPrimary!==false && orbitSettings.mouseBothEnabled)chordStart=e.pointerId;
+      return;
+    }
+    if(!captureBoardPointer(canvas,e,cancelDrag))return;
     stopOrbitMotion();
     orbit.cancel();
     r.hover = null; r.identityHover = null;
     context.invalidate();
     e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
     drag = {
       id: e.pointerId,
       x: e.clientX,
@@ -165,7 +172,7 @@ function installCubeDrag(r, onOrbit, context) {
   canvas.addEventListener("pointermove", (e) => {
     const d = drag;
     if (!d) {
-      if(orbitSettings.mouseBothEnabled&&(e.buttons&3)===3){beginDrag(e);return;}
+      if(chordStart===e.pointerId && (e.buttons&3)===3){beginDrag(e);return;}
       if (e.pointerType !== "touch") hover(e);
       return;
     }
@@ -228,15 +235,18 @@ function installCubeDrag(r, onOrbit, context) {
     d.lastY = e.clientY;
   });
   canvas.addEventListener("pointerup", (e) => {
+    if(chordStart===e.pointerId)chordStart=undefined;
     if (drag?.id === e.pointerId) finish(false);
   });
   for (const type of ["pointercancel", "lostpointercapture"])
     canvas.addEventListener(type, (e) => {
-      if (drag?.id === e.pointerId) finish(true);
+      if(chordStart===e.pointerId)chordStart=undefined;
+      if (drag?.id === e.pointerId) cancelDrag();
     });
   // A native pause can arrive without a matching pointercancel. Return an
   // uncommitted turn to its starting face before another board gets input.
-  return () => {
+  function cancelDrag() {
+    chordStart=undefined;
     const pending = drag;
     drag = null;
     orbit.cancel();
@@ -245,9 +255,13 @@ function installCubeDrag(r, onOrbit, context) {
       r.setState(context.state);
       context.setBusy(false);
     }
-    if (pending && canvas.hasPointerCapture?.(pending.id)) canvas.releasePointerCapture(pending.id);
+    if (pending) {
+      releaseBoardPointer(canvas,pending.id);
+      context.invalidate();
+    }
     return !!pending;
-  };
+  }
+  return cancelDrag;
 }
 
 export { stickerCenter, sliceCandidates, installCubeDrag };

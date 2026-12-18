@@ -1,0 +1,173 @@
+/* The visual viewport includes the header. Each active page gets the remainder,
+   including when calibration or the physical cube controls are visible. */
+:root {
+  --shell-height:100dvh;
+  --shell-top:0px;
+  --bar-height:64px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+main, main.explorer-active {
+  display:flex;
+  flex-direction:column;
+  height:var(--shell-height);
+  padding:var(--safe-top) env(safe-area-inset-right,0px) var(--safe-bottom) env(safe-area-inset-left,0px);
+  box-sizing:border-box;
+  margin-top:var(--shell-top);
+}
+main > .topbar { flex:none; }
+#cubeCalibration { flex:none; max-height:30%; overflow:auto; margin:4px 8px; }
+#gamePage, #freePage, #explorerPage {
+  flex:1 1 0;
+  min-height:0;
+  min-width:0;
+}
+#gamePage, #freePage { padding:0 clamp(4px,1vw,12px) clamp(4px,1vw,12px); }
+main .workspace { height:100%; min-height:0; }
+#explorerPage > #explorer { flex:1 1 0; height:auto; min-height:0; }
+#packingBluetoothControls { flex:none; max-height:25%; overflow:auto; }
+#catalogRecovery { overflow:auto; }
+#screenMenu {
+  max-height:calc(var(--shell-height) - var(--bar-height) - var(--safe-top) - var(--safe-bottom) - 12px);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#screenMenu button { border-radius:7px; padding:10px 12px; line-height:1.3; font-weight:650; }
+#screenMenu small { display:block; margin-top:3px; font-size:12px; font-weight:400; color:var(--muted); }
+#screenMenu button:focus-visible { outline:2px solid var(--mint); outline-offset:-2px; }
+@media (max-width:480px) {
+  #screenSelect[data-short] { font-size:0; }
+  #screenSelect[data-short]::after { content:attr(data-short) ' ▾'; font-size:14px; }
+  #screenMenu { width:calc(100% - 8px); }
+}
+@media (max-height:440px) {
+  main > .topbar, main.explorer-active > .topbar { height:48px; min-height:48px; }
+  #screenMenu small { display:none; }
+}
+@media (pointer:coarse) {
+  #screenSelect, #screenMenu button, .views .hud-actions button, .views .hold-pocket { min-height:48px; }
+}
+
+/* Use the actual HUD and toolbar rows as grid boundaries for the absolute
+   canvas pair. The same containing block works for split view and facemaps. */
+.game-panel > .views {
+  display:grid;
+  grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);
+  min-width:0;
+  container-type:size;
+  --edge:clamp(6px,1.2vw,16px);
+}
+.views > .viewport, .views > .game-over, .views > .forecast-replay { grid-area:2 / 1 / 3 / 2; }
+.views > .forecast-replay { bottom:4px; max-height:100%; overflow:auto; }
+.views > .game-over { max-height:calc(100% - 8px); overflow:auto; bottom:4px; }
+.game-panel .views > .piece-hud, .game-panel .views > .stage-tools {
+  position:relative;
+  inset:auto;
+  min-width:0;
+  min-height:0;
+  max-width:none;
+  margin-inline:var(--edge);
+}
+.game-panel .views > .piece-hud {
+  grid-area:1 / 1;
+  justify-self:start;
+  margin-block:var(--edge) 4px;
+  max-width:calc(100% - 2 * var(--edge));
+}
+.game-panel .views > .stage-tools {
+  grid-area:3 / 1;
+  margin-block:4px var(--edge);
+  pointer-events:auto;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  max-height:33cqh;
+  align-content:start;
+}
+.game-panel .stage-tools button { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.views #nextPieceControls { min-width:0; flex-wrap:wrap; }
+.game-panel .status-strip { max-height:14%; overflow:auto; }
+.game-panel .core-choices { max-height:22%; overflow:auto; }
+.game-panel .choice { bottom:4px; max-height:calc(100% - 8px); overflow:auto; }
+#legacyControls { max-height:22%; }
+#freeStatus { font-size:14px; }
+#gameTools :is(#bluetoothUfrReset,#bluetoothGyroReset):disabled { display:none; }
+@media(max-width:1050px), (max-height:680px) {
+  .game-panel .stage-tools button { font-size:14px; padding:6px 8px; min-height:42px; }
+  .game-panel .views > .stage-tools { gap:5px; }
+  .game-panel .status-strip { padding:5px 8px; font-size:15px; min-height:28px; }
+}
+@media (max-width:700px) {
+  #gameTools button { font-size:13px; padding:4px; }
+  .views .piece-hud .hud-caption { margin-bottom:4px; }
+  .views .piece-hud .hold-pocket { padding:4px; }
+  #freeTools fieldset { flex:1 1 45%; }
+}
+@media(max-width:480px) {
+  .game-panel .views > .piece-hud { justify-self:stretch; }
+  #freeTools fieldset button { padding-inline:0; }
+  #freeTools > button { font-size:13px; padding-inline:6px; }
+}
+
+/* In a short or wide window keep a full-height board beside a scrollable control
+   column. Compact HUD, Split Stack and the axis selectors keep their state. */
+.game-panel > .views.docked {
+  grid-template:auto minmax(0,1fr) / minmax(0,1fr) clamp(284px,40%,342px);
+  --edge:6px;
+}
+.views.docked > .viewport, .views.docked > .game-over, .views.docked > .forecast-replay { grid-area:1 / 1 / -1 / 2; }
+.game-panel .views.docked > .piece-hud {
+  grid-area:1 / 2;
+  justify-self:stretch;
+  padding-bottom:6px;
+  border-bottom:1px solid var(--line,#38434a);
+}
+.game-panel .views.docked > .stage-tools {
+  grid-area:2 / 2;
+  align-self:stretch;
+  max-height:none;
+  gap:4px;
+}
+.views.docked #gameTools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.views.docked #nextPieceControls { grid-column:1/-1; }
+.views.docked #gameTools button, .views.docked #freeTools button { font-size:13px; min-height:40px; padding:4px; }
+.views.docked #freeTools fieldset { flex:1 0 100%; }
+.views.docked #freeTools legend { font-size:12px; line-height:1.3; }
+.views.docked #freeTools { align-items:start; }
+.views.docked #gameTools #stageUndo { order:-1; }
+.views.docked :is(#freeMoves,#freeTurns) { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+.views.docked #freeTools > button { flex:1 0 30%; }
+.views.docked #freeDragMode { order:-1; }
+.views.docked #freeStatus { order:-2; font-size:13px; }
+.views.docked .piece-hud .hud-actions button { min-height:40px; padding:5px 9px; font-size:14px; }
+.views.docked .piece-hud .hud-actions { justify-content:space-between; }
+.views.docked .piece-hud .hud-actions:has(:only-child) { justify-content:start; }
+.views.docked .piece-hud #freePlace { flex:1; }
+@media (max-height:550px) {
+  .game-panel .status-strip { font-size:13px; gap:3px 10px; padding:3px 6px; }
+  .game-panel #groupRequirements { width:auto; }
+}
+.game-panel .views.narrow-hud > .piece-hud {
+  grid-template-columns:44px 52px minmax(0,1fr) minmax(48px,auto);
+  gap:4px;
+}
+.narrow-hud .piece-hud .hold-pocket { min-width:0; gap:2px; padding:3px; white-space:normal; }
+.narrow-hud .piece-hud .hold-pocket .hud-caption { white-space:nowrap; font-size:10px; letter-spacing:0; }
+.narrow-hud .piece-hud .hold-pocket :is(#holdStatus,#freeHoldStatus) { font-size:11px; overflow-wrap:anywhere; }
+.narrow-hud .piece-hud .hud-caption { margin:0 0 3px; font-size:11px; letter-spacing:.65px; }
+.narrow-hud .piece-hud .upcoming { min-width:0; }
+.narrow-hud .piece-hud .score-hud .hud-caption { font-size:11px; }
+.narrow-hud .piece-hud .queue { display:grid; grid-template-columns:repeat(5,minmax(0,24px)); gap:2px; }
+.narrow-hud .piece-hud .queue .shape { width:100%; height:auto; aspect-ratio:1; }
+.narrow-hud .piece-hud .current-piece .shape.large { width:40px; height:40px; }
+.narrow-hud .piece-hud .hold-pocket .shape { width:30px; height:30px; }
+.narrow-hud .score-hud #freeScore { font-size:11px; }
+@container (min-height:491px) {
+  .views.docked #gameTools button, .views.docked #freeTools button,
+  .views.docked .piece-hud .hud-actions button {
+    font-size:15px; min-height:48px; padding:6px;
+  }
+  .game-panel .views.docked > .stage-tools { gap:8px; }
+  .views.docked #freeTools > button { flex-basis:40%; }
+  .views.docked .piece-hud { align-content:start; }
+}

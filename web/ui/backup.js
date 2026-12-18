@@ -8,13 +8,15 @@ export function bindBackup($,capture,{owner=profile,storage=appStorage,restart=(
   const dialog=$('backupDialog'),text=$('backupText'),status=$('backupStatus');
   const create=$('backupCreate'),copy=$('backupCopy'),download=$('backupDownload');
   const open=$('backupOpen'),file=$('backupFile'),preview=$('backupPreview'),restore=$('backupRestore');
+  const previous=$('backupPrevious');
+  previous.hidden=!owner?.previous;
   let revision=0,checked=null,exported='',busy=false;
   function show(message,error=false){
     status.textContent=message;
     if(error)status.dataset.error='true';else delete status.dataset.error;
   }
   function refresh(){
-    create.disabled=open.disabled=busy;
+    previous.disabled=create.disabled=open.disabled=busy;
     text.readOnly=busy;
     preview.disabled=busy||!text.value.trim();
     copy.disabled=download.disabled=busy||!exported||text.value!==exported;
@@ -63,6 +65,13 @@ export function bindBackup($,capture,{owner=profile,storage=appStorage,restart=(
     if(!current())return;
     text.value=exported=result;
     show('Backup ready. Copy the text or save the JSON file and keep it somewhere safe.');
+  });
+  previous.onclick=()=>run('Checking the pre-update profile…',async(api,current)=>{
+    const values=await owner.beforeUpdate().catch(()=>{throw Error('Could not verify the pre-update save. Your current profile is unchanged.');});
+    const result=await api.exportBackup(values,await options());
+    if(!current())return;
+    text.value=exported=result;
+    show('Pre-update positions loaded. Save this JSON or select Preview restore to review the changes. The date shows when this backup was created.');
   });
   copy.onclick=async()=>{
     try{await navigator.clipboard.writeText(exported);show('Backup copied.');}

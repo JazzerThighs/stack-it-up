@@ -6,7 +6,7 @@ Develop the Windows, macOS and Android apps in this checkout. Keep the local bro
 
 ## Build from a checkout
 
-The [standalone workflow](../.github/workflows/validate-app.yml) uses Node 22 and Rust 1.91.1. Install Node with npm, Rust through rustup, the native platform linker and 7-Zip. Windows can use `C:\Program Files\7-Zip\7z.exe`. Other installations can put `7z` or `7zz` on PATH or set `SEVEN_ZIP` to the full executable path. For the native targets, follow [standalone setup](../STANDALONE.md).
+The [standalone workflow](../.github/workflows/validate-app.yml) uses Node 22, Rust 1.91.1 and Python 3.12. The packaging tools require Python 3.11 or newer. Install Node with npm, Rust through rustup, the native platform linker and 7-Zip. Windows can use `C:\Program Files\7-Zip\7z.exe`. Other installations can put `7z` or `7zz` on PATH or set `SEVEN_ZIP` to the full executable path. For the native targets, follow [standalone setup](../STANDALONE.md).
 
 ```powershell
 npm ci --ignore-scripts
@@ -30,6 +30,7 @@ Start with a reproducible screen, input and expected result. Focused suites use 
 | Piece identities, rules, gravity, state versions | `npm run test:core` | `cargo test --offline -p cube-stack --test core_choices` or substitute the relevant Rust test name |
 | Wasm, provenance, forecast, commands | `npm run test:engine` | `npm run typecheck` and `node tests/game-controller.mjs` |
 | Either game, session or screen switching | `npm run test:game` | `node tests/free-session.mjs` exercises restart and interrupted clears. Use `node tests/face-map.mjs` and `node tests/group-requirements.mjs` for display changes. |
+| Board layout, mode switching or interrupted gestures | `node tests/app/layout.mjs` and `node tests/mouse-bindings.mjs` | Build first for `node tests/packing-sessions.mjs` and `npm run test:browser`. Check [phone rotation and desktop resizing](../tests/app/DEVICE_CHECKS.md#layout-and-input-in-019) separately. |
 | App launch, pause, resume, Back or Escape | `npm run test:app` after `npm run build:app` | `node tests/app/lifecycle.mjs`, `node tests/bluetooth-cube.mjs` and [phone interruption checks](../tests/app/DEVICE_CHECKS.md#check-the-011-update) |
 | Native profiles, migrations, backups or saved geometry | `node tests/app/profile.mjs` and `node tests/packing-sessions.mjs` after rebuilding | `cargo test --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol` checks real files. Follow the [device sheet](../tests/app/DEVICE_CHECKS.md#native-profiles-in-015) for updates, termination and transfer. Keep the host and frontend key lists in sync. |
 | Catalog, filters, family or Solver | `npm run test:explorer` | `node tests/packing-sessions.mjs` checks restart and interrupted playback. Use `node tests/packing-data.mjs`, `node tests/filter-counts.mjs`, `node tests/practice-path.mjs` and `node tests/explorer-explode.mjs` for their individual contracts. |
@@ -38,6 +39,7 @@ Start with a reproducible screen, input and expected result. Focused suites use 
 | Gestures and smartcube | `npm run test:input` | `node tests/wide-turns.mjs` uses real Wasm. Record [physical checks](BLUETOOTH.md) separately. |
 | Geometry preparation, GLB or 3MF | `npm run test:geometry-worker` | `node tests/model-export.mjs` and `node tests/printable-cube.mjs` |
 | Shaders, outlines, lighting, meshes | `npm run test:render` | `node tests/view-appearance.mjs`, `node tests/view-effects.mjs` and actual browser inspection |
+| Packages, version checks or signing identity | `python tests/app/test_packages.py` | Follow [packaging and recovery](RELEASE.md). Run the [desktop](../.github/workflows/desktop-preview.yml) and Android preview jobs on demand. Verify output with `python tools/preview.py <manifest>`. |
 | Release or cross-cutting change | `npm test` followed by `npm run test:browser` | Check the native build below. Run `node tests/explorer-explode.mjs` separately for the packer. |
 
 `npm test` runs the `all` array, starting with a build. The runner prints each command, inherits its output and stops at the first failure. The aggregate does **not** include `tests/real-browser.mjs` or `tests/explorer-explode.mjs`. The smoke tests `frontend-smoke.mjs` and `explorer-smoke.mjs` import real modules with [mock DOM/WebGL](../tests/fixtures/browser.mjs). Keep each in its own process.
@@ -55,15 +57,17 @@ The [screen host](../web/shell/screens.js) decides which controller is active. F
 ```powershell
 npm.cmd ci --ignore-scripts
 node tools/check-conflicts.mjs
+python tests/app/test_packages.py
 npm.cmd run app:icons
 npm.cmd test
 node tests/explorer-explode.mjs
 npm.cmd run test:app
 cargo test --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
 npm.cmd run app:build -- --debug
+npm.cmd run test:browser
 ```
 
-Run each command after the previous one succeeds. `npm test` builds `dist/`. `npm run test:app` checks the release assets, worker recovery and [launch behavior](../tests/app/launch.mjs). It covers denied storage, retry, game access and a late failure after a screen change. The Rust tests read Tauri's embedded assets. The final command produces a debug executable and rebuilds the frontend. Run [device checks](../tests/app/DEVICE_CHECKS.md) separately. For browser coverage, run `npm.cmd run test:browser` after building.
+Run each command after the previous one succeeds. `npm test` builds `dist/`. `npm run test:app` checks the release assets, worker recovery and [launch behavior](../tests/app/launch.mjs). It covers denied storage, retry, game access and a late failure after a screen change. The Rust tests read Tauri's embedded assets. The debug build produces an executable and rebuilds the frontend. The final step runs the separate real-browser suite. Run [device checks](../tests/app/DEVICE_CHECKS.md) separately.
 
 [The browser test](../tests/real-browser.mjs) starts its own loopback server and isolated headless Chrome or Edge profile with software WebGL. Set `BROWSER_PATH` to an installed executable if auto-detection fails. The harness supplies explicit scenario preferences and a Bluetooth replay adapter. It exercises loading, navigation, narrow layouts, appearances, export, playback controls and graphics recovery. It cannot establish hardware GPU speed or pair a physical device.
 

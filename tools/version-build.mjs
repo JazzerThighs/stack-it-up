@@ -2,6 +2,14 @@ import {createHash} from 'node:crypto';
 import {readdir,readFile,writeFile,mkdir,copyFile,rename} from 'node:fs/promises';
 import path from 'node:path';
 
+// Hash the same bytes in the same order on every host. Validate the final
+// immutable directory again before packaging, including lazy assets.
+export async function assetDigest(base,files){
+  const hash=createHash('sha256');
+  for(const name of [...files].sort())hash.update(name+'\0').update(await readFile(path.join(base,name))).update('\0');
+  return hash.digest('hex');
+}
+
 // One immutable URL namespace for an entire release: lazy imports, styles,
 // explorer HTML, data and Wasm all resolve beside the same versioned modules.
 export async function versionBuild(output) {
@@ -15,9 +23,7 @@ export async function versionBuild(output) {
     }
   }
   await walk();
-  const hash=createHash('sha256');
-  for(const name of files)hash.update(name+'\0').update(await readFile(path.join(output,name))).update('\0');
-  const version=hash.digest('hex').slice(0,16),prefix=`assets/${version}`;
+  const version=(await assetDigest(output,files)).slice(0,16),prefix=`assets/${version}`;
   for(const name of files) {
     const target=path.join(output,prefix,name);
     await mkdir(path.dirname(target),{recursive:true});

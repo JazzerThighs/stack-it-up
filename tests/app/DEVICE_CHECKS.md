@@ -2,11 +2,69 @@
 
 Run this against packaged assets. A development server can hide broken URL handling and missing files. Record Windows, macOS and Android results independently using the [device record](#device-record). Add iOS results when device testing starts. Leave a row pending until it has been observed on that device.
 
+## Mobile feedback and smartcube compatibility
+
+**18 December 2026 · user report.** The user connected their own smartcube to the mobile app and reported that the layout works well. The exact build, phone, cube model and firmware were unspecified. This confirms one connection. Keep the detailed layout checks and individual input checks open until exercised.
+
+Use this matrix for [M8](../../docs/STANDALONE_APP_PLAN.md#m8-broader-bluetooth-smartcube-support). Add one row per platform, build and protocol tested. Distinguish recorded replay from physical input. Record unsupported features separately from untested ones.
+
+| Environment | Discovery and connection | Face turns and board routing | Motion and gestures | Disconnect and reconnect |
+| --- | --- | --- | --- | --- |
+| Android phone, original smartcube | Connected, user report | Pending | Pending | Pending |
+| Windows x64, original protocol | Pending | Pending | Pending | Pending |
+| Additional turn-only protocol | Pending | Pending | Gyro unavailable by design | Pending |
+| Additional motion-capable protocol | Pending | Pending | Pending | Pending |
+
+Check that a turn-only cube can finish calibration and play without a motion sample. For an unknown device, verify a clear message, no puzzle changes and immediate access to Manual. Record the app build and protocol when known. Leave Bluetooth addresses and personal device names out of reports.
+
+## Layout and input in 0.1.9
+
+**18 December 2026 · local browser.** The in-app browser rendered the [0.1.9 frontend](../../STANDALONE.md#layout-and-input-in-019) with WebGL. These measurements use CSS pixels in the combined view with full controls and no face maps. Each game had a separate board, HUD and toolbar at all eight sizes. Neither control area needed horizontal scrolling. Sizes can vary with status messages and preferences.
+
+| Window | Stack It Up board | Free Placement board |
+| --- | --- | --- |
+| 320 × 640 | 310 × 273 | 310 × 271 |
+| 360 × 740 | 350 × 373 | 350 × 371 |
+| 390 × 844 | 380 × 484 | 380 × 475 |
+| 430 × 900 | 419 × 560 | 419 × 518 |
+| 640 × 320 | 341 × 236 | 341 × 264 |
+| 844 × 390 | 495 × 304 | 495 × 332 |
+| 768 × 1024 | 751 × 679 | 751 × 630 |
+| 1280 × 720 | 912 × 560 | 912 × 642 |
+
+The test profile retained a right screw in Hold across resizing, switching screens and reloading Free Placement. The Stack It Up face map scrolled vertically at 320 × 640. In Explorer, the six selectors and actions fit beside one another at 640 × 320. Set 6 stayed selected on returning to portrait, and Escape closed the dialog. Solver showed two equal 625 × 349 canvases at 1280 × 720 and retained Target on return to portrait.
+
+**Automated coverage.** [Layout tests](layout.mjs) use synthetic events and bounds to check the keyboard, pinch zoom, capture loss, competing pointers, resize before pointer release and interrupted rotations and translations. [Packing tests](../packing-sessions.mjs) open all six sets, verify physical ownership and check restoration of the selected lock. Neither check measures physical input latency.
+
+**Still to check on the installed apps**
+
+1. On Android, rotate midway through a sticker turn, then during Free Placement rotation and translation. Repeat with a second finger, system Back and backgrounding. The preview must clear and the next drag must work once. Confirm that Hold, queue, score and the last committed board survive.
+2. Open the packing picker and focus the source line with the keyboard visible. Try large text, a display cutout and both landscape orientations. Reach all nine face maps, the highest numbered tab, the last action and Close. Check Back through the keyboard, dialog and board.
+3. Resize the Windows app across the docking threshold and move it between displays with different scaling. Check split view, an ambiguous placement, all mouse chords, both Solver endpoints and Stop during playback. Check that an active physical cube still routes to its selected destination.
+4. Repeat the [upgrade and recovery checks](#upgrade-and-recovery-in-018) from 0.1.8 on disposable profiles.
+
+## Upgrade and recovery in 0.1.8
+
+Use the [local build record](../../STANDALONE.md#packaging-and-recovery-in-018) and [recovery guide](../../docs/RELEASE.md) with disposable profiles. Automated checks cover hashes, signer continuity, snapshot creation, an interrupted upgrade and recovery through the backup preview with Hold populated in both games. The following checks require a running package.
+
+1. In the earlier app, populate Hold and change the queue in both games. Save an Explorer position with a non-default filter and a Solver pair with Target selected. Record the four positions, settings, last screen and build. Export and preview a JSON file outside the app folder.
+2. Close all instances. Update in place and launch offline. Check the version and build in the cube dialog. Open local credits, load a family, turn a face and confirm the workers, settings, last screen and all four positions. On Windows check resizing and DPI. On Android rotate, background, return and exercise system Back.
+3. Change both games, close and reopen twice. Export the current profile. Select **Before update**, save a copy, preview it and cancel. Confirm that the current profile is still active. Repeat, confirm restore and check the earlier four positions, including the two held pieces.
+4. On a disposable copy, interrupt saving and reopen twice. Check the last verified position and any recovery warning. Restore the earlier binary and matching external backup in a separate test profile. Record the version pair, device, webview, and any lost actions.
+5. Separately test a clean offline start, browser game import, a saved model, and the [four-mode circuit](#four-mode-circuit). On a clean Windows test account try current-user install, upgrade and uninstall. Check the standard installer with WebView2 already available and the offline variant without it. Preserve all real profiles.
+
+| Result | Windows portable | Windows installed | Android ARM64 | macOS |
+| --- | --- | --- | --- | --- |
+| New profile, offline start and browser import | Pending | Pending | Pending | Pending |
+| In-place update and four positions retained | Pending | Pending | Pending | Pending |
+| Cancel and confirm pre-update recovery | Pending | Pending | Pending | Pending |
+| Interrupted save, relaunch and isolated rollback | Pending | Pending | Pending | Pending |
+
 ## Files and cube input in 0.1.7
 
 **Local builds on 17 December 2026.** Use the [verified 0.1.7 previews](../../STANDALONE.md#files-and-cube-input-in-017) with frontend `2fda75f0aa833fe3`. Keep the Windows EXE beside the original portable data folder. Update Android with the game APK, preserving the existing data. The diagnostic APK is a separate build of the same app ID.
 
-**Automated checks.** [Device tests](devices.mjs) replayed a recorded GAN 16 ui session through the packaged decoder in delayed batches. All eight moves and 271 gyroscope reports matched, including their order, axes, velocity and device timestamps. Mocked calls covered denial, cancellation, stale packets and disconnect. Timing tests also covered a recovered turn and a velocity burst. File tests covered block boundaries, explicit cancellation, retry and simulated full storage. [Native tests](../../src-tauri/src/documents.rs) checked the transfer size and sequence, temporary file cleanup, URL restrictions and preservation of a previous file on a short copy. [GLB](../model-export.mjs) and [3MF](../printable-cube.mjs) fixtures ran through the transfer code with a simulated host. Reassembled bytes matched the originals before the geometry and archive checks.
+**Automated checks.** [Device tests](devices.mjs) replayed a recorded smartcube session through the packaged decoder in delayed batches. All eight moves and 271 gyroscope reports matched, including their order, axes, velocity and device timestamps. Mocked calls covered denial, cancellation, stale packets and disconnect. Timing tests also covered a recovered turn and a velocity burst. File tests covered block boundaries, explicit cancellation, retry and simulated full storage. [Native tests](../../src-tauri/src/documents.rs) checked the transfer size and sequence, temporary file cleanup, URL restrictions and preservation of a previous file on a short copy. [GLB](../model-export.mjs) and [3MF](../printable-cube.mjs) fixtures ran through the transfer code with a simulated host. Reassembled bytes matched the originals before the geometry and archive checks.
 
 | On-device check | Windows x64 | Android arm64 |
 | --- | --- | --- |
@@ -16,7 +74,7 @@ Run this against packaged assets. A development server can hide broken URL handl
 | Save JSON and reopen a backup. Check performance JSON, clipboard fallback and the three system links | Pending | Pending |
 | Share a model, game state and packing reference into another app. Confirm the selected content | Copy text only | Pending |
 | Reject access or disable Bluetooth, cancel selection, switch to Manual, reconnect | Pending | Pending |
-| Pair GAN 16 ui, calibrate, reset both ways, test every face, gyro, slices, wide turns and drift | Pending | Pending |
+| Calibrate the original smartcube, reset both ways, test every face, gyro, slices, wide turns and drift | Pending | Pending |
 | Change screen or Solver endpoint while a turn is waiting. Background, lose connection and reconnect | Pending | Pending |
 
 Record OS, WebView version, app build, cube model and firmware. Avoid device names, addresses and identifiers in results. Compare with the [routing table](../../docs/BLUETOOTH.md#which-board-receives-input). Look for duplicate or missing turns and turns applied to an inactive board. Test a local Android destination and a second document provider. Check the actual saved file after any provider error. A provider may leave a partial destination. Test macOS Save As and JSON open separately after its first build. Apple BLE and iOS sharing remain pending.

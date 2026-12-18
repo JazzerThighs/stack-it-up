@@ -27,9 +27,26 @@ for (const [filename, url] of [
     fs.readFileSync(new URL(`../docs/${filename}`, import.meta.url)),
   );
 }
-const f=createBrowserFixture(html);f.install();
+let requests=0;
+const f=createBrowserFixture(html,{fetch:async url=>{
+  requests++;
+  assert.equal(url.href,new URL('../web/vendor/NOTICES.txt',import.meta.url).href);
+  return {ok:requests>1,text:async()=>'<local credits>'};
+}});f.install();
 try {
   initializeTopbar();f.$('qrOpen').onclick();assert(f.$('qrDialog').open);
+  const details=f.$('appCredits'),notices=f.$('appNotices');
+  assert.equal(requests,0);
+  details.open=true;
+  await details.listeners.toggle();
+  assert.match(notices.textContent,/Reopen to try again/);
+  details.open=false;
+  await details.listeners.toggle();
+  details.open=true;
+  await details.listeners.toggle();
+  assert.equal(notices.textContent,'<local credits>');
+  await details.listeners.toggle();
+  assert.equal(requests,2);
   f.$('qrClose').onclick();assert(!f.$('qrDialog').open);
 } finally {f.restore();}
-console.log('PASS: shared header, Bluetooth Input control order and QR dialog lifecycle.');
+console.log('PASS: shared header, Bluetooth Input control order and QR dialog with offline notice retry.');
