@@ -2,7 +2,11 @@
 
 The `SID` comments in [startup-defaults.js](../web/ui/startup-defaults.js) identify authored settings for design and review. For instance, SID 6001 is the turn animation speed under Camera & input. Storage keys, native rule bits and DOM IDs have their own contracts. See [startup and reset behavior](SETTINGS_DEFAULTS.md) and [editor ownership](SETTINGS_REFACTOR_PLAN.md).
 
-Keep existing IDs when moving or renaming a setting without changing its meaning. Reserve retired IDs. Allocate the next unused ID in the appropriate range for a new setting. Edit the authored source and run `node tools/generate-setting-ids.mjs` after any required settings generation. Everything below the generated marker comes from [the inventory](../tools/settings-inventory.mjs) and [the generator](../tools/generate-setting-ids.mjs).
+Hover, focus or tap **(?)** next to a setting to see its SID and default path. Search Settings for `6001`, `SID 6001` or `#6001`. For a profile, combine the number with a field, such as `1007 explodeMenus`. The optional shared SID points to the value that seeds a field before customization. Use the profile SID to change one view only.
+
+Search results follow the current menu and its visibility rules. For example, the Hold pocket selector (8064) appears when Debug mode is enabled. **Choose packing** shows IDs in the picker itself. Look up any ID directly in the defaults file, even if that menu is closed. Actions, readouts and one-time inputs such as a Bluetooth address have no startup setting.
+
+The generator also writes the [in-app lookup](../web/ui/setting-ids.generated.js). Keep existing IDs when moving or renaming a setting without changing its meaning. Reserve retired IDs. Allocate the next unused ID in the appropriate range for a new setting. Edit the authored source and run `node tools/generate-setting-ids.mjs` after any required settings generation. Everything below the generated marker comes from [the inventory](../tools/settings-inventory.mjs) and [the generator](../tools/generate-setting-ids.mjs).
 
 | Range | Scope |
 | --- | --- |
@@ -16,6 +20,7 @@ Keep existing IDs when moving or renaming a setting without changing its meaning
 | 8001-8999 | Modern game defaults |
 | 10001-10999 | Explorer defaults |
 | 11001-11999 | Free Placement rules |
+| 12001-12999 | Device preferences, Bluetooth selection and model export defaults |
 | 90001+ | Legacy-only / no modern behavior |
 
 Each per-view object has a profile SID. Pair that SID with the field name, such as SID 1001 / `extraCornerColor`. An empty profile inherits its base values. The layer-order list has a single SID for the entire ordering.
@@ -40,7 +45,8 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | Wireframes | `wire<category>`, `wireOpacity<category>`, `wireWidth`, `wireColor`, `wireFollowShader` | All profiles |
 | Outlines | `outline<category>`, `outlineOpacity<category>`, `outlineWidth`, `outlineColor`, `outlineFollowShader`, `wireMergeWhole`, `wireMergeSet`, `wireMergeAcross`, `wireMergeLayers` | Across-set merging requires same-set merging and stays inside one cube. Across-view merging is independent and applies between opted-in views on the same canvas. Each outer cube is a separate view. |
 | Material, lighting and model tuning | Keys listed under `appearance` in the SID table | Each profile accepts its own overrides |
-| Exploded scene | `explodeSpacing`, `explodeOuterGrids`, `explodeMenus` | Family Explorer owns scene layout. The outer cube profile controls how the six outer cubes look. |
+| Exploded scene | `explodeSpacing` | Family Explorer (1003) owns spacing. |
+| Outer cubes | `explodeOuterGrids`, `explodeMenus` | Family Explorer outer cubes (1007) owns grid and control visibility for all six outer cubes. |
 | Reset and inheritance | **Reset this view**, **Use Active appearance** | Each profile has a reset. Reconstructed pieces also have the inheritance action. |
 
 ## Authored settings
@@ -225,6 +231,8 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | 8060 | `game.customLayers` | Viewport & interface / Visibility and layers / Depth ordering | Live default |
 | 8061 | `game.topOutNewGame` | Viewport & interface / Visibility and layers / Top out | Live default |
 | 8062 | `game.stageFaceMap` | Viewport & interface / Face map Faces & middle slices | Live default |
+| 8063 | `game.debugCurrent` | Game rules / Stack It Up rules / Debug mode | Live default |
+| 8064 | `game.debugHeld` | Game rules / Stack It Up rules / Debug mode | Live default |
 | 10001 | `explorer.familySelect` | Choose packing | Live default |
 | 10002 | `explorer.navigationTarget` | Choose packing | Live default |
 | 10003 | `explorer.countMinO` | Choose packing | Live default |
@@ -302,6 +310,54 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | 10075 | `explorer.targetComposite` | Retired | Reserved SID. The profile composition editor owns this choice. |
 | 10076 | `explorer.familyDemoSpeed` | Family Explorer & Solver / Family Explorer demo | Live default |
 | 10077 | `explorer.familyDemoSpin` | Family Explorer & Solver / Family Explorer demo | Live default |
+| 10078 | `explorer.countMinInventory2edges2corners` | Choose packing | Live default |
+| 10079 | `explorer.countMaxInventory2edges2corners` | Choose packing | Live default |
+| 10080 | `explorer.countMinInventory3edges1corner` | Choose packing | Live default |
+| 10081 | `explorer.countMaxInventory3edges1corner` | Choose packing | Live default |
+| 10082 | `explorer.countMinInventory1center1edge2corners` | Choose packing | Live default |
+| 10083 | `explorer.countMaxInventory1center1edge2corners` | Choose packing | Live default |
+| 10084 | `explorer.countMinInventory1center2edges1corner` | Choose packing | Live default |
+| 10085 | `explorer.countMaxInventory1center2edges1corner` | Choose packing | Live default |
+| 10086 | `explorer.countMinInventory1center3edges` | Choose packing | Live default |
+| 10087 | `explorer.countMaxInventory1center3edges` | Choose packing | Live default |
+| 10088 | `explorer.countMinInventory2centers1edge1corner` | Choose packing | Live default |
+| 10089 | `explorer.countMaxInventory2centers1edge1corner` | Choose packing | Live default |
+| 10090 | `explorer.countMinInventory2centers2edges` | Choose packing | Live default |
+| 10091 | `explorer.countMaxInventory2centers2edges` | Choose packing | Live default |
+| 10092 | `explorer.countMinInventory1core1center1edge1corner` | Choose packing | Live default |
+| 10093 | `explorer.countMaxInventory1core1center1edge1corner` | Choose packing | Live default |
+| 10094 | `explorer.countMinInventory1core1center2edges` | Choose packing | Live default |
+| 10095 | `explorer.countMaxInventory1core1center2edges` | Choose packing | Live default |
+| 10096 | `explorer.countMinInventory1core2centers1edge` | Choose packing | Live default |
+| 10097 | `explorer.countMaxInventory1core2centers1edge` | Choose packing | Live default |
+| 10098 | `explorer.countMinInventory1core3centers` | Choose packing | Live default |
+| 10099 | `explorer.countMaxInventory1core3centers` | Choose packing | Live default |
+| 10100 | `explorer.countMinInventory2edges2cornersBranchJL` | Choose packing | Live default |
+| 10101 | `explorer.countMaxInventory2edges2cornersBranchJL` | Choose packing | Live default |
+| 10102 | `explorer.countMinInventory3edges1cornerBranchB` | Choose packing | Live default |
+| 10103 | `explorer.countMaxInventory3edges1cornerBranchB` | Choose packing | Live default |
+| 10104 | `explorer.countMinInventory1center1edge2cornersBranchT` | Choose packing | Live default |
+| 10105 | `explorer.countMaxInventory1center1edge2cornersBranchT` | Choose packing | Live default |
+| 10106 | `explorer.countMinInventory1center2edges1cornerBranchDFJLOSZ` | Choose packing | Live default |
+| 10107 | `explorer.countMaxInventory1center2edges1cornerBranchDFJLOSZ` | Choose packing | Live default |
+| 10108 | `explorer.countMinInventory1center3edgesBranchT` | Choose packing | Live default |
+| 10109 | `explorer.countMaxInventory1center3edgesBranchT` | Choose packing | Live default |
+| 10110 | `explorer.countMinInventory2centers1edge1cornerBranchB` | Choose packing | Live default |
+| 10111 | `explorer.countMaxInventory2centers1edge1cornerBranchB` | Choose packing | Live default |
+| 10112 | `explorer.countMinInventory2centers2edgesBranchDFJL` | Choose packing | Live default |
+| 10113 | `explorer.countMaxInventory2centers2edgesBranchDFJL` | Choose packing | Live default |
+| 10114 | `explorer.countMinInventory1core1center1edge1cornerBranchDF` | Choose packing | Live default |
+| 10115 | `explorer.countMaxInventory1core1center1edge1cornerBranchDF` | Choose packing | Live default |
+| 10116 | `explorer.countMinInventory1core1center2edgesBranchBT` | Choose packing | Live default |
+| 10117 | `explorer.countMaxInventory1core1center2edgesBranchBT` | Choose packing | Live default |
+| 10118 | `explorer.countMinInventory1core2centers1edgeBranchDFOSZ` | Choose packing | Live default |
+| 10119 | `explorer.countMaxInventory1core2centers1edgeBranchDFOSZ` | Choose packing | Live default |
+| 10120 | `explorer.countMinInventory1core2centers1edgeBranchJL` | Choose packing | Live default |
+| 10121 | `explorer.countMaxInventory1core2centers1edgeBranchJL` | Choose packing | Live default |
+| 10122 | `explorer.countMinInventory1core3centersBranchT` | Choose packing | Live default |
+| 10123 | `explorer.countMaxInventory1core3centersBranchT` | Choose packing | Live default |
+| 10124 | `explorer.countMinInventory1core3centersBranchB` | Choose packing | Live default |
+| 10125 | `explorer.countMaxInventory1core3centersBranchB` | Choose packing | Live default |
 | 11001 | `freePlacement.gravity` | Game rules / Free Placement rules / Gravity | Live default |
 | 11002 | `freePlacement.timing` | Game rules / Free Placement rules / Gravity | Live default |
 | 11003 | `freePlacement.randomizer` | Game rules / Free Placement rules / Piece bag | Live default |
@@ -313,6 +369,12 @@ Use these keys inside the matching `viewAppearance` entry. The suffix `<category
 | 11009 | `freePlacement.freeSliceGravity` | Game rules / Free Placement rules / Gravity | Live default |
 | 11010 | `freePlacement.freePlaneGravity` | Game rules / Free Placement rules / Gravity | Live default |
 | 11011 | `freePlacement.freeOneStep` | Game rules / Free Placement rules / Gravity | Live default |
+| 12001 | `app.deviceQuality` | performanceDialog | Live default |
+| 12002 | `app.gameInputSource` | Camera & input / Input | Live default |
+| 12003 | `app.bluetoothShowAll` | Camera & input / Input | Live default |
+| 12004 | `app.familyExportSize` | Family Explorer & Solver / Export 3D model | Live default |
+| 12005 | `app.familyExportLayout` | Family Explorer & Solver / Export 3D model | Live default |
+| 12006 | `app.familyExportGap` | Family Explorer & Solver / Export 3D model | Live default |
 | 90001 | `game.sliceClearMode` | Native compatibility | Legacy: Legacy rule only; use game.clearFullSlice / game.clearRingSlice. |
 | 90002 | `game.gravityMode` | Native compatibility | Legacy: Overridden by modern gravityEnabled / gravityOccurrence rules. |
 | 90003 | `game.gravityOneStep` | Native compatibility | Legacy: Overridden by game.fallOneCell. |
@@ -345,8 +407,9 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | game | New Game / Stack It Up rules | New Game draft | `setup-poolPiece1`, `setup-poolPiece2`, `setup-poolPiece4`, `setup-poolPiece3`, `setup-poolPiece5`, `setup-poolPiece6`, `setup-poolPiece7`, `setup-poolPiece8`, `setup-poolPiece9`, `setup-poolPiece10`, `setup-poolPiece11`, `setup-scienceMode`, `setup-chooseNext`, `setup-debugCurrent`, `setup-debugHeld`, `setup-clearFullFace`, `setup-clearRingFace`, `setup-clearFullSlice`, `setup-clearRingSlice`, `setup-gravityEnabled`, `setup-planeGravity`, `setup-sliceGravity`, `setup-gravityDirection0`, `setup-gravityDirection1`, `setup-gravityDirection2`, `setup-gravityDirection3`, `setup-gravityOccurrence0`, `setup-gravityOccurrence1`, `setup-fallOneCell`, `setup-freedomEnabled`, `setup-freeSize4`, `setup-freeSize3`, `setup-freeSize2`, `setup-freeSize1`, `setup-fragmentsConnected`, `setup-rebuildQueueShapes`, `setup-rebuildOriginalShape`, `setup-freedomEvent0`, `setup-freedomEvent1`, `setup-freedomEvent2`, `setup-freedomMethod0`, `setup-freedomMethod1`, `setup-freedomMethod2`, `setup-freedomMethod3` |
 | game | New Game / Stack It Up rules | Action | `setup-applyCurrent`, `setup-applyHeld`, `setupCancel`, `setupStart` |
 | game | performanceDialog | Action | `performanceClose`, `fullQuality`, `recordSession`, `copySession`, `saveSession`, `openBenchmark` |
-| game | performanceDialog | Session or command input | `deviceQuality`, `sessionReport` |
+| game | performanceDialog | Preference | `deviceQuality` |
 | game | performanceDialog | Readout | `qualityStatus`, `recordResult`, `benchmarkError` |
+| game | performanceDialog | Session or command input | `sessionReport` |
 | game | backupDialog | Action | `backupClose`, `backupCreate`, `backupCopy`, `backupDownload`, `backupOpen`, `backupPrevious`, `backupPreview`, `backupRestore` |
 | game | backupDialog | Session or command input | `backupText`, `backupFile` |
 | game | backupDialog | Readout | `backupStatus` |
@@ -361,7 +424,7 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | game | Game rules / Stack It Up rules / Queue pieces | Next-game pool preference | `poolPiece1`, `poolPiece2`, `poolPiece4`, `poolPiece3`, `poolPiece5`, `poolPiece6`, `poolPiece7`, `poolPiece8`, `poolPiece9`, `poolPiece10`, `poolPiece11` |
 | game | Game rules / Stack It Up rules / Queue pieces | Readout | `piecePoolNote` |
 | game | Game rules / Stack It Up rules / Debug mode | Game rule or queue selection | `scienceMode`, `chooseNext` |
-| game | Game rules / Stack It Up rules / Debug mode | Session or command input | `debugCurrent`, `debugHeld` |
+| game | Game rules / Stack It Up rules / Debug mode | Debug piece selection | `debugCurrent`, `debugHeld` |
 | game | Game rules / Stack It Up rules / Debug mode | Action | `applyCurrent`, `applyHeld` |
 | game | Game rules / Stack It Up rules / Debug mode | Readout | `debugEditNote` |
 | game | Game rules / Stack It Up rules / Clear types | Game rule or queue selection | `clearFullFace`, `clearRingFace`, `clearFullSlice`, `clearRingSlice` |
@@ -382,14 +445,14 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | game | Family Explorer & Solver / Family Explorer demo | Action | `resetFamilyDemo` |
 | game | Family Explorer & Solver / Packing color assignment | Preference | `canonicalColors`, `positionalColors` |
 | game | Family Explorer & Solver / Visible cubes | Preference | `showSolved`, `showScrambled` |
-| game | Family Explorer & Solver / Export 3D model | Session or command input | `familyExportSize`, `familyExportLayout`, `familyExportGap` |
+| game | Family Explorer & Solver / Export 3D model | Preference | `familyExportSize`, `familyExportLayout`, `familyExportGap` |
 | game | Family Explorer & Solver / Export 3D model | Action | `familyExportModel`, `printCurrentCube` |
 | game | Family Explorer & Solver / Export 3D model | Readout | `familyExportStatus` |
 | game | Family Explorer & Solver | Action | `openPackingPicker` |
-| game | Camera & input / Input | Session or command input | `gameInputSource`, `bluetoothShowAll`, `bluetoothMac` |
+| game | Camera & input / Input | Preference | `gameInputSource`, `bluetoothShowAll`, `bluetoothWideWindow`, `bluetoothWideSensitivity`, `bluetoothSliceWindow`, `bluetoothGestureTolerance`, `bluetoothPackingNeutral`, `bluetoothGyroSmoothing`, `bluetoothGyroTightness`, `bluetoothGestureTightness`, `bluetoothGyroResponse`, `bluetoothGyroSpeed`, `bluetoothGyroAcceleration`, `bluetoothNeutralTolerance`, `bluetoothNeutralCutoff`, `bluetoothNeutralDelay`, `bluetoothNeutralSpeed`, `wideTurns`, `classicControls`, `showArrows`, `arrowGuides` |
 | game | Camera & input / Input | Action | `bluetoothConnect`, `bluetoothDisconnect`, `bluetoothCalibrate`, `bluetoothMonitorOpen`, `bluetoothWideReset`, `bluetoothSliceReset` |
 | game | Camera & input / Input | Readout | `bluetoothStatus`, `bluetoothWideWindowValue`, `bluetoothWideSensitivityValue`, `bluetoothSliceWindowValue`, `bluetoothGestureToleranceValue`, `bluetoothGyroTightnessValue`, `bluetoothGestureTightnessValue`, `bluetoothGyroResponseValue`, `bluetoothGyroSpeedValue`, `bluetoothGyroAccelerationValue`, `bluetoothNeutralToleranceValue`, `bluetoothNeutralCutoffValue`, `bluetoothNeutralDelayValue`, `bluetoothNeutralSpeedValue` |
-| game | Camera & input / Input | Preference | `bluetoothWideWindow`, `bluetoothWideSensitivity`, `bluetoothSliceWindow`, `bluetoothGestureTolerance`, `bluetoothPackingNeutral`, `bluetoothGyroSmoothing`, `bluetoothGyroTightness`, `bluetoothGestureTightness`, `bluetoothGyroResponse`, `bluetoothGyroSpeed`, `bluetoothGyroAcceleration`, `bluetoothNeutralTolerance`, `bluetoothNeutralCutoff`, `bluetoothNeutralDelay`, `bluetoothNeutralSpeed`, `wideTurns`, `classicControls`, `showArrows`, `arrowGuides` |
+| game | Camera & input / Input | Session or command input | `bluetoothMac` |
 | game | Camera & input / Turn animations | Preference | `animations`, `turnAnimationSpeed` |
 | game | Camera & input / Turn animations | Readout | `turnAnimationSpeedValue` |
 | game | Camera & input / Turn animations | Action | `turnAnimationReset` |
@@ -431,7 +494,7 @@ The table follows the shipped markup in each document. New Game edits a draft. T
 | explorer | Choose packing | Explorer preference | `familyInspectFilters` |
 | explorer | Choose a family | Readout | `familyExploreProgress`, `familyExploreLetters`, `familyExploreMatches`, `familyLedgerStatus`, `familyPackingLedger` |
 | explorer | Explorer settings | Action | `closeSettings` |
-| explorer | Explorer settings / Export 3D model | Session or command input | `familyExportSize`, `familyExportLayout`, `familyExportGap` |
+| explorer | Explorer settings / Export 3D model | Preference | `familyExportSize`, `familyExportLayout`, `familyExportGap` |
 | explorer | Explorer settings / Export 3D model | Action | `familyExportModel`, `printCurrentCube` |
 | explorer | Explorer settings / Export 3D model | Readout | `familyExportStatus` |
 | explorer | Explorer settings / Explorer mode | View selection | `familyExploreMode`, `practiceMode` |

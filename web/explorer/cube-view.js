@@ -231,11 +231,17 @@ export class PackingCube extends Renderer {
     this.currentAnimation = animation;
     const out = [];
     if ((this.familyExploration||this.connected) && this.meshGenerator) {
-      const outer=this.explode?.enabled && hasViewAppearance('familyOuter')?withViewAppearance('familyOuter',this,config=>({
+      let outer=this.explode?.enabled?withViewAppearance('familyOuter',this,config=>({
         shape:config.modelShape,settings:{...visualSettings},palette:{...PALETTE},
         assembly:this.lockedAssembly || {whole:config.whole,fragments:config.fragments,extras:config.extras},
         solids:!this.lockedAssembly && [config.whole,config.fragments,config.extras].includes('solids'),gray:!!config.solidGray
       })):null;
+      // Reuse the isolated center meshes when only the materials differ.
+      if(outer && !this.individualPieces && outer.shape===this.modelShape &&
+          outer.solids===!!this.explorationSolids && outer.gray===!!this.explorationGray &&
+          JSON.stringify(outer.assembly)===JSON.stringify(this.assembly) &&
+          Object.keys(outer.palette).every(k=>outer.palette[k]===PALETTE[k]) &&
+          Object.keys(outer.settings).every(k=>outer.settings[k]===visualSettings[k]))outer=null;
       const signature=JSON.stringify([outer,this.explode?.enabled,this.familyExploration,cells,cells.map(c=>c?.solidRotation),cells.map(c=>c?.assemblyOrigin),this.modelShape,this.explorationSolids,this.explorationGray,this.fixedPieceColors,this.individualPieces,this.assembly,this.detectionFilters,solidStyleKey(),jellyStyleKey(),extraColorFields.map(k=>visualSettings[k]),PALETTE]);
       if(typeof Worker!=='undefined') {
         if(!this.geometry)this.geometry=new WorkerGeometry(this,()=>new Worker(new URL('../workers/geometry-worker.js',import.meta.url),{type:'module'}));

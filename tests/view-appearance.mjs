@@ -136,7 +136,17 @@ assert.equal(inherited.getViewAppearance('reconstructed').effect,'ascii');
 inherited.setViewAppearance('reconstructed','effect','matte');
 assert.equal(inherited.hasViewAppearance('reconstructed'),true);
 assert.equal(inherited.getViewAppearance('active').effect,'ascii');
-assert.deepEqual(store.getViewAppearance('familyOuter'),store.getViewAppearance('family'));
+const outerBefore=store.getViewAppearance('familyOuter');
+assert.equal(outerBefore.outlineExtras,0,'untouched outer cubes ignore legacy center outlines');
+assert.equal(outerBefore.opacityExtras,100);
+assert(store.setViewAppearance('family','opacityWhole',14));
+assert(store.setViewAppearance('family','outlineWhole',1));
+assert(store.setViewAppearance('family','transparencyGrain',2));
+store.withViewAppearance('family',renderer,()=>{
+  assert.deepEqual(store.getViewAppearance('familyOuter'),outerBefore,'center draw scope cannot seed outer settings');
+});
+assert(!store.setViewAppearance('family','explodeMenus',0));
+assert(!store.setViewAppearance('familyOuter','explodeSpacing',6));
 store.setViewAppearance('familyOuter','outlineWidth',4);
 store.setViewAppearance('family','outlineWidth',2);
 const outerReload=await import('../web/ui/view-appearance.js?outerReload');
@@ -167,6 +177,23 @@ assert.deepEqual([preset.surfaceShader,preset.illustrationShader,preset.screenSh
   ['jelly','none','dither','original',53]);
 combo.resetViewAppearance('familyOuter');
 assert.equal(combo.getViewAppearance('familyOuter').shaderSpeed,0);
+// In 0.1.9 the outer profile saved stale copies of the visibility switches.
+saved.set(key,JSON.stringify({version:1,views:{
+  family:{explodeOuterGrids:0,explodeMenus:1,explodeSpacing:6,opacityWhole:20},
+  familyOuter:{explodeOuterGrids:1,explodeMenus:0,explodeSpacing:5,opacityWhole:70}
+}}));
+const migrated=await import('../web/ui/view-appearance.js?toggleMigration');
+const outer=migrated.getViewAppearance('familyOuter');
+assert.deepEqual([outer.explodeOuterGrids,outer.explodeMenus,outer.opacityWhole],[0,1,70]);
+assert.equal(outer.explodeSpacing,undefined);
+assert.equal(migrated.getViewAppearance('family').explodeOuterGrids,undefined);
+migrated.resetViewAppearance('family');
+const afterReset=await import('../web/ui/view-appearance.js?resetCenter');
+assert.deepEqual(afterReset.getViewAppearance('familyOuter'),outer);
+afterReset.setViewAppearance('familyOuter','explodeMenus',0);
+const afterEdit=await import('../web/ui/view-appearance.js?editOuter');
+assert.equal(afterEdit.getViewAppearance('familyOuter').explodeMenus,0);
+assert.equal(afterEdit.getViewAppearance('family').explodeSpacing,4);
 saved.set(key,JSON.stringify({version:999,views:{}}));
 const future=await import('../web/ui/view-appearance.js?future');future.setViewAppearance('active','effect','cel');
 assert.equal(JSON.parse(saved.get(key)).version,999,'Unknown preference versions remain intact');

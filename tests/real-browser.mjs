@@ -15,7 +15,10 @@ const behaviorDefaults=JSON.parse(await readFile(new URL('./fixtures/behavior-de
 // The controls capture Bluetooth support at bind time. Install the test API in
 // the app's own module graph before startup, including on Linux without Web Bluetooth.
 const scenarioScript=`
-Object.assign(startupDefaults, ${JSON.stringify(behaviorDefaults)});
+for(const [group,value] of Object.entries(${JSON.stringify(behaviorDefaults)})){
+  if(Array.isArray(value))startupDefaults[group]=value;
+  else Object.assign(startupDefaults[group],value);
+}
 if(typeof window!=='undefined' && !navigator.bluetooth)
   Object.defineProperty(navigator,'bluetooth',{value:{getAvailability:async()=>true}});
 `;
@@ -554,8 +557,17 @@ try{
    document.getElementById('settingsOpen').click();
    const slider=document.getElementById('viewAppearancefamily-explodeSpacing');
    const settings=slider.getRootNode();
-   const grids=settings.getElementById('viewAppearancefamily-explodeOuterGrids');
-   const menus=settings.getElementById('viewAppearancefamily-explodeMenus');
+   const grids=settings.getElementById('viewAppearancefamilyOuter-explodeOuterGrids');
+   const menus=settings.getElementById('viewAppearancefamilyOuter-explodeMenus');
+   if(!grids||!menus||settings.getElementById('viewAppearancefamily-explodeMenus')||settings.getElementById('viewAppearancefamily-explodeOuterGrids'))
+     throw Error('Only outer appearance should own the two outer switches');
+   const hint=menus.labels[0].querySelector('.setting-hint'),checked=menus.checked;
+   hint.click();
+   const tip=settings.querySelector('.setting-tooltip');
+   if(!tip?.textContent.includes('SID 1007')||!tip.textContent.includes('familyOuter.explodeMenus')||menus.checked!==checked)
+     throw Error('Opening the setting ID must leave the switch unchanged');
+   hint.click();
+   if(tip.isConnected)throw Error('Second tap should dismiss the ID');
    document.getElementById('settingsClose').click();
    const initial=slider.value;
    root.getElementById('familyExplode').click();await view.geometry.ready();
@@ -642,8 +654,9 @@ try{
    const fragments=[];
    view.explode.draw(fragments,view.canvas.getBoundingClientRect());
    const satellites=fragments.filter(p=>p.offset && p.id==='packing');
+   if(satellites.some(p=>p.appearanceId!=='familyOuter'))throw Error('Outer surfaces must always own their appearance');
    if(new Set(satellites.map(p=>p.outlineLayer)).size!==6)throw Error('Each outer cube needs its own outline layer');
-   if(!satellites.length || !satellites.every(p=>fragments.some(c=>c.outlineOnly && c.wireCell===p.wireCell && c.target===p.target) || p.lightingClass==='Solids'))
+   if(!satellites.length || !satellites.every(p=>fragments.some(c=>c.outlineOnly && c.wireCell===p.wireCell && !c.offset) || p.lightingClass==='Solids'))
      throw Error('Center outlines must use the cell-clipped satellite surfaces');
    whole.click();
    const wholeInk=ink();

@@ -4,7 +4,9 @@ Stack It Up is an offline puzzle app. One codebase, `stack-it-up-app`, serves **
 
 The installed version opens Family Explorer on first launch and remembers the last screen that opened successfully. Each of the four screens restores its own position when local storage is available. If the packing catalog cannot load, choose **Retry loading packings** or open either game.
 
-**New in 0.1.9** — The [board and controls](STANDALONE.md#layout-and-input-in-019) adapt when you rotate a phone or resize a window. An interrupted drag leaves the puzzle at its last committed position. In Family Explorer, choose **Explode → Sets 1–6** to reach a piece hidden behind the cube.
+**New in 0.1.10** — The center and the six outer cubes have [independent appearance settings](docs/SETTINGS_DEFAULTS.md). Find grid and control visibility under **Cube Appearances → Family Explorer outer cubes**. Hover, focus or tap **(?)** beside a setting to see its [ID and default field](docs/SETTING_IDS.md).
+
+**0.1.9** — The [board and controls](STANDALONE.md#layout-and-input-in-019) adapt when you rotate a phone or resize a window. An interrupted drag leaves the puzzle at its last committed position. In Family Explorer, choose **Explode → Sets 1–6** to reach a piece hidden behind the cube.
 
 **Packaging in 0.1.8** — [Versioned previews](STANDALONE.md#packaging-and-recovery-in-018) include a Windows installer, a portable EXE and the Android update. After an upgrade from a native profile, use **Settings → Backup & restore → Before update** to review the previous positions. See [updating and recovery](docs/RELEASE.md) before switching between portable and installed apps.
 

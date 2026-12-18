@@ -17,6 +17,12 @@ class Element {
  get className(){return [...this.classes].join(' ');} set className(v){this.classes=new Set(v.split(/\s+/).filter(Boolean));}
  get id(){return this.attrs.id||'';} set id(v){this.attrs.id=v;}
  get htmlFor(){return this.attrs.for;}
+ get labels(){
+  const wrapped=this.closest('label');
+  if(wrapped)return [wrapped];
+  return this.id?document.querySelectorAll('label').filter(label=>label.htmlFor===this.id):[];
+ }
+ closest(selector){for(let n=this;n;n=n.parentElement)if(n.matches(selector))return n;return null;}
  get children(){return this.childNodes.filter(n=>n instanceof Element);}
  get textContent(){return this.childNodes.map(n=>n.textContent).join('');} set textContent(t){this.childNodes=[{textContent:t}];}
  replaceChildren(...nodes){for(const c of this.children)c.parentElement=null;this.childNodes=[];this.append(...nodes);}
@@ -107,6 +113,35 @@ openSettingsPage('gameplaySettings',true);
 assert(!setup.querySelector('.settings-sidebar').children.some(b=>b.textContent==='Layer order'));
 console.log('PASS: settings search, empty state, category selection and setup scope preserve live controls.');
 
+const hints=container=>new Map(container.querySelectorAll('.setting-hint').map(h=>[h.dataset.settingPath,h.dataset.sid]));
+const refs=hints(main);
+const {settingsInventory}=await import('../tools/settings-inventory.mjs');
+const {settingReference}=await import('../web/ui/setting-hints.js');
+const {groups}=await settingsInventory();
+for(const [group,ids] of groups){
+ const [scope,,kind]=group.split('|');
+ if(['Action','HUD shortcut','Session or command input','Generated command list','Readout'].includes(kind))continue;
+ for(const id of ids)assert.ok(settingReference({id},scope)?.sid,'Missing setting ID for '+scope+' '+id);
+}
+assert.equal(hints(setup).get('game.debugHeld'),'8064');
+assert.equal(refs.get('game.debugCurrent'),'8063');
+assert.equal(refs.get('controls.turnAnimationSpeed'),'6001');
+assert.equal(refs.get('game.poolPiece1'),'8002');
+assert.equal(hints(setup).get('game.poolPiece1'),'8002');
+assert.equal(refs.get('viewAppearance.familyOuter.palette[1]'),'1007');
+assert.equal(refs.get('viewAppearance.family.explodeSpacing'),'1003');
+for(const field of ['explodeMenus','explodeOuterGrids']){
+ assert.equal(refs.get('viewAppearance.familyOuter.'+field),'1007');
+ assert(!refs.has('viewAppearance.family.'+field));
+}
+setup.open=false;main.open=true;openSettingsPage();
+for(const [value,ids] of [['SID 1007 explode',['viewAppearancefamilyOuter-explodeOuterGrids','viewAppearancefamilyOuter-explodeMenus']],['#6001',['turnAnimationSpeed']]]){
+ search.value=value;search.listeners.input[0]();
+ assert.deepEqual(visibleUnits().flatMap(e=>e.querySelectorAll('input').map(i=>i.id)).sort(),ids.sort());
+}
+search.value='';search.listeners.input[0]();
+console.log('PASS: search by SID and field, outer-only switches and shared New Game IDs.');
+
 setup.open=false;main.open=true;
 openSettingsPage();
 const appearanceCategory=main.querySelector('.settings-sidebar').children.find(b=>b.textContent==='Cube Appearances');
@@ -134,5 +169,5 @@ gain.listeners.input[0]();
 assert.equal(getViewAppearance('family').cubieScale,before,'Mesh changes wait for commit');
 gain.listeners.change[0]();
 assert.equal(getViewAppearance('family').cubieScale,Number(gain.value));
-main.listeners.focusin[0]({target:gain});
+main.listeners.focusin.forEach(listener=>listener({target:gain}));
 assert.match(main.querySelector('.setting-default').textContent,/Published default/);

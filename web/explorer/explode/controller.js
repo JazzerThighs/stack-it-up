@@ -2,7 +2,6 @@ import {createSetPicker} from './set-picker.js';
 import {sliceCandidates} from '../../input/drag.js';
 import {pointerRay} from '../../render/camera.js';
 import {controlSettings} from '../../input/control-settings.js';
-import {visualSettings} from '../../render/visual-settings.js';
 import {surfaceGrid} from '../../render/geometry.js';
 import {movedCell, turnTransform} from '../../render/transforms.js';
 import {detectedColor} from '../family-colors.js';
@@ -11,18 +10,18 @@ import {centerRotation, completions, faceCenter, outerOwners, repack, restoreSha
 import {inventory, notation, pieceMasks, shape, slots} from './model.js';
 import {atCube, sceneCenters, menuAnchor, pickScene, sceneOrientation, sceneScale} from './scene.js';
 
-import {getViewAppearance,hasViewAppearance} from '../../ui/view-appearance.js';
+import {getViewAppearance} from '../../ui/view-appearance.js';
 
 export function installExplode(view, toggle) {
   let enabled=false, active=null, owners=[], analysis, masks=[], savedPose;
   const locks=Array(6).fill(false), actions=[], menus=[], meshes=[], outerMeshes=[], outerFixed=[];
   let layer, notice, hiddenAt, picker, compact=false;
 
-  let centers,spacing,corners,outerScale=1;
+  let centers,spacing,corners,outerScale=1,separateMeshes=false;
   function fitScene(rect) {
     const family=getViewAppearance('family');
     const value=family.explodeSpacing;
-    const scale=hasViewAppearance('familyOuter')?getViewAppearance('familyOuter').size/family.size:1;
+    const scale=getViewAppearance('familyOuter').size/family.size;
     if(value!==spacing || scale!==outerScale){
       outerScale=scale;
       spacing=value;
@@ -246,7 +245,9 @@ export function installExplode(view, toggle) {
     layer.style.left=view.canvas.offsetLeft+'px';
     layer.style.top=view.canvas.offsetTop+'px';
     layer.style.width=rect.width+'px';layer.style.height=rect.height+'px';
-    const {explodeOuterGrids,explodeMenus,outlineWhole,outlineFragments,outlineExtras}=getViewAppearance('family');
+    const {outlineWhole,outlineFragments,outlineExtras}=getViewAppearance('family');
+    const outer=getViewAppearance('familyOuter');
+    const {explodeOuterGrids,explodeMenus}=outer;
     if((outlineWhole || outlineFragments || outlineExtras) && meshes.length){
       // Broad faces can span cubies. Use the same closed, cell-clipped geometry
       // as the satellites for center outlines, including during layer turns.
@@ -256,9 +257,9 @@ export function installExplode(view, toggle) {
           opacity:view.opacity,breathe:1,modelScale:sceneScale,rotation:rotation&&movedCell(cell,frame.move)?rotation:undefined});
       });
     }
-    const outer=outerMeshes.length && hasViewAppearance('familyOuter')?getViewAppearance('familyOuter'):null;
-    const surfaces=outer?outerMeshes:meshes;
-    const solids=outer?outerFixed:view.fixedSolidBuffers;
+    // Sharing identical geometry must never share the center's material.
+    const surfaces=separateMeshes?outerMeshes:meshes;
+    const solids=separateMeshes?outerFixed:view.fixedSolidBuffers;
     const positions=pieceMasks(cells);
     for(const [slot,i] of owners.entries()){
       const center=centers[slot+1],{panel,folded}=menus[slot];
@@ -268,12 +269,12 @@ export function installExplode(view, toggle) {
       cells.forEach((c,index)=>{
         if(c?.piece!==i)return;
         const fixed=solids?.[index];
-        const packet={id:'packing',appearanceId:outer?'familyOuter':undefined,outlineLayer:'outer:'+slot,wireCell:index,type:view.gl.TRIANGLES,opacity:outer?outer.opacity/100:view.opacity,breathe:1,
+        const packet={id:'packing',appearanceId:'familyOuter',outlineLayer:'outer:'+slot,wireCell:index,type:view.gl.TRIANGLES,opacity:outer.opacity/100,breathe:1,
           modelScale:sceneScale*outerScale,rotation:rotation&&movedCell(index,frame.move)?rotation:undefined,offset:atCube(center,[0,0,0])};
         if(surfaces[index]?.count)packets.push({...packet,target:surfaces[index]});
-        if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!(outer||visualSettings).solidFixed});
+        if(fixed?.count)packets.push({...packet,target:fixed,lightingClass:'Solids',fixedShape:!!outer.solidFixed});
       });
-      if(explodeOuterGrids)packets.push({id:'grid',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale*outerScale,offset:atCube(center,[0,0,0])});
+      if(explodeOuterGrids)packets.push({id:'grid',appearanceId:'familyOuter',target:view.grid,type:view.gl.LINES,opacity:.35,breathe:1,unlit:true,modelScale:sceneScale*outerScale,offset:atCube(center,[0,0,0])});
       panel.hidden=!explodeMenus || view.demoPlaying;
       if(panel.hidden)continue;
       const [x,y]=view.project(menuAnchor(slot,compact||folded,centers,outerScale));
@@ -288,10 +289,11 @@ export function installExplode(view, toggle) {
     destroy(){picker?.destroy();toggle.onclick=null;},
     resetCamera(){view.orientation=sceneOrientation.slice();},
     uploadOuter(fragments,fixed){
+      separateMeshes=true;
       fragments.forEach((mesh,i)=>view.upload(outerMeshes[i]??=view.buffer(),mesh));
       fixed.forEach((mesh,i)=>view.upload(outerFixed[i]??=view.buffer(),mesh));
     },
-    upload(fragments){fragments.forEach((mesh,i)=>view.upload(meshes[i]??=view.buffer(),mesh));},
+    upload(fragments){separateMeshes=false;fragments.forEach((mesh,i)=>view.upload(meshes[i]??=view.buffer(),mesh));},
     unit:fitScene};
 }
 

@@ -5,7 +5,7 @@ import {explorerSettingsRoutes} from '../web/ui/explorer-settings-routes.js';
 import {RULE_CHECKS,RULE_RADIOS} from '../web/engine/game-contract.js';
 
 const voidTags=new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
-const parameters=new Set('debugCurrent debugHeld nextPiece stateText deviceQuality sessionReport backupText backupFile bluetoothMac calibrationRoll bluetoothShowAll gameInputSource familyExportSize familyExportLayout familyExportGap sourceLine practiceA practiceB filterPreset'.split(' '));
+const parameters=new Set('nextPiece stateText sessionReport backupText backupFile bluetoothMac calibrationRoll sourceLine practiceA practiceB filterPreset'.split(' '));
 const hudAliases={
   toggleFacemaps:'game.stageFaceMap',freeMapToggle:'game.stageFaceMap',viewMode:'game.combined',
   freeSplit:'game.combined',orbitDragToggle:'orbit.touchCameraMode',freeOrbitToggle:'orbit.touchCameraMode',
@@ -43,6 +43,7 @@ function entry(tag,id,attrs,scope,route){
   if(!['input','select','textarea'].includes(tag))return;
   if(id.startsWith('setup-'))return ['New Game draft',authoredSetting(id)?.path];
   if(parameters.has(id))return ['Session or command input'];
+  if(id==='debugCurrent'||id==='debugHeld')return ['Debug piece selection',authoredSetting(id,scope).path];
   if(/^count(Min|Max)/.test(id))return ['Packing filter',authoredSetting(id,scope)?.path];
   const ref=authoredSetting(id,scope);
   if(!ref)throw Error('Classify '+scope+' control '+id);

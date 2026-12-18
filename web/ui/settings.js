@@ -1,3 +1,4 @@
+import {addLayerHint} from './setting-hints.js';
 import {startupDefaults} from './startup-defaults.js';
 import {assemblyUsesSolids} from '../render/assembly.js';
 import {displaySettings,initializeDisplayControls} from './display-settings.js';
@@ -54,6 +55,7 @@ export function renderLayerSettings(focusId = null) {
     const row = document.createElement("li"),
       name = document.createElement("span");
     name.textContent = defaultLayers.find((p) => p[0] === id)[1];
+    addLayerHint(name);
     row.append(name);
     for (const [delta, label] of [
       [-1, "Up"],

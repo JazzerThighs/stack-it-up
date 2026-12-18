@@ -8,6 +8,8 @@ import {build} from 'esbuild';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const settings=spawnSync(process.execPath,['tools/generate-settings.mjs','--check'],{cwd:root,stdio:'inherit'});
 if(settings.status!==0)process.exit(settings.status||1);
+const settingIds=spawnSync(process.execPath,['tools/generate-setting-ids.mjs','--check'],{cwd:root,stdio:'inherit'});
+if(settingIds.status!==0)process.exit(settingIds.status||1);
 const contract=spawnSync(process.execPath,['tools/generate-game-contract.mjs','--check'],{cwd:root,stdio:'inherit'});
 if(contract.status!==0)process.exit(contract.status||1);
 const abi=spawnSync(process.execPath,['tools/generate-abi.mjs','--check'],{cwd:root,stdio:'inherit'});

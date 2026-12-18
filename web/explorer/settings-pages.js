@@ -1,4 +1,5 @@
 import {bindSettingsDrag} from '../ui/settings-drag.js';
+import {installSettingHints} from '../ui/setting-hints.js';
 import {installDefaultInspector} from '../ui/setting-default.js';
 import {explorerSettingsRoutes} from '../ui/explorer-settings-routes.js';
 import {createSettingsBrowser,matchesSettings} from '../ui/settings-browser.js';
@@ -95,6 +96,7 @@ export function initializeExplorerSettings(root) {
   back.onclick=()=>show(current.parent||home);
   const layout=document.createElement('div');layout.className='settings-workbench';layout.append(browser.nav,body);
   content.replaceChildren(heading,browser.toolbar,back,layout);
+  installSettingHints(content,'explorer');
   installDefaultInspector(content,'explorer');
   content.addEventListener('change',()=>queueMicrotask(render));
   $('settingsPanel').addEventListener('toggle',()=>{if($('settingsPanel').open)show(current);});

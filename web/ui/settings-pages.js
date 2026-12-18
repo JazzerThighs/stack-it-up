@@ -1,4 +1,5 @@
 import {bindSettingsDrag} from './settings-drag.js';
+import {installSettingHints} from './setting-hints.js';
 import {installDefaultInspector} from './setting-default.js';
 import {createSettingsBrowser,matchesSettings} from './settings-browser.js';
 import {appearanceViews,createViewAppearancePage} from './view-appearance.js';
@@ -105,11 +106,13 @@ export function initializeSettingsPages() {
       select:n=>navigate(n),search:value=>{query=value;render();},scope:id==='setupDialog'?'game rules':'all'});
     const layout=document.createElement('div');layout.className='settings-workbench';
     body.before(layout);layout.append(browser.nav,body);layout.before(browser.toolbar);
+    installSettingHints(dialog,'game');
     installDefaultInspector(dialog,'game');
     shells.set(id,{dialog,body,back,title,browser});
     dialog.addEventListener('input',schedule);dialog.addEventListener('change',schedule);
     new ResizeObserver(schedule).observe(body);
   }
+  installSettingHints(document.getElementById('performanceDialog'),'game');
   function navigate(node) {
     if(!setup)lastLivePage=node?.id??null;
     current=node;query='';for(const shell of shells.values())shell.browser.input.value='';render(true);}

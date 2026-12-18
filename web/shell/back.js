@@ -1,7 +1,9 @@
+import {dismissSettingHint} from '../ui/setting-hints.js';
 import {backInSettings} from '../ui/settings-pages.js';
 
 // Consume a single layer. With nothing to dismiss, let Android handle Back.
 export function handleBack($, settingsBack = backInSettings) {
+  if (dismissSettingHint()) return true;
   for (const id of ['cubePicker', 'performanceDialog', 'backupDialog', 'stateDialog', 'qrDialog']) {
     const dialog = $(id);
     if (dialog?.open) { if(!dialog.dataset?.restoring)dialog.close(); return true; }

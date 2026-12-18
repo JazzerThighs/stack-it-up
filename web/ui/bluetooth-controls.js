@@ -1,3 +1,4 @@
+import {startupDefaults} from './startup-defaults.js';
 import {createCubeProvider} from '../platform/smartcube.js';
 import {bindBluetoothMonitor} from './bluetooth-monitor.js';
 import {setSolverTurnTarget} from './solver-turn-target.js';
@@ -206,7 +207,12 @@ export function bindBluetoothControls({root = document, ...options}) {
   $('bluetoothUfrReset').addEventListener('click', () => controller.resetUfr());
   $('bluetoothGyroReset').addEventListener('click', () => controller.resetGyro());
   for (const id of ['settingsDialog','setupDialog','qrDialog']) $(id).addEventListener('toggle', resume);
+  $('bluetoothShowAll').checked=startupDefaults.app.bluetoothShowAll;
   controller.setMode('manual');
+  if(startupDefaults.app.gameInputSource==='bluetooth'){
+    $('gameInputSource').value='bluetooth';
+    $('gameInputSource').dispatchEvent(new Event('change'));
+  }
   return {
     get calibrating() { return controller.calibrating; },
     get animationBacklog() { return controller.animationBacklog; },

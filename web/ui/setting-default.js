@@ -12,6 +12,7 @@ export function authoredSetting(id,scope='game'){
   if(id==='orbitMode')return {path:'orbit.touchCameraMode',value:startupDefaults.orbit.orbitSettling?'confined':'classic'};
   if(id==='explorerCamera')return {path:'controls.perspectiveCamera',value:startupDefaults.controls.perspectiveCamera?'perspective':'orthographic'};
   if(/^freePool\d+$/.test(id))return {path:'freePlacement.pool',value:startupDefaults.freePlacement.pool.includes(Number(id.slice(8)))};
+  if(Object.hasOwn(startupDefaults.app,id))return {path:'app.'+id,value:startupDefaults.app[id]};
   const free=freeFields[id]||id;
   if(Object.hasOwn(startupDefaults.freePlacement,free))return {path:'freePlacement.'+free,value:startupDefaults.freePlacement[free]};
   for(const [domain,schema] of Object.entries(schemas)){
@@ -32,7 +33,7 @@ export function installDefaultInspector(container,scope){
   let selected;
   container.addEventListener('focusin',event=>{
     const focused=event.target;
-    if(focused===reset)return;
+    if(focused===reset || focused.dataset?.sid)return;
     let input=focused;
     if(input.type==='radio' && input.name){
       const radios=[...container.querySelectorAll('input[type="radio"]')];

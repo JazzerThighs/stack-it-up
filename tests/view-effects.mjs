@@ -123,14 +123,25 @@ setViewAppearance('reconstructed','wireMergeLayers',1);
 const scene=outlines(stackView,gamePackets);
 assert.deepEqual(outlineGroups(scene.slice(0,4),scene).map(g=>g.peers.length),[2,2],'Custom draw passes may read other views without merging sibling sets');
 const packingView={gl,displayId:'familyExploreCube',cells:[{piece:0},{piece:0},{piece:1},{piece:1}]};
-const packingPackets=stackPackets.map(p=>({...p,id:'packing'}));
+const packingPackets=stackPackets.map(p=>({...p,id:'packing',opacity:1}));
+const outerPackets=packingPackets.map(p=>({...p,appearanceId:'familyOuter',outlineLayer:'outer:'+(p.wireCell>>1)}));
+const mixed=[...packingPackets,...outerPackets];
+setViewAppearance('family','wireFragments',0);
+setViewAppearance('family','opacityFragments',25);
+setViewAppearance('family','outlineFragments',1);
+assert.deepEqual(wireframePackets(packingView,mixed).filter(p=>!p.wire).map(p=>p.opacity),[.25,.25,.25,.25,1,1,1,1]);
+assert.deepEqual(outlines(packingView,mixed).map(p=>p.outlineLayer),Array(4).fill('family'));
+setViewAppearance('familyOuter','opacityFragments',60);
+setViewAppearance('familyOuter','outlineFragments',1);
+setViewAppearance('family','outlineFragments',0);
+assert.deepEqual(wireframePackets(packingView,mixed).filter(p=>!p.wire).map(p=>p.opacity),[.25,.25,.25,.25,.6,.6,.6,.6]);
+assert.deepEqual(outlines(packingView,mixed).map(p=>p.outlineLayer),['outer:0','outer:0','outer:1','outer:1']);
 for(const id of ['family','familyOuter']){
   setViewAppearance(id,'outlineFragments',1);
   setViewAppearance(id,'wireMergeSet',1);
   setViewAppearance(id,'wireMergeAcross',1);
 }
-const exploded=[...packingPackets,...packingPackets.map(p=>({...p,appearanceId:'familyOuter',outlineLayer:'outer:'+(p.wireCell>>1)}))];
-const cubeGroups=()=>outlineGroups(outlines(packingView,exploded));
+const cubeGroups=()=>outlineGroups(outlines(packingView,mixed));
 assert.deepEqual(cubeGroups().map(g=>g.group.length),[4,2,2]);
 setViewAppearance('family','wireMergeAcross',0);
 setViewAppearance('familyOuter','wireMergeLayers',1);

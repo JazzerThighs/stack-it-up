@@ -1,4 +1,5 @@
 import {explorerPreferences,bindExplorerPreferences} from '../ui/explorer-preferences.js';
+import {installSettingHints} from '../ui/setting-hints.js';
 import {applyStartupDefaults} from '../ui/startup-defaults.js';
 import {createPackingSelection} from './packing-selection.js';
 import {createLatestRequest} from '../workers/latest-request.js';
@@ -473,6 +474,7 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
     };
 
   const picker=$('packingPicker');
+  installSettingHints(picker,'explorer');
   $('closePackingPicker').onclick=()=>{picker.open=false;picker.querySelector('summary')?.focus();};
   picker.addEventListener('keydown',e=>{if(e.key==='Escape' && picker.open){e.preventDefault();picker.open=false;picker.querySelector('summary')?.focus();}});
   const settingsPanel=$('settingsPanel');

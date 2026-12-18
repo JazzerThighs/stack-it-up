@@ -19,6 +19,10 @@ try{storage=appStorage();}catch{}
 export const explorerPreferences=createSettingsStore({storageKey:'stack-it-up.explorer-preferences',version:1,fields},preferenceStorage(fields,scalarKeys,storage));
 export function bindExplorerPreferences(root){
   const $=id=>root.getElementById(id),prefs=explorerPreferences;
+  for(const id of ['familyExportSize','familyExportGap','familyExportLayout']){
+    const control=$(id);
+    if(control)control.value=String(startupDefaults.app[id]);
+  }
   function refresh(){
     for(const id of ['showSolved','showScrambled','positionalColors'])$(id).checked=prefs.values[id];
     $('canonicalColors').checked=!prefs.values.positionalColors;

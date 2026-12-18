@@ -2641,9 +2641,13 @@ main.explorer-active > .topbar { padding:0 14px; }
 .settings-paged .queue-piece-column h4 { font-size:13px; margin:0 0 10px; }
 .settings-paged .queue-piece-column label { font-size:14px; margin-bottom:12px; align-items:flex-start; flex-wrap:nowrap; }
 .settings-paged .queue-piece-column input { flex-shrink:0; }
+@media(max-width:920px) {
+ .settings-paged .queue-piece-columns { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+ .settings-paged .queue-piece-column input { margin-inline:0; }
+}
 @media(max-width:480px) {
- .settings-paged .queue-piece-columns { gap:6px; }
- .settings-paged .queue-piece-column label { font-size:12px; gap:4px; }
+ .settings-paged .queue-piece-columns { grid-template-columns:1.15fr 1fr; }
+ .settings-paged .queue-piece-column label { font-size:12px; gap:3px; }
  .settings-paged .queue-piece-column h4 { font-size:11px; }
 }
 

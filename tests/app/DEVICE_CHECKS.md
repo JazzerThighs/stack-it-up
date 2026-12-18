@@ -17,6 +17,16 @@ Use this matrix for [M8](../../docs/STANDALONE_APP_PLAN.md#m8-broader-bluetooth-
 
 Check that a turn-only cube can finish calibration and play without a motion sample. For an unknown device, verify a clear message, no puzzle changes and immediate access to Manual. Record the app build and protocol when known. Leave Bluetooth addresses and personal device names out of reports.
 
+## Explorer and setting IDs in 0.1.10
+
+**18 December 2026 · local browser.** At 390 × 844, setting the center's whole-piece opacity to zero left all six colored outer pieces visible. The reverse left the center visible. Turning on center outlines left the outer outline switch off. The two outer visibility switches hid the grids and numbered tabs and retained their values on reload. At 320 pixels wide, the piece groups use two columns. Hover, click and keyboard activation showed IDs. Opening an ID left its checkbox unchanged. On the packaged frontend, the long branch name for SID 10125 wrapped inside the picker tooltip at 320 pixels. New Game search found the Hold pocket selector (8064) with Debug mode enabled and the same O queue setting (8002) as the main settings menu.
+
+**Phone checks pending**
+
+1. On the previous preview set one outer visibility switch off and leave the other on. Back up the profile and install the [game APK](../../STANDALONE.md#update-the-phone-preview) over the existing app. Confirm both choices under **Cube Appearances → Family Explorer outer cubes**.
+2. Enable **Explode**. Before editing an outer style, adjust center transparency and outlines. Check that the outer cubes stay unchanged. Change the outer style, reset the center and reopen the app. Check both profiles.
+3. Tap **(?)** beside a checkbox. Confirm the switch stays put and Back closes the tooltip first. Search for `1007 explode` for the two outer switches and `1003 explode` for spacing. Check a long composition filter name and a New Game option in both orientations.
+
 ## Layout and input in 0.1.9
 
 **18 December 2026 · local browser.** The in-app browser rendered the [0.1.9 frontend](../../STANDALONE.md#layout-and-input-in-019) with WebGL. These measurements use CSS pixels in the combined view with full controls and no face maps. Each game had a separate board, HUD and toolbar at all eight sizes. Neither control area needed horizontal scrolling. Sizes can vary with status messages and preferences.

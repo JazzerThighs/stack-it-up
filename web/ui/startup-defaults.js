@@ -5,7 +5,8 @@
  * Use booleans for game/input checkboxes; appearance switches use 0/1.
  * Selects use option values (not labels). Numeric sliders accept numbers.
  * Schemas still own labels, limits and validation; no regeneration is needed here.
- * SID numbers identify settings for menu designs; keep them stable when reordering.
+ * The (?) hints show the SID and field. Keep assigned numbers stable when reordering.
+ * Run node tools/generate-setting-ids.mjs after adding a key or changing a path.
  * 90000+ identifies legacy-only/no-modern-effect settings, not hidden live defaults.
  * Never reuse or renumber an assigned SID. See docs/SETTING_IDS.md for the index.
  * Empty per-view objects have profile IDs; layerOrder has one ID for the whole list.
@@ -22,6 +23,8 @@ export function createStartupDefaults() {
     // modelShape (angular/jelly/gameboy/text), effect preset (jelly/dither/matte/cel/ascii/crystal/hologram).
     // Compose surfaceShader, illustrationShader, screenShader and colorProcessing independently.
     // whole/fragments/extras each accept whole, cubies, or solids.
+    // In a profile, set the field shown beside its SID, e.g. opacityWhole: 70.
+    // family owns explodeSpacing. familyOuter owns explodeOuterGrids and explodeMenus.
     // Active and reconstructed accept showWrongShapes: 0 to restrict whole shapes to valid matches.
     viewAppearance: {
       active: {}, // SID 1001: viewAppearance.active
@@ -31,6 +34,15 @@ export function createStartupDefaults() {
       family: {}, // SID 1003: viewAppearance.family
       start: {}, // SID 1004: viewAppearance.start
       target: {}, // SID 1005: viewAppearance.target
+    },
+    // Local tools. Selecting Bluetooth here never starts a scan or connects.
+    app: {
+      deviceQuality: 'auto', // SID 12001: app.deviceQuality
+      gameInputSource: 'manual', // SID 12002: app.gameInputSource
+      bluetoothShowAll: false, // SID 12003: app.bluetoothShowAll
+      familyExportSize: 60, // SID 12004: app.familyExportSize
+      familyExportLayout: 'assembled', // SID 12005: app.familyExportLayout
+      familyExportGap: 5, // SID 12006: app.familyExportGap
     },
     freePlacement: {
       gravity: 'off', // SID 11001: freePlacement.gravity
@@ -236,6 +248,9 @@ export function createStartupDefaults() {
       "orbitRoll": -15 // SID 7023: orbit.orbitRoll
     },
     "game": {
+      // Debug selectors. Zero leaves the current piece random and the hold pocket empty.
+      "debugCurrent": "0", // SID 8063: game.debugCurrent
+      "debugHeld": "0", // SID 8064: game.debugHeld
       "combined": true, // SID 8001: game.combined
       "poolPiece1": true, // SID 8002: game.poolPiece1
       "poolPiece2": true, // SID 8003: game.poolPiece2
@@ -441,6 +456,55 @@ export function createStartupDefaults() {
       "countMinCorePieces": "0", // SID 10045: explorer.countMinCorePieces
       // Whole-number count "0" through "1"; keep the matching minimum <= maximum.
       "countMaxCorePieces": "1", // SID 10046: explorer.countMaxCorePieces
+      // Cubie compositions and branches. Each range takes whole counts from 0 to 6.
+      "countMinInventory2edges2corners": "0", // SID 10078: explorer.countMinInventory2edges2corners
+      "countMaxInventory2edges2corners": "6", // SID 10079: explorer.countMaxInventory2edges2corners
+      "countMinInventory3edges1corner": "0", // SID 10080: explorer.countMinInventory3edges1corner
+      "countMaxInventory3edges1corner": "6", // SID 10081: explorer.countMaxInventory3edges1corner
+      "countMinInventory1center1edge2corners": "0", // SID 10082: explorer.countMinInventory1center1edge2corners
+      "countMaxInventory1center1edge2corners": "6", // SID 10083: explorer.countMaxInventory1center1edge2corners
+      "countMinInventory1center2edges1corner": "0", // SID 10084: explorer.countMinInventory1center2edges1corner
+      "countMaxInventory1center2edges1corner": "6", // SID 10085: explorer.countMaxInventory1center2edges1corner
+      "countMinInventory1center3edges": "0", // SID 10086: explorer.countMinInventory1center3edges
+      "countMaxInventory1center3edges": "6", // SID 10087: explorer.countMaxInventory1center3edges
+      "countMinInventory2centers1edge1corner": "0", // SID 10088: explorer.countMinInventory2centers1edge1corner
+      "countMaxInventory2centers1edge1corner": "6", // SID 10089: explorer.countMaxInventory2centers1edge1corner
+      "countMinInventory2centers2edges": "0", // SID 10090: explorer.countMinInventory2centers2edges
+      "countMaxInventory2centers2edges": "6", // SID 10091: explorer.countMaxInventory2centers2edges
+      "countMinInventory1core1center1edge1corner": "0", // SID 10092: explorer.countMinInventory1core1center1edge1corner
+      "countMaxInventory1core1center1edge1corner": "6", // SID 10093: explorer.countMaxInventory1core1center1edge1corner
+      "countMinInventory1core1center2edges": "0", // SID 10094: explorer.countMinInventory1core1center2edges
+      "countMaxInventory1core1center2edges": "6", // SID 10095: explorer.countMaxInventory1core1center2edges
+      "countMinInventory1core2centers1edge": "0", // SID 10096: explorer.countMinInventory1core2centers1edge
+      "countMaxInventory1core2centers1edge": "6", // SID 10097: explorer.countMaxInventory1core2centers1edge
+      "countMinInventory1core3centers": "0", // SID 10098: explorer.countMinInventory1core3centers
+      "countMaxInventory1core3centers": "6", // SID 10099: explorer.countMaxInventory1core3centers
+      "countMinInventory2edges2cornersBranchJL": "0", // SID 10100: explorer.countMinInventory2edges2cornersBranchJL
+      "countMaxInventory2edges2cornersBranchJL": "6", // SID 10101: explorer.countMaxInventory2edges2cornersBranchJL
+      "countMinInventory3edges1cornerBranchB": "0", // SID 10102: explorer.countMinInventory3edges1cornerBranchB
+      "countMaxInventory3edges1cornerBranchB": "6", // SID 10103: explorer.countMaxInventory3edges1cornerBranchB
+      "countMinInventory1center1edge2cornersBranchT": "0", // SID 10104: explorer.countMinInventory1center1edge2cornersBranchT
+      "countMaxInventory1center1edge2cornersBranchT": "6", // SID 10105: explorer.countMaxInventory1center1edge2cornersBranchT
+      "countMinInventory1center2edges1cornerBranchDFJLOSZ": "0", // SID 10106: explorer.countMinInventory1center2edges1cornerBranchDFJLOSZ
+      "countMaxInventory1center2edges1cornerBranchDFJLOSZ": "6", // SID 10107: explorer.countMaxInventory1center2edges1cornerBranchDFJLOSZ
+      "countMinInventory1center3edgesBranchT": "0", // SID 10108: explorer.countMinInventory1center3edgesBranchT
+      "countMaxInventory1center3edgesBranchT": "6", // SID 10109: explorer.countMaxInventory1center3edgesBranchT
+      "countMinInventory2centers1edge1cornerBranchB": "0", // SID 10110: explorer.countMinInventory2centers1edge1cornerBranchB
+      "countMaxInventory2centers1edge1cornerBranchB": "6", // SID 10111: explorer.countMaxInventory2centers1edge1cornerBranchB
+      "countMinInventory2centers2edgesBranchDFJL": "0", // SID 10112: explorer.countMinInventory2centers2edgesBranchDFJL
+      "countMaxInventory2centers2edgesBranchDFJL": "6", // SID 10113: explorer.countMaxInventory2centers2edgesBranchDFJL
+      "countMinInventory1core1center1edge1cornerBranchDF": "0", // SID 10114: explorer.countMinInventory1core1center1edge1cornerBranchDF
+      "countMaxInventory1core1center1edge1cornerBranchDF": "6", // SID 10115: explorer.countMaxInventory1core1center1edge1cornerBranchDF
+      "countMinInventory1core1center2edgesBranchBT": "0", // SID 10116: explorer.countMinInventory1core1center2edgesBranchBT
+      "countMaxInventory1core1center2edgesBranchBT": "6", // SID 10117: explorer.countMaxInventory1core1center2edgesBranchBT
+      "countMinInventory1core2centers1edgeBranchDFOSZ": "0", // SID 10118: explorer.countMinInventory1core2centers1edgeBranchDFOSZ
+      "countMaxInventory1core2centers1edgeBranchDFOSZ": "6", // SID 10119: explorer.countMaxInventory1core2centers1edgeBranchDFOSZ
+      "countMinInventory1core2centers1edgeBranchJL": "0", // SID 10120: explorer.countMinInventory1core2centers1edgeBranchJL
+      "countMaxInventory1core2centers1edgeBranchJL": "6", // SID 10121: explorer.countMaxInventory1core2centers1edgeBranchJL
+      "countMinInventory1core3centersBranchT": "0", // SID 10122: explorer.countMinInventory1core3centersBranchT
+      "countMaxInventory1core3centersBranchT": "6", // SID 10123: explorer.countMaxInventory1core3centersBranchT
+      "countMinInventory1core3centersBranchB": "0", // SID 10124: explorer.countMinInventory1core3centersBranchB
+      "countMaxInventory1core3centersBranchB": "6", // SID 10125: explorer.countMaxInventory1core3centersBranchB
       // Available values:
       // "spatial" = All tetracubes (v2).
       // "classic" = Classic (planar only).

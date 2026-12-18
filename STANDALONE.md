@@ -15,9 +15,10 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 
 | File | Use |
 | --- | --- |
-| `StackItUp-0.1.9.exe` | Current portable game with responsive layouts and pre-update recovery. Use the folder containing your existing `StackItUpData`. |
-| `StackItUp-Setup-0.1.9.exe` | Current-user installer. Use a [backup](#backup-and-restore) to transfer portable saves. Setup may download WebView2 if it is missing. |
-| `StackItUp-0.1.8.exe` and `StackItUp-Setup-0.1.8.exe` | Previous portable game and installer with pre-update recovery. |
+| `StackItUp-0.1.10.exe` | Current portable game with independent Explorer appearances and setting IDs. Use the folder containing your existing `StackItUpData`. |
+| `StackItUp-Setup-0.1.10.exe` | Current-user installer. Use a [backup](#backup-and-restore) to transfer portable saves. Setup may download WebView2 if it is missing. |
+| `StackItUp-0.1.9.exe` and `StackItUp-Setup-0.1.9.exe` | Previous portable game and installer with responsive layouts. |
+| `StackItUp-0.1.8.exe` and `StackItUp-Setup-0.1.8.exe` | Earlier portable game and installer with pre-update recovery. |
 | `StackItUp-0.1.7.exe` | Earlier portable game with Save As, a backup picker and experimental smartcube input. Keep it beside your existing `StackItUpData` folder. |
 | `StackItUp-0.1.6.exe` | Earlier portable build with quality controls, session recording and an offline benchmark. Keep the existing `StackItUpData` folder beside it. |
 | `StackItUp-0.1.5.exe` | Earlier portable game with native profiles, preserved piece cuts and backup preview. Keep it next to the existing `StackItUpData` folder. |
@@ -29,7 +30,7 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 | `diagnostics/DeviceChecks.exe` | Run the 0.1.0 device checks in a separate folder, then choose **Open the game**. This debug build uses its own portable profile. |
 | `StackItUp-Setup.exe` | Original 0.1.0 current-user NSIS installer with normal application storage. The installer may need a connection to obtain WebView2 on a machine that lacks it. |
 
-Close earlier copies before launching 0.1.9. The portable, installed and browser profiles are separate. Keep the portable data folder if you move the executable. The cube logo opens the QR dialog with the app version, build ID, local credits and links. See [updating safely](docs/RELEASE.md#updating-a-device).
+Close earlier copies before launching 0.1.10. The portable, installed and browser profiles are separate. Keep the portable data folder if you move the executable. The cube logo opens the QR dialog with the app version, build ID, local credits and links. See [updating safely](docs/RELEASE.md#updating-a-device).
 
 ## Device performance
 
@@ -129,7 +130,7 @@ The [desktop builder](tools/desktop-preview.py) can request an app bundle on the
 
 ### Update the phone preview
 
-For the [0.1.9 upgrade](tests/app/DEVICE_CHECKS.md#layout-and-input-in-019), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The sibling folders `android-0.1.0/` through `android-0.1.8/` preserve previous builds. They contain no player saves.
+For the [0.1.10 upgrade](tests/app/DEVICE_CHECKS.md#explorer-and-setting-ids-in-0110), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The sibling folders `android-0.1.0/` through `android-0.1.9/` preserve previous builds. They contain no player saves.
 
 ### Build the two previews
 
@@ -159,9 +160,26 @@ With Actions enabled, select **Android arm64 preview**, then **Run workflow** an
 
 The [APK check](tests/app/check-apk.py) verifies the ZIP contents, Android manifest, bytecode and arm64 native host. The job also verifies each debug signature, rejects identical output files and records SHA-256 hashes. A successful run retains the `stack-it-up-android-arm64-debug` artifact for seven days with `StackItUp-arm64-debug.apk`, `DeviceChecks-arm64-debug.apk`, `SHA256SUMS`, `native-notices.txt` and `release.json`. Both variants use the same job's debug key. A later job may use a different key. Keep preview installs separate from any data you need to preserve.
 
-The local `win-android-app` branch tracks `origin/win-android-app`. The 0.1.9 builds below were produced locally. An Actions run would use the selected branch on the remote.
+The local `win-android-app` branch tracks `origin/win-android-app`. The 0.1.10 builds below were produced locally. An Actions run would use the selected branch on the remote.
 
 ## Build record for 18 December 2026
+
+### Explorer and setting IDs in 0.1.10
+
+In **Cube Appearances**, **Family Explorer** controls the center and exploded spacing. **Family Explorer outer cubes** controls all six outer appearances, grids and control panels. The app transfers the active visibility choices from older saves. Center edits and resets leave the outer transparency and outlines intact from the first render.
+
+Hover, focus or tap **(?)** to see a [setting ID and field](docs/SETTING_IDS.md). Search Settings for `1007 explode` to find both switches. To customize one profile, look up its SID in [startup-defaults.js](web/ui/startup-defaults.js) and edit the displayed field.
+
+All four previews embed frontend `1c7021ee51cbcf45`. The two Android arm64 debug APKs use version code 1010 and the same signing certificate as 0.1.9. The previous APKs and their checksums are preserved under `src-tauri/target/preview/android-0.1.9/`. Both Windows packages are unsigned. The portable executable and installer payload passed the package and icon checks.
+
+The full suite passed with 4,488 engine snapshots. The app and Explode suites, 12 native tests and nine packaging tests passed. The native fixture checked 3,108 embedded assets and reported the existing test executable icon warning. The in-app browser passed the [settings and rendering checks](tests/app/DEVICE_CHECKS.md#explorer-and-setting-ids-in-0110). The separate Chrome and Edge test runs stopped at GPU initialization. Physical device upgrades and touch input still need checking.
+
+```text
+2388663483430f5be1e471c24cbd698056d37debc3f33baa26ebe9019c3eccbb  StackItUp-0.1.10.exe
+823ac2610b55341a87b2bc637934a160da231e18ecef56a3b5c5b5514575f433  StackItUp-Setup-0.1.10.exe
+492400fc04a63ada7524805d6c8591ae5229368f674be6ab7fa445534621ef7f  DeviceChecks-arm64-debug.apk
+3db4c0a160658d37031dad03e2a2f5d950904e376680eeea18a0f18edf9ada15  StackItUp-arm64-debug.apk
+```
 
 ### Layout and input in 0.1.9
 

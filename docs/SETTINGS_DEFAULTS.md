@@ -1,6 +1,8 @@
 # Settings and startup defaults
 
-The gear opens shared settings on all four integrated screens. Search by a control label or select a category. The gear remembers the last live page. The Bluetooth shortcut opens Input directly. On screens at least 900 CSS pixels wide, drag the settings title bar to move the panel. See [settings ownership](SETTINGS_REFACTOR_PLAN.md) for the six categories and standalone differences.
+The gear opens shared settings on all four integrated screens. Search by a control label or [setting ID](SETTING_IDS.md), or select a category. The gear remembers the last live page. The Bluetooth shortcut opens Input directly. On screens at least 900 CSS pixels wide, drag the settings title bar to move the panel. See [settings ownership](SETTINGS_REFACTOR_PLAN.md) for the six categories and standalone differences.
+
+Hover over **(?)**, focus it with the keyboard or tap it on a phone to see the setting ID and field. Tap again or press Escape to dismiss. Find the matching `SID` comment in the defaults file. For example, search for `SID 1007` and add `explodeMenus: 0` to that profile to start with the outer controls hidden. Use a shared SID only when the change should apply to every view that uses the shared default.
 
 ## Customize startup values
 
@@ -8,6 +10,7 @@ Edit `createStartupDefaults()` in [startup-defaults.js](../web/ui/startup-defaul
 
 | Group | Purpose |
 | --- | --- |
+| `app` | Device quality, input source, Bluetooth discovery list and export dimensions and layout |
 | `appearance` | Shared lighting, cubie geometry and scale, extra colors, ASCII, dithering and transparency tuning |
 | `palette` | Six-digit hex colors by physical piece letter |
 | `display` | Base assembly choices, viewport sizes, facemap sizing, overlap thickness and UI theme |
@@ -38,14 +41,16 @@ The **Black and White** interface theme (`display.uiTheme = 'monochrome'`) style
 | Active (Game) | `active` | Current piece in both games, Hold and queue palette |
 | Reconstructed pieces (Game) | `reconstructed` | Released groups in Stack It Up. Shares the Active viewport. |
 | Stack (Game) | `stack` | Placed pieces in both games |
-| Family Explorer | `family` | Central cube and Explode layout |
-| Family Explorer outer cubes | `familyOuter` | One profile for all six outer projections |
+| Family Explorer | `family` | Central cube and Explode spacing |
+| Family Explorer outer cubes | `familyOuter` | All six outer cubes, including their grids and controls |
 | Start Cube (2 Packing) | `start` | Solver Start and the standalone Scrambled cube |
 | Target Cube (2 Packing) | `target` | Solver Target and the standalone catalog Target |
 
-An uncustomized Reconstructed profile follows Active, and uncustomized outer cubes follow Family Explorer. A first edit captures a full independent profile. **Use Active appearance** restores live inheritance for Reconstructed. **Reset this view** writes the published profile. Focus a supported control to see its published default. **Reset this setting** or **Alt+Backspace** invokes that control's edit path.
+The center and outer cubes have independent appearance profiles from the first render. Changing transparency or outlines, or resetting one profile, leaves the other intact. When loading older saves, the app moves the previously active grid and control choices to the outer profile. It retains the saved outer appearance.
 
-**Cube size** changes framing. **Cubie size** (`cubieScale`) changes geometry. For Explode, **Exploded cube spacing** (3–8 cubies, initially 4), **Show outer cube grids** and **Show outer cube controls** are on Family Explorer. Styling the outside projections uses the outer profile. Expensive geometry sliders can preview a value during dragging and commit on release.
+An uncustomized Reconstructed profile follows Active. A first edit captures a full independent profile. **Use Active appearance** restores live inheritance for Reconstructed. **Reset this view** writes the published profile. Focus a supported control to see its published default. **Reset this setting** or **Alt+Backspace** invokes that control's edit path.
+
+**Cube size** changes framing. **Cubie size** (`cubieScale`) changes geometry. **Family Explorer** controls **Exploded cube spacing** (3–8 cubies, initially 4). **Family Explorer outer cubes** controls **Show outer cube grids**, **Show outer cube controls** and the appearance of all six outer cubes. Expensive geometry sliders can preview a value during dragging and commit on release.
 
 ## Composition, transparency and lines
 

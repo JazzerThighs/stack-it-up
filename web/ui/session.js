@@ -1,4 +1,5 @@
 import {addShareAction} from '../platform/documents.js';
+import {startupDefaults} from './startup-defaults.js';
 import {viewport} from './viewport-preferences.js';
 import {openSettingsPage} from './settings-pages.js';
 import {gameplayIds,refreshGameplay,validateGameplay} from './gameplay-settings.js';
@@ -20,7 +21,7 @@ export function initializeSession({model, update, newGame, clearAnimations, isBu
     for(const id of switches)draft(id).checked=$(id).checked;
     for(const id of poolIds)draft(id).checked=nextGamePool.values[id];
     draft('chooseNext').checked=model.chooseNext;
-    for(const id of ['debugCurrent','debugHeld'])draft(id).value='0';
+    for(const id of ['debugCurrent','debugHeld'])draft(id).value=startupDefaults.game[id];
     draft('piecePoolNote').textContent=$('piecePoolNote').textContent;
     draft('gameplayValidation').textContent='';
     refreshGameplay(draftRoot,{starting:true});

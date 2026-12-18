@@ -70,6 +70,33 @@
   & :is(button,summary,select,input):focus-visible { outline-color: var(--accent); }
 }
 
+/* The marker has a small glyph and a larger focus and touch target. Keep
+   generated text out of labels used by the default inspector and menu search. */
+.setting-hint[role="button"] {
+  display:inline-grid; place-items:center; flex:none; vertical-align:middle;
+  padding:0; width:24px; height:24px; margin:-3px 0; border-radius:6px;
+  color:var(--muted,#aec4cf); cursor:help; touch-action:manipulation;
+  line-height:1; user-select:none; white-space:nowrap; letter-spacing:normal;
+}
+.setting-hint::before { content:"(?)"; font:600 12px/1 system-ui,sans-serif; }
+.setting-hint:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  color:var(--ink,#fff); background:#93b9c32b;
+}
+.setting-hint:focus-visible { outline:2px solid var(--mint,var(--accent,#9ce5cc)); }
+.queue-piece-column .setting-hint[role="button"] { width:19px; }
+.count-label .setting-hint[role="button"] { width:20px; margin:-5px 0; }
+.setting-tooltip {
+  position:fixed; inset:0 auto auto 0; width:max-content; box-sizing:border-box;
+  max-width:min(320px,calc(100vw - 16px)); margin:0; padding:9px 12px;
+  border:1px solid var(--border,var(--line,#627581)); border-radius:9px;
+  background:var(--panel,#172228); color:var(--ink,#f4fafc); box-shadow:0 6px 22px #0008;
+  text-align:left; font:13px/1.45 system-ui,sans-serif; overflow-wrap:anywhere;
+  user-select:text; z-index:10000;
+}
+.setting-tooltip > * { display:block; }
+.setting-tooltip strong { font-size:14px; }
+.setting-tooltip span { font:12px/1.55 ui-monospace,monospace; }
+.setting-tooltip small { color:var(--muted,#aec4cf); font-size:12px; }
 .setting-default[hidden] { display:none; }
 .setting-default button { margin-inline-start:.75rem; }
 .setting-default { margin: .25rem .75rem; color: var(--ink); font-size: .875rem; }

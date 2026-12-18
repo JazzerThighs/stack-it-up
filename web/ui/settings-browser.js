@@ -29,6 +29,15 @@ export function createSettingsBrowser({nodes, label, parent, select, search, sco
 }
 
 export function matchesSettings(element, path, query) {
+  // Match a numeric SID exactly so incidental slider values and option text
+  // cannot shadow an ID. Additional words still filter the field or page.
+  const sid=query.match(/^(?:sid\s*|#)?(\d{4,5})(?=\s|$)/i);
+  if(sid){
+    const hints=[...element.querySelectorAll('.setting-hint')];
+    if(!hints.some(h=>h.dataset.sid===sid[1]||h.dataset.sharedDefault.startsWith('Shared SID '+sid[1]+' ')))return false;
+    query=query.slice(sid[0].length).trim();
+    if(!query)return true;
+  }
   const controls=[element,...element.querySelectorAll('input,select,textarea,button')];
   const terms=[...element.querySelectorAll('[data-search-terms]')].map(row=>row.dataset.searchTerms);
   const aliases={familyDemoSpeed:'demo speed turn duration',familyDemoSpin:'camera spin',
