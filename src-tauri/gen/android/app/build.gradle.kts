@@ -15,6 +15,7 @@ val tauriProperties = Properties().apply {
 }
 
 android {
+    sourceSets.getByName("main").assets.srcDir("../../../cube-profiles")
     compileSdk = 37
     namespace = "io.github.jazzerthighs.stackitup"
     defaultConfig {

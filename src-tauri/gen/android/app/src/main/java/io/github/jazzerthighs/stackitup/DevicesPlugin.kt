@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
   Permission(strings = [Manifest.permission.ACCESS_FINE_LOCATION], alias = "legacy")
 ])
 class DevicesPlugin(private val host: Activity) : Plugin(host) {
-  private val cube = GanRadio(host)
+  private val cube = SmartcubeRadio(host)
   private fun Invoke.done(state: String) = resolveObject(mapOf("status" to state))
   private fun Invoke.staged(): File {
     val args = getArgs()

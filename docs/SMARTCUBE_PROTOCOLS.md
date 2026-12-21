@@ -1,0 +1,32 @@
+# Smartcube adapter inventory
+
+This is a developer reference for the six registered adapters in smartcube-web-bluetooth 4.1.0. Public controls use the device's advertised name only in the picker. See [player instructions](BLUETOOTH.md) and [physical checks](../tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility) for the scope of tested hardware.
+
+## Native discovery and verification
+
+[Windows](../src-tauri/src/cube/windows.rs) and [Android](../src-tauri/gen/android/app/src/main/java/io/github/jazzerthighs/stackitup/SmartcubeRadio.kt) consume the same [endpoint list](../src-tauri/cube-profiles/smartcubes.json). The Windows host embeds it at compile time. Android packages it as an asset. The picker can request a scan and select a session-local index among at most 64 results. The host controls every address, service and characteristic used for Bluetooth access.
+
+The default scan uses advertised names or distinctive services. **Show all Bluetooth devices** widens the scan. Indexed labels distinguish duplicate and empty names. The UART, FFF0 and 1000 profiles also require a matching name. A connection must match exactly one allowed service, with the expected notification, read or write properties. The [native adapter](../web/platform/native-smartcube.js) checks the library's service affinity before opening the decoder. A name alone cannot authorize writes.
+
+The table abbreviates standard Bluetooth UUIDs and uses distinctive portions of longer UUIDs. The endpoint list contains the full values. Capture counts cover recordings with turns from the pinned package's `captures/` directory.
+
+| Registered adapter and name hints | Services and operations | Address and first valid report | Packaged replay and open work |
+| --- | --- | --- | --- |
+| GAN, gan, MG, AiCube | Gen2 uses 6E400001 ending 4179 with 28BE4A4A writes and 28BE4CB6 notifications. Gen4 uses 00000010 ending FFF0 with FFF5 writes and FFF6 notifications. Both write 20 bytes. | Selected address or manual fallback. Request decoded facelets. | Three Gen2 and two Gen4 recordings, including the original 8 turns and 271 motion reports. Some variants have no gyro. Gen1 needs 180A and FFF0 reads, polling and a gyro subscription. Gen3 needs 8653000A with 0C writes and 0B notifications. Neither has a bundled capture. Obtain traces before adding these or alternate command endpoints. |
+| Giiker, prefixes Gi, Mi Smart Magic Cube, Hi- | AADB, read 20 bytes from AADC once and subscribe to it. No native writes. The optional AAAA battery service uses AAAB notifications and AAAC writes in the browser. | No address. Validate the decoded initial read. | One turn-only recording. Also exercised with an empty name and a reconnect. |
+| GoCube, GoCube_, Rubiks | UART 6E400001 ending CA9E, 6E400003 notifications and 6E400002 writes. Only battery, state and motion requests (50, 51, 56) are allowed. | No address. Require a complete, checksum-valid type 2 state on the native link. Ignore a cached solved state by itself. | One motion recording and one turn-only recording. The service is common to unrelated devices, so a matching name is required. |
+| MoYu MHC, prefix MHC | 1000, 1003 turn notifications and optional 1004 motion. The native host omits 1001 command writes and 1002 responses. | No address. On a notification-only link, require a quarter turn and its inverse. Ignore the initial synthesized state. | **Synthetic only.** Tested the production decoder with both directions on all faces, with and without motion. Obtain a physical trace before adding state and battery commands. |
+| MoYu32, prefixes ^S, WCU_, WCU_MY3 | 0783B03E ending 5CB0, 20-byte writes to 5CB2 and notifications on 5CB1. | Selected address or manual fallback. Validate decoded facelets. The MY22 path uses a 24-sticker state. | Seven recordings, six with turns. The 2×2 reports only U/R/F aliases. Physical D/L/B equivalents can be indistinguishable, so full six-face play is unverified. |
+| QiYi, prefixes QY-QYSC and XMD-TornadoV4-i | FFF0 with FFF6 for notifications and 16- or 32-byte writes. Require the name hint to avoid other FFF0 devices. | Selected address or manual fallback. Validate the decoded state after the initial exchange. | Two recordings, one with motion and one without. |
+
+## Evidence and limits
+
+The notification-only service uses separate callbacks. The host subscribes to turns first, then tries motion. A missing sensor or a rejected optional subscription leaves turns available. Turn frames carry a count followed by six-byte increments. Sensor frames are 20 bytes. Both channels share the ordered decode queue. No setup reports reach calibration or the board. Test the physical detent timing and the sensor axes before declaring hardware compatibility.
+
+[Packaged replay](../tests/app/devices.mjs) injects each of the 17 bundled recordings into the production decoder through simulated host calls. The test checks command limits, duplicate and unnamed labels, incompatible devices, address retry, setup isolation and disconnect. The original 14 move logs supply 385 ordered moves. Two earlier 2×2 recordings predate the recorder's turn support. The pinned library's replay tests supply a six-turn sequence and a count of 98 for the mixed sequence. The latter has no independent per-turn reference. Recorded orientation and velocity values match for 3,875 reports. An additional startup capture has no connection marker or reference events, so its motion is checked for presence only.
+
+[Controller tests](../tests/bluetooth-cube.mjs) exercise all six directions, doubles, slice recognition, gyro calibration and routing independently.
+
+The [provider](../web/platform/smartcube.js) uses the browser library's discovery and automatic verification for address-dependent cubes. Other browser connections request a state or wait for a turn and undo before calibration. Both providers deliver [normalized reports](../web/input/cube-reports.js). Decoders own wire formats. The app preserves recovered-turn timestamps, maps physical axes to the renderer and uses a monotonic capture time. Only an active, calibrated destination receives moves.
+
+Confirm motion axes, timing, permissions, suspend, reconnection and firmware behavior on each platform. Record a new protocol gap with platform, build, service and characteristic roles, required reports and the observed failure stage. Exclude addresses and identifying device labels from reports.

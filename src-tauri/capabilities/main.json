@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "Local profile, performance, user-selected documents and GAN input for the main window.",
+  "description": "Local profile, performance, user-selected documents and smartcube input for the main window.",
   "windows": ["main"],
   "permissions": ["profile", "performance", "devices"]
 }

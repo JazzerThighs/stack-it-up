@@ -31,6 +31,7 @@
 .bluetooth-page output{float:right}
 .bluetooth-page p{font-size:14px;line-height:1.5}
 #bluetoothOptions[hidden]{display:none}
+[data-cube-motion][hidden], #bluetoothAddress[hidden]{display:none!important}
 @media (max-width:760px) {
   .topbar, main.explorer-active > .topbar {
     height:54px;

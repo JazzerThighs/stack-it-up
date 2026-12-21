@@ -67,7 +67,7 @@ def check_embedded(binary, build, probe=False):
         raise ValueError("Unexpected diagnostic page in package")
     prefix = f"/assets/{build}/"
     base = DIST / prefix.strip("/")
-    for path in ("boot.js", "app.js", "cube_stack.wasm", "platform/profile.js", "platform/gan.js",
+    for path in ("boot.js", "app.js", "cube_stack.wasm", "platform/profile.js", "platform/native-smartcube.js",
                  "platform/documents.js", "vendor/NOTICES.txt", "vendor/smartcube.js",
                  "workers/geometry-worker.js", "performance/index.html", "explorer/data-worker.js",
                  "explorer/practice-worker.js", "explorer/print-kit/worker.js", "engine/forecast-worker.js"):

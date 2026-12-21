@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {createBluetoothCube,faceMoves,ganQuaternion} from '../web/input/bluetooth-cube.js';
+import {createBluetoothCube,faceMoves} from '../web/input/bluetooth-cube.js';
+import {cubeQuaternion,cubeReport} from '../web/input/cube-reports.js';
 import {matrix,axisAngle,quaternion,distance,slerp} from '../web/input/orbit-math.js';
 import {calibrationFrame} from '../web/input/cube-calibration.js';
 import {gestureEndpoint} from '../web/input/wide-turns.js';
@@ -11,13 +12,13 @@ for (const [face,index] of Object.entries({U:0,D:1,F:2,B:3,R:4,L:5})) {
   assert.deepEqual(faceMoves(face+'2'),[index,index]);
 }
 for(const bad of ['M','x','Rw','',"U3"])assert.deepEqual(faceMoves(bad),[]);
-assert.equal(ganQuaternion({x:0,y:0,z:0,w:0}),null);
-assert.equal(ganQuaternion({x:NaN,y:0,z:0,w:1}),null);
-assert.deepEqual(ganQuaternion({x:0,y:0,z:0,w:2}),[-0,0,0,1]);
+assert.equal(cubeQuaternion({x:0,y:0,z:0,w:0}),null);
+assert.equal(cubeQuaternion({x:NaN,y:0,z:0,w:1}),null);
+assert.deepEqual(cubeQuaternion({x:0,y:0,z:0,w:2}),[-0,0,0,1]);
 // Physical red/right, blue/back and white/up axes follow renderer face normals.
-assert.deepEqual(ganQuaternion({x:1,y:0,z:0,w:0}),[-1,0,0,0]);
-assert.deepEqual(ganQuaternion({x:0,y:1,z:0,w:0}),[-0,0,1,0]);
-assert.deepEqual(ganQuaternion({x:0,y:0,z:1,w:0}),[-0,1,0,0]);
+assert.deepEqual(cubeQuaternion({x:1,y:0,z:0,w:0}),[-1,0,0,0]);
+assert.deepEqual(cubeQuaternion({x:0,y:1,z:0,w:0}),[-0,0,1,0]);
+assert.deepEqual(cubeQuaternion({x:0,y:0,z:1,w:0}),[-0,1,0,0]);
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 const deferred = () => {let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 function fixture(options={}) {
@@ -376,7 +377,7 @@ console.log('PASS: guided inverse validation, canonical view and independent UFR
   const packet={x:0,y:0,z:Math.sin(.025),w:Math.cos(.025)};
   f.advance(20);f.emit({type:'GYRO',quaternion:packet,velocity:{x:3,y:4,z:0}});
   const s=read();
-  assert.deepEqual(s.raw,ganQuaternion(packet));
+  assert.deepEqual(s.raw,cubeQuaternion(packet));
   assert.deepEqual(s.packet,packet);assert.equal(s.sampleAge,0);
   assert.equal(s.gesture.velocityLevel,5);assert.equal(s.gesture.burstAge,0);
   assert(s.neutral.anchor && s.neutral.target && s.neutral.error>0);
@@ -390,4 +391,62 @@ console.log('PASS: guided inverse validation, canonical view and independent UFR
   const stopped=read();
   assert(!stopped.raw && !stopped.packet && !stopped.calibrated && !stopped.neutral.anchor && !stopped.gesture.pending && !stopped.lastTurn);
   console.log('PASS: gyro monitor reports actual input, neutral target, gesture window and displayed target without issuing commands.');
+}
+
+// A turn-only connection must never ask for a pose or delay moves for a wide
+// gesture. All six directions and doubles still pass through the shared queue.
+{
+  assert.equal(cubeReport({type:'MOVE',move:' U′ '},50).move,"U'");
+  assert.equal(cubeReport({type:'MOVE',face:1,direction:2},50).move,'R2');
+  assert.equal(cubeReport({type:'MOVE',face:5,direction:1,localTimestamp:null},50).localTimestamp,null);
+  assert.equal(cubeReport({type:'MOVE',move:'Rw'},50),null);
+  assert.equal(cubeReport({type:'FACELETS',facelets:'bad'},50),null);
+  assert.equal(cubeReport({type:'MOVE',move:'D',capturedAt:28},50).capturedAt,28);
+  assert.deepEqual(cubeReport({type:'GYRO',quaternion:{x:1,y:0,z:0,w:0}},50).pose,[-1,0,0,0]);
+  const observers=[];
+  let slice=0;
+  const t=fixture({wideWindow:()=>500,sliceWindow:()=>slice});
+  t.connection.capabilities={gyroscope:false};
+  const subscribe=t.connection.events$.subscribe;
+  t.connection.events$.subscribe=observer=>{observers.push(observer);return subscribe(observer);};
+  const align=()=>{
+    t.cube.beginCalibration();
+    assert.match(t.statuses.at(-1).message,/1\/3/);
+    for(const move of ['U',"U'",'F',"F'",'R',"R'"])t.emit({type:'MOVE',move});
+    assert.equal(t.statuses.at(-1).calibration,'ready');
+    assert.equal(t.statuses.at(-1).motion,false);
+    assert.equal(t.cube.adjustingNeutral,false);
+    assert.equal(t.cube.resetGyro(),false);
+  };
+  t.cube.setMode('bluetooth');await t.cube.connect();
+  assert.doesNotMatch(t.statuses.at(-1).message,/GAN|16ui/i);
+  align();
+  assert.deepEqual(t.moves,[]);
+  t.emit({type:'GYRO',quaternion:{x:0,y:0,z:1,w:0}});
+  const sequence=[...'UDRLFB'].flatMap(f=>[f,f+"'",f+'2']);
+  for(const move of sequence)t.emit({type:'MOVE',move});
+  await tick();
+  assert.deepEqual(t.moves,sequence.flatMap(m=>faceMoves(m)));
+  assert.deepEqual(t.rotations,[]);
+  assert(t.cube.resetUfr());align();
+  slice=50;
+  t.emit({type:'MOVE',move:'U',capturedAt:0});
+  t.advance(20);
+  t.emit({type:'MOVE',move:"D'",capturedAt:20});await tick();
+  assert.equal(t.moves.at(-1),pairedSlice(0,16).move);
+  assert.deepEqual(t.rotations,[]);
+  const count=t.moves.length;
+  t.emit({type:'MOVE',move:'F'});
+  t.cube.suspend();
+  assert.equal(t.cube.diagnostics().gesture.pending,undefined);
+  await t.cube.disconnect();await t.cube.connect();align();
+  observers[0].next({type:'MOVE',move:'L'});
+  observers[0].error(new Error('old stream'));
+  observers[0].complete();
+  slice=0;
+  t.emit({type:'MOVE',move:'B'});await tick();
+  assert.deepEqual(t.moves.slice(count),[3]);
+  assert.equal(t.statuses.at(-1).connected,true);
+  await t.cube.disconnect();
+  console.log('PASS: turn-only calibration and reset, face directions, doubles, slices, camera independence and stale events after reconnect.');
 }

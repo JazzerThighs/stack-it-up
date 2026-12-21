@@ -1,4 +1,4 @@
-//! A user-selected GAN Gen4 endpoint only. Addresses and characteristic UUIDs
+//! User-selected smartcube endpoints only. Addresses and characteristic UUIDs
 //! cannot be supplied by the webview. The shared decoder owns packet semantics.
 use serde_json::Value;
 #[cfg(windows)]
@@ -9,7 +9,7 @@ use tauri::{ipc::Channel, AppHandle};
 pub(crate) mod windows;
 type Result<T> = std::result::Result<T, &'static str>;
 const UNAVAILABLE: &str = "Bluetooth unavailable. Check the adapter and device permission.";
-const FAILED: &str = "GAN connection failed. Wake the cube and close other cube apps.";
+const FAILED: &str = "Smartcube connection failed. Wake the cube and close other cube apps.";
 
 #[tauri::command]
 pub(crate) async fn cube_scan(
@@ -48,7 +48,8 @@ pub(crate) async fn cube_connect(app: AppHandle, session: u32, index: u8) -> Res
 }
 #[tauri::command]
 pub(crate) async fn cube_write(app: AppHandle, session: u32, bytes: Vec<u8>) -> Result<()> {
-    if !(16..=64).contains(&bytes.len()) {
+    // Each native link further restricts writes to its selected profile.
+    if !matches!(bytes.as_slice(), [50 | 51 | 56]) && !matches!(bytes.len(), 16 | 20 | 32) {
         return Err("Invalid cube command.");
     }
     #[cfg(windows)]

@@ -1,12 +1,13 @@
 # Smartcube controls
 
-The [installed previews](../STANDALONE.md#files-and-sharing) start in **Manual** mode. Windows and Android have used native Bluetooth Low Energy since 0.1.7. A player [connected a physical cube on Android](../tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility). The installed previews currently support one protocol. [M8](STANDALONE_APP_PLAN.md#m8-broader-bluetooth-smartcube-support) will expand coverage and add calibration for cubes without a gyroscope. Browser development builds still use Web Bluetooth over HTTPS or [localhost](http://127.0.0.1:4173/). A saved game never reconnects a device automatically.
+The [installed previews](../STANDALONE.md#files-and-sharing) start in **Manual** mode. Windows and Android have used native Bluetooth Low Energy since 0.1.7. A player [connected a physical cube on Android](../tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility). Version 0.1.11 can select all six bundled adapters automatically. [Recorded replay](SMARTCUBE_PROTOCOLS.md) covers five adapters. The sixth uses synthetic tests. Model and firmware support still need physical checks. Browser development builds use Web Bluetooth over HTTPS or [localhost](http://127.0.0.1:4173/). A saved game never reconnects a device automatically.
 
 ### Native preview
 
 - Select **Connect** to start scanning. Allow Nearby devices on Android 12 or later. Android 7–11 requests location permission for BLE scanning. A denial leaves Manual available. Wake the cube, then select its advertised name. Try **Show all Bluetooth devices** for an unnamed cube. This setting expands the list of visible devices. A listed device still needs a compatible protocol.
-- Keep the MAC field blank to try the address from the selected device. Enter the cube's actual MAC if address verification times out. Only manually supplied addresses enter the installed preview's history. Keep addresses out of bug reports.
-- The connection waits for decoded cube state before calibration. Choose **Cancel** in the scanner or **Disconnect** during setup to stop. After backgrounding, reconnect and recalibrate. If a selector is unsupported, use Manual.
+- Address detection is automatic. If a cube needs an address and verification fails, the MAC field appears. Enter the address and retry Connect. Only manually supplied addresses enter the installed preview's history. Keep addresses out of bug reports.
+- Most cubes report their state automatically. If the status asks for a connection check, turn any face a quarter turn and undo it within 20 seconds. Wait for the connected message before closing Settings. These two turns verify the signal and leave the puzzle untouched. Calibration starts separately.
+- Choose **Cancel** in the scanner or **Disconnect** during setup to stop. After backgrounding, reconnect and recalibrate. If a device is unsupported, use Manual.
 - A physical test still needs to establish model and firmware compatibility on each OS. The Apple transport remains pending. Apple peer UUIDs cannot fill the MAC field.
 
 ## Connect and calibrate
@@ -14,15 +15,16 @@ The [installed previews](../STANDALONE.md#files-and-sharing) start in **Manual**
 1. Open **Stack It Up Game**, **Explorer** or **Solver**. Select the Bluetooth icon in the top bar. It switches the input selector to Bluetooth and opens **Camera & input → Input** in the shared settings dialog.
 2. Wake the cube, disconnect it from other applications and select **Connect**. Choose the device in the picker. Check the status below the connection controls. Close Settings to begin calibration on the board.
 3. Keep the same grip. Turn the upper face clockwise and undo it (**U U′**). Repeat for the front (**F F′**) and right (**R R′**). These reports establish the face mapping. They leave the on-screen puzzle untouched.
-4. Hold U up, F forward and R right. The display starts front-facing. Drag the displayed cube to match your natural viewing angle. Shift-drag or use Roll for tilt. Wait for a fresh gyro sample and select **Confirm alignment**. The confirmation requires a drag. Cancel returns to manual input.
+4. **Turn-only cubes are ready after the last undo.** Drag with a mouse or touch to move the camera. You can still make slices using opposite-face pairs in Stack It Up.
+5. **With motion tracking**, hold U up, F forward and R right. The display starts front-facing. Drag the displayed cube to match your natural viewing angle. Shift-drag or use Roll for tilt. Wait for a fresh gyro sample and select **Confirm alignment**. The confirmation requires a drag. Cancel returns to manual input.
 
-The connection transfers turns and orientation. It does not import the physical stickers. Keep using the app for choices, Hold, Undo and other game actions.
+The connection transfers turns and any available motion. It does not import the physical stickers. Keep using the app for choices, Hold, Undo and other game actions.
 
 | Action | What it changes |
 | --- | --- |
-| **Calibrate Cube** | Restarts the face sequence and neutral-angle step. Close the panel to continue. |
-| **UFR Reset** | Repeats the three face/undo pairs, clears the accumulated face correction and retains the saved neutral angle. |
-| **Gyro Reset** | Repeats only the grip adjustment with the calibrated U/F/R orientation. Keeps the face mapping and committed correction. |
+| **Calibrate Cube** | Restarts the face sequence and any available neutral-angle step. Close the panel to continue. |
+| **UFR Reset** | Repeats the three face/undo pairs, clears the accumulated face correction and retains the saved neutral angle when available. |
+| **Gyro Reset** (motion only) | Repeats only the grip adjustment with the calibrated U/F/R orientation. Keeps the face mapping and committed correction. |
 | **Disconnect** or **Manual** | Stops device input and discards pending turns. A committed animation can finish. |
 
 ## Which board receives input?
@@ -40,7 +42,7 @@ Settings, calibration, hidden or unavailable boards and screen changes can suspe
 
 ## Tune recognition in Stack It Up
 
-These are the current [authored defaults](../web/ui/startup-defaults.js) for fresh controls. Saved preferences override them. The timing sliders have separate resets. A zero pairing window disables its recognizer.
+These are the current [authored defaults](../web/ui/startup-defaults.js) for fresh controls. Saved preferences override them. The slice window works with either input type. Wide turns, motion smoothing and the gyro monitor are available only with motion tracking. The timing sliders have separate resets. A zero pairing window disables its recognizer.
 
 | Setting | Fresh value | Effect |
 | --- | --- | --- |
@@ -72,12 +74,13 @@ Select **Open gyro & gesture monitor**. The settings panel closes so the board c
 | Gamefield | Current displayed orientation including applied correction and smoothing |
 | Wide / slice zone | Expected endpoint for a pending or recent gesture. At rest, choose a preview turn to inspect reference geometry. |
 
-**Live readings and thresholds** exposes sensor values, motion changes, angular error, hold time, pairing windows and presentation lag. **Neutral hold** tracks the delay before drift correction. **Wide burst** compares the speed rise to the sensitivity threshold. Reference zones remain available without a device. The 24 resting orientations used for drift correction are separate from the explicit U/F/R grip requested by Gyro Reset.
+**Live readings and thresholds** exposes sensor values, motion changes, angular error, hold time, pairing windows and presentation lag. **Neutral hold** tracks the delay before drift correction. **Wide burst** compares the speed rise to the sensitivity threshold. Disconnecting closes the monitor. The 24 resting orientations used for drift correction are separate from the explicit U/F/R grip requested by Gyro Reset.
 
 ## Connection problems
 
-- **No browser device picker.** Check site permissions, the operating system's Bluetooth switch and browser support. Open the app directly on localhost or HTTPS. Compare Chrome or Edge with your usual browser. Keep the reported connection stage and error name. A `NotFoundError` alone does not establish that you cancelled.
+- **No browser device picker.** Check site permissions, the operating system's Bluetooth switch and browser support. Open the app directly on localhost or HTTPS. Compare Chrome or Edge with your usual browser. Keep the reported connection stage when describing a failure.
 - **Picker opens but the cube is missing.** Wake it, disconnect other apps, enable **Show all Bluetooth devices** and try Connect again. Choose your cube from the broader list.
+- **Unsupported or ambiguous device.** A device can appear in the list without supplying usable cube reports. Choose a different device or switch to Manual. Your position stays in place.
 - **Address detection fails.** Enter the device MAC in `AA:BB:CC:DD:EE:FF` form and retry. The address is used after selection. The input offers a local history with individual delete buttons.
 
 ## Implementation and evidence

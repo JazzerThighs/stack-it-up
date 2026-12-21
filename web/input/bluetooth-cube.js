@@ -1,5 +1,6 @@
 import {moveLabels,explorerMoveLabels} from '../engine/coordinates.js';
 import {multiply, quaternion, matrix, distance, identity} from './orbit-math.js';
+import {cubeQuaternion} from './cube-reports.js';
 import {calibrationFrame} from './cube-calibration.js';
 import {createSlicePairing, pairedSlice, correctedFace} from './slice-pairing.js';
 import {createGyroNeutral} from './gyro-neutral.js';
@@ -13,12 +14,6 @@ export function faceMoves(notation, labels = moveLabels) {
   return match[2] === '2' ? [move, move] : [move + (match[2] === "'" ? 15 : 0)];
 }
 
-// GAN: +X red, +Y blue, +Z white. Renderer faces: R=-X, B=+Z, U=+Y.
-export function ganQuaternion(q) {
-  if (!q || ![q.x,q.y,q.z,q.w].every(Number.isFinite)) return null;
-  const n = Math.hypot(q.x,q.y,q.z,q.w);
-  return n > 1e-6 ? [-q.x/n,q.z/n,q.y/n,q.w/n] : null;
-}
 const inverse = q => [-q[0],-q[1],-q[2],q[3]];
 
 /** Device/session ownership; all game mutations go through the supplied command. */
@@ -32,7 +27,10 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
   let calibration = 'disconnected', faces = {}, capture = null, dragged = false, latestGyro, frame;
   let calibrationKind = 'full', calibrationStep = 0, awaitingUndo = false, savedNeutral;
   let sensorPacket, sampleTime, lastTurn;
-  const report = message => status({mode, connecting, connected:!!connection, message,
+  // Some decoders discover motion only after the first orientation report.
+  // Freeze that decision when U/F/R completes so play never changes mode mid-turn.
+  let motion = false;
+  const report = message => status({mode, motion, connecting, connected:!!connection, message,
     calibration, calibrationKind, calibrationStep, awaitingUndo, faces:{...faces}, capture, dragged});
   const neutralOptions = {tolerance:neutralTolerance, delay:neutralDelay, speed:neutralSpeed, cutoff:neutralCutoff};
   const neutral = createGyroNeutral(neutralOptions);
@@ -72,7 +70,7 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
       command.moves.length===2 && !command.target?'Slice':'Face',start:command.start ?? (latestGyro && frame ? calibratedSample(latestGyro) : null),
       correction:visualCorrection,mapped:null};
     command.diagnosticTurn=lastTurn;
-    if(command.wide || (!command.target && command.moves.length===2)){
+    if(motion && latestGyro && reference && (command.wide || (!command.target && command.moves.length===2))){
       const face=command.moves[0];
       const start=command.start ?? calibratedSample(latestGyro);
       lastTurn.start=start;
@@ -86,7 +84,7 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
     queue.push(command);
     void drain(generation);
   }
-  const pairing = createSlicePairing({windowMs:sliceWindow,wideWindowMs:wideWindow,wideSensitivity,gestureTolerance,now,setTimer,cancelTimer,emit:command=>{
+  const pairing = createSlicePairing({windowMs:sliceWindow,wideWindowMs:()=>motion?wideWindow():0,wideSensitivity,gestureTolerance,now,setTimer,cancelTimer,emit:command=>{
     if (!active() || calibration !== 'ready' || !connection) { clear(); return; }
     enqueue(command);
   }});
@@ -113,7 +111,7 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
     if(connecting)cancelConnect?.();
     generation++; inFlightCorrection=null; connecting = false;
     subscription?.unsubscribe(); subscription = null;
-    const old = connection; connection = null; clear(); recenter();
+    const old = connection; connection = null; motion=false; clear(); recenter();
     lastTurn=sensorPacket=sampleTime=null;
     calibrationKind='full';calibrationStep=0;awaitingUndo=false;savedNeutral=null;calibration = 'disconnected'; faces = {}; capture = null; latestGyro = frame = null; report(message);
     try { await old?.disconnect(); } catch { report('Connection closed.'); }
@@ -165,8 +163,9 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
   }
   function promptCalibration() {
     const face=['U','F','R'][calibrationStep];
-    report(awaitingUndo ? `Step ${calibrationStep+1}/4: undo that ${face} turn (${face}').`
-      : `Step ${calibrationStep+1}/4: turn your ${face==='U'?'top':face==='F'?'front':'right'} face clockwise (${face}), then undo it. Keep the same grip.`);
+    const total=motion && calibrationKind==='full'?4:3;
+    report(awaitingUndo ? `Step ${calibrationStep+1}/${total}: undo that ${face} turn (${face}').`
+      : `Step ${calibrationStep+1}/${total}: turn your ${face==='U'?'top':face==='F'?'front':'right'} face clockwise (${face}), then undo it. Keep the same grip.`);
   }
   function neutralStep() {
     calibrationStep=3; capture=null; dragged=false; latestGyro=null;
@@ -178,6 +177,15 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
   function finishFaces() {
     const selected=calibrationFrame(faces);
     if(!selected){faces={};calibrationStep=0;awaitingUndo=false;promptCalibration();return;}
+    // Some models share an adapter that initially advertises motion for
+    // the whole family. Six calibration turns without a pose still allow play.
+    if(connection.capabilities && (!latestGyro||connection.capabilities.gyroscope===false))motion=false;
+    if(!motion) {
+      frame=selected; correction=[0,0,0,1]; clear(); recenter();
+      calibration='ready'; capture=null;
+      report('Face mapping ready. Drag the view to adjust the camera.');
+      return;
+    }
     if(calibrationKind==='ufr') {
       // Rebase at the visible pose when the face basis changes. Retain the
       // previously saved neutral angle; no gyro pose-edit step is required.
@@ -208,7 +216,8 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
   function startCalibration(kind) {
     if(!connection)return false;
     if(playing){report('Wait for the current turn to finish, then select reset again.');return false;}
-    if(kind!=='full'&&(!frame||!savedNeutral))return false;
+    if(kind==='gyro'&&!motion)return false;
+    if(kind!=='full'&&(!frame||(motion&&!savedNeutral)))return false;
     lastTurn=smoothTarget=null;clear();stopSmoothing();neutral.pause();calibrationKind=kind;
     calibration='pending';calibrationStep=0;awaitingUndo=false;capture=null;dragged=false;
     if(kind!=='gyro')faces={};
@@ -225,7 +234,13 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
     if (token !== generation || mode !== 'bluetooth') return;
     if (e.type === 'DISCONNECT') { void disconnect('Cube disconnected. Select Connect to reconnect.'); return; }
     if (paused || e.capturedAt<acceptFrom) return;
-    if (e.type === 'GYRO') {const sample=ganQuaternion(e.quaternion);if(sample){latestGyro=sample;sensorPacket=e.quaternion;sampleTime=e.capturedAt??now();}
+    if (e.type === 'GYRO') {
+      if(!motion && (calibration==='ready'||connection?.capabilities?.gyroscope===false))return;
+      const sample=e.pose??cubeQuaternion(e.quaternion);
+      if(sample){
+        motion=true;
+        latestGyro=sample;sensorPacket=e.quaternion;sampleTime=e.capturedAt??now();
+      }
       else {
         if(calibration==='ready' && active() && latestGyro && e.velocity)
           pairing.gyro(calibratedSample(latestGyro),e.velocity,false,e.capturedAt);
@@ -337,9 +352,10 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
         });
         if (token !== generation) { await next.disconnect(); return; }
         connection = next; connecting = false; clear();
+        motion=next.capabilities?.gyroscope!==false;
         calibrationKind='full';calibrationStep=0;awaitingUndo=false;calibration = 'pending'; latestGyro = null;
-        subscription = next.events$.subscribe({next:e=>event(e,token), error:()=>void disconnect('Bluetooth stream failed. Reconnect your cube.'), complete:()=>{if(token===generation)void disconnect('Cube disconnected.');}});
-        report(`Connected to ${next.deviceName || 'cube'}. Close the connection panel to calibrate.`);
+        subscription = next.events$.subscribe({next:e=>event(e,token), error:()=>{if(token===generation)void disconnect('Bluetooth stream failed. Reconnect your cube.');}, complete:()=>{if(token===generation)void disconnect('Cube disconnected.');}});
+        report('Smartcube connected. Close the connection panel to calibrate.');
       } catch (error) {
         if (token !== generation) return;
         connecting = false;
@@ -350,7 +366,8 @@ export function createBluetoothCube({connect, cancelConnect, availability, play,
         const hint = error?.name === 'NotFoundError'
           ? ' If no picker appeared, open the app directly in Chrome or Edge and check site Bluetooth permissions and Windows Bluetooth.'
           : '';
-        const message = `Connection failed during ${stage}: ${detail}.${hint}`;
+        const message = error?.name==='Error' && error.message
+          ? error.message : `Connection failed during ${stage}: ${detail}.${hint}`;
         report(message);
         // Diagnose after requestDevice so the picker keeps the click's user activation.
         try {

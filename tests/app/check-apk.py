@@ -26,7 +26,10 @@ def check_variant(package, host, variant):
     binary = package.read(host)
     if b"performanceSample" not in binary or b"hostResidentBytes" not in binary:
         raise ValueError("Native process sampler missing")
-    required = {b"performanceSample", b"DevicesPlugin", b"GanRadio", b"exportFile", b"openBackup",
+    profiles = Path(__file__).resolve().parents[2] / "src-tauri/cube-profiles/smartcubes.json"
+    if package.read("assets/smartcubes.json") != profiles.read_bytes():
+        raise ValueError("Incorrect smartcube profiles")
+    required = {b"performanceSample", b"DevicesPlugin", b"SmartcubeRadio", b"exportFile", b"openBackup",
                 b"android.intent.action.CREATE_DOCUMENT", b"android.intent.action.OPEN_DOCUMENT"}
     for name in package.namelist():
         if re.fullmatch(r"classes\d*\.dex", name):
@@ -44,7 +47,7 @@ def check_variant(package, host, variant):
                  "platform/storage.js", "platform/profile.js", "platform/backup.js", "ui/backup.js", "game/checkpoint.js",
                  "performance/index.html", "performance/probe.js", "performance/runtime.js", "performance/benchmark.js",
                  "ui/performance.js", "platform/quality.js",
-                 "platform/documents.js", "platform/smartcube.js", "platform/gan.js", "vendor/NOTICES.txt",
+                 "platform/documents.js", "platform/smartcube.js", "platform/native-smartcube.js", "input/cube-reports.js", "vendor/NOTICES.txt",
                  "explorer/sessions.js", "explorer/checkpoint.js", "ui/solver-turn-target.js",
                  "explorer/data-worker.js", "explorer/data/manifest.json",
                  "explorer/print-kit/worker.js", "engine/forecast-worker.js"):

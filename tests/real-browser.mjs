@@ -26,7 +26,10 @@ if(typeof window!=='undefined' && !navigator.bluetooth)
 let replayBluetooth=false;
 const replayAdapter=`export const replay=true;
 export async function connectSmartCube(){
-  return {deviceName:'Replay cube',async disconnect(){},events$:{subscribe(observer){
+  const gyroscope=!window.replayTurnsOnly;
+  return {deviceName:'Replay cube',capabilities:{gyroscope,facelets:true},
+    async sendCommand(){window.replayCubeEvent({type:'FACELETS',facelets:[...'URFDLB'].map(f=>f.repeat(9)).join('')});},
+    async disconnect(){},events$:{subscribe(observer){
     window.replayCubeEvent=e=>observer.next(e);
     return {unsubscribe(){delete window.replayCubeEvent;}};
   }}};
@@ -119,12 +122,13 @@ async function checkBluetoothMonitor(){
    })()`);
    console.log('PASS: Bluetooth replay adapter ready');
    await evaluate("document.getElementById('bluetoothConnect').click()");
-   await waitFor(()=>evaluate("typeof window.replayCubeEvent==='function'"),'Bluetooth notifications subscribed');
+   await waitFor(()=>evaluate("typeof window.replayCubeEvent==='function' && document.getElementById('bluetoothMonitorOpen').checkVisibility()"),'motion-capable Bluetooth notifications subscribed');
    await evaluate("document.getElementById('bluetoothMonitorOpen').click()");
    await waitFor(()=>evaluate("!document.getElementById('cubeCalibration').hidden"),'monitor permits on-board calibration');
    await evaluate(`(()=>{
      const panel=document.getElementById('bluetoothMonitor');
      panel.querySelector('details').open=true;
+     replayCubeEvent({type:'GYRO',quaternion:{x:0,y:0,z:0,w:1}});
      for(const face of ['U','F','R'])for(const move of [face,face+"'"])replayCubeEvent({type:'MOVE',move});
      replayCubeEvent({type:'GYRO',quaternion:{x:0,y:0,z:0,w:1}});
    })()`);
@@ -152,8 +156,6 @@ async function checkBluetoothMonitor(){
      replayCubeEvent({type:'GYRO',quaternion:{x:0,y:.6,z:0,w:.8},velocity:{x:0,y:1,z:0}});
    })()`);
    await waitFor(()=>evaluate("document.querySelector('#bluetoothMonitor dd').textContent.includes('y 0.600') && document.querySelector('#bluetoothMonitor canvas').toDataURL()!==window.beforeGyro"),'raw gyro rotates its sphere and updates the reading');
-   await evaluate("replayCubeEvent({type:'DISCONNECT'})");
-   await waitFor(()=>evaluate("document.querySelector('#bluetoothMonitor [data-status]').textContent.includes('waiting for a Bluetooth cube') && document.querySelector('#bluetoothMonitor dd').textContent==='Waiting for gyro'"),'disconnected monitor clears live samples');
    await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});
    const layout=await evaluate(`(async()=>{
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -161,8 +163,28 @@ async function checkBluetoothMonitor(){
      return {left:r.left,right:r.right,width:innerWidth,scroll:p.scrollWidth,client:p.clientWidth,
        overflowing:[...p.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>r.right).map(e=>e.tagName)};
    })()`);
-   assert(layout.left>=0 && layout.right<=layout.width && layout.scroll<=layout.client+1,JSON.stringify(layout));
-   await evaluate("document.querySelector('#bluetoothMonitor [data-close]').click(); const input=document.getElementById('gameInputSource');input.value='manual';input.dispatchEvent(new Event('change'));");
+   assert(layout.client>0 && layout.left>=0 && layout.right<=layout.width && layout.scroll<=layout.client+1,JSON.stringify(layout));
+   await evaluate("replayCubeEvent({type:'DISCONNECT'})");
+   await waitFor(()=>evaluate("document.getElementById('bluetoothMonitor').hidden && document.getElementById('bluetoothMonitorOpen').hidden && !window.replayCubeEvent"),'disconnect closes the monitor and drops the subscription');
+   await evaluate("window.replayTurnsOnly=true;document.getElementById('bluetoothOpen').click()");
+   await waitFor(()=>evaluate("!document.getElementById('bluetoothConnect').disabled"),'turn-only reconnect available');
+   await evaluate("document.getElementById('bluetoothConnect').click()");
+   await waitFor(()=>evaluate("typeof window.replayCubeEvent==='function' && !document.getElementById('bluetoothCalibrate').disabled"),'turn-only Bluetooth notifications subscribed');
+   await evaluate(`(()=>{
+     const $=id=>document.getElementById(id);
+     if(!$('bluetoothSliceWindow').checkVisibility()||['bluetoothWideWindow','bluetoothMonitorOpen','bluetoothNeutralTolerance','bluetoothMac'].some(id=>$(id).checkVisibility()))
+       throw Error('Turn-only settings must offer slices without motion or address fields');
+     $('settingsClose').click();
+   })()`);
+   await waitFor(()=>evaluate("!document.getElementById('cubeCalibration').hidden"),'turn-only calibration starts');
+   await evaluate(`(()=>{
+     const $=id=>document.getElementById(id);
+     for(const face of ['U','F','R'])for(const move of [face,face+"'"])replayCubeEvent({type:'MOVE',move});
+     if(!$('cubeCalibration').hidden||$('bluetoothUfrReset').disabled||!$('bluetoothGyroReset').hidden)
+       throw Error('Turn-only calibration did not finish after R undo');
+     delete window.replayTurnsOnly;
+     $('gameInputSource').value='manual';$('gameInputSource').dispatchEvent(new Event('change'));
+   })()`);
  }finally{replayBluetooth=false;}
 }
 async function checkSettingsDrag(standalone=false){
@@ -425,10 +447,14 @@ try{
    const root=document.querySelector('#settingsDialog');
    document.querySelector('#settingsClose').click();document.querySelector('#bluetoothOpen').click();
    const source=document.querySelector('#gameInputSource');
-   if(source.value!=='bluetooth'||!root.open||!source.checkVisibility()||!['bluetoothConnect','bluetoothDisconnect','bluetoothCalibrate','bluetoothMac'].every(id=>document.getElementById(id).checkVisibility()))throw Error('Bluetooth shortcut must show the Input page and connection controls');
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   if(source.value!=='bluetooth'||!root.open||!source.checkVisibility()||!['bluetoothConnect','bluetoothDisconnect','bluetoothCalibrate','bluetoothShowAll'].every(id=>document.getElementById(id).checkVisibility()))throw Error('Bluetooth shortcut must show the Input page and connection controls');
    const slider=document.querySelector('#bluetoothNeutralTolerance');
-   if(!slider.checkVisibility())throw Error('Neutral correction slider hidden on mobile');
+   if(slider.checkVisibility()||document.querySelector('#bluetoothMac').checkVisibility())throw Error('Unexpected gyro or address options before connection');
+   // The replay module is cached for this document. Reconnect to test live controls.
+   document.querySelector('#bluetoothConnect').click();
+   const deadline=performance.now()+5000;
+   while(!slider.checkVisibility() && performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+   if(!slider.checkVisibility())throw Error('Neutral correction slider hidden for motion cube on mobile');
    const original=slider.value;
    slider.value='17';slider.dispatchEvent(new Event('input'));
    if(document.querySelector('#bluetoothNeutralToleranceValue').textContent!=='17 degrees')throw Error('Neutral correction label did not update');

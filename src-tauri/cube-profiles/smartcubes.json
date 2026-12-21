@@ -1,0 +1,59 @@
+[
+  {
+    "prefixes": ["GAN", "MG", "AiCube"],
+    "service": "00000010-0000-fff7-fff6-fff5fff4fff0",
+    "state": "0000fff6-0000-1000-8000-00805f9b34fb",
+    "command": "0000fff5-0000-1000-8000-00805f9b34fb",
+    "address": true,
+    "writes": [20]
+  },
+  {
+    "prefixes": ["GAN", "MG", "AiCube"],
+    "service": "6e400001-b5a3-f393-e0a9-e50e24dc4179",
+    "state": "28be4cb6-cd67-11e9-a32f-2a2ae2dbcce4",
+    "command": "28be4a4a-cd67-11e9-a32f-2a2ae2dbcce4",
+    "address": true,
+    "writes": [20]
+  },
+  {
+    "prefixes": ["Gi", "Mi Smart Magic Cube", "Hi-"],
+    "service": "0000aadb-0000-1000-8000-00805f9b34fb",
+    "state": "0000aadc-0000-1000-8000-00805f9b34fb",
+    "writes": []
+  },
+  {
+    "prefixes": ["GoCube", "Rubiks"],
+    "requireName": true,
+    "service": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+    "state": "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+    "command": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "writes": [],
+    "single": [50, 51, 56]
+  },
+  {
+    "prefixes": ["^S", "WCU_"],
+    "service": "0783b03e-7735-b5a0-1760-a305d2795cb0",
+    "state": "0783b03e-7735-b5a0-1760-a305d2795cb1",
+    "command": "0783b03e-7735-b5a0-1760-a305d2795cb2",
+    "address": true,
+    "writes": [20]
+  },
+  {
+    "prefixes": ["QY-QYSC", "XMD-TornadoV4-i"],
+    "requireName": true,
+    "service": "0000fff0-0000-1000-8000-00805f9b34fb",
+    "state": "0000fff6-0000-1000-8000-00805f9b34fb",
+    "command": "0000fff6-0000-1000-8000-00805f9b34fb",
+    "address": true,
+    "writes": [16, 32]
+  },
+  {
+    "prefixes": ["MHC"],
+    "requireName": true,
+    "service": "00001000-0000-1000-8000-00805f9b34fb",
+    "state": "00001003-0000-1000-8000-00805f9b34fb",
+    "motion": "00001004-0000-1000-8000-00805f9b34fb",
+    "verifyByTurn": true,
+    "writes": []
+  }
+]

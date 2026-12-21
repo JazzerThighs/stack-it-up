@@ -68,7 +68,7 @@ fn device_features() -> serde_json::Value {
     serde_json::json!({
         "documents": cfg!(any(windows, target_os="macos", target_os="android")),
         "share": cfg!(target_os="android"),
-        "gan": cfg!(any(windows, target_os="android")),
+        "smartcube": cfg!(any(windows, target_os="android")),
     })
 }
 

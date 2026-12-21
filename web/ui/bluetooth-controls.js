@@ -81,10 +81,10 @@ function bindMacHistory($) {
   };
 }
 
-export function bindBluetoothControls({root = document, ...options}) {
+export function bindBluetoothControls({root = document, provider = createCubeProvider(), ...options}) {
   const $ = id => root.getElementById(id);
   const rememberMac = bindMacHistory($);
-  const provider=createCubeProvider();
+  const motionControls=root.querySelectorAll('[data-cube-motion]');
   let current;
   const refresh = () => {
     const {mode, connecting, connected, message} = current;
@@ -94,12 +94,19 @@ export function bindBluetoothControls({root = document, ...options}) {
     $('bluetoothDisconnect').disabled = !connecting && !connected;
     $('packingBluetoothControls').hidden = !connected;
     for(const id of ['packingUfrReset','packingGyroReset','bluetoothUfrReset','bluetoothGyroReset'])$(id).disabled=!connected||current.calibration!=='ready';
+    for(const element of motionControls)element.hidden=!connected||!current.motion;
+    if(!current.motion){
+      $('bluetoothGyroReset').disabled=$('packingGyroReset').disabled=true;
+      if(!$('bluetoothMonitor').hidden)$('bluetoothMonitor').querySelector('[data-close]').click();
+    }
+    if(mode!=='bluetooth'||connected)$('bluetoothAddress').hidden=true;
     $('bluetoothCalibrate').disabled = !connected;
     $('bluetoothStatus').textContent = message;
     $('cubeCalibration').hidden = current.calibration !== 'calibrating';
     $('cubeCalibrationStatus').textContent = message;
     $('calibrationSteps').textContent = current.calibrationKind==='gyro' ? 'Gyro Reset: adjust neutral angle'
       : current.calibrationKind==='ufr' ? 'UFR Reset: U / U′, F / F′, R / R′'
+      : !current.motion ? '1. U / U′   2. F / F′   3. R / R′'
       : '1. U / U′   2. F / F′   3. R / R′   4. Neutral angle';
     $('calibrationRoll').disabled=current.calibrationStep!==3;
     $('calibrationConfirm').hidden=current.calibrationStep!==3;
@@ -125,9 +132,13 @@ export function bindBluetoothControls({root = document, ...options}) {
     availability:provider.availability,
     cancelConnect:provider.cancel,
     connect: async onStatus => {
-      const manualMac = $('bluetoothMac').value.trim();
-      const connection=await provider.connect({onStatus,manualMac,all:$('bluetoothShowAll').checked,root});
-      rememberMac(connection.deviceMAC || manualMac);
+      const input=$('bluetoothMac').value.trim();
+      const manualMac=!$('bluetoothAddress').hidden&&macPattern.test(input)?input:'';
+      $('bluetoothAddress').hidden=true;
+      const onMacRequired=()=>{$('bluetoothAddress').hidden=false;};
+      const connection=await provider.connect({onStatus,manualMac,onMacRequired,all:$('bluetoothShowAll').checked,root});
+      if(manualMac&&connection.deviceMAC===manualMac)rememberMac(manualMac);
+      $('bluetoothMac').value='';
       return connection;
     },
     status: state => {
@@ -182,18 +193,12 @@ export function bindBluetoothControls({root = document, ...options}) {
       await provider.load();
       refresh();
       if(provider.native&&controller.mode==='bluetooth'&&!current.connecting&&!current.connected)
-        $('bluetoothStatus').textContent='GAN 16 ui preview. Select Connect to look for a cube.';
+        $('bluetoothStatus').textContent='Select Connect to look for a smartcube.';
     } catch(error) {
       if(controller.mode==='bluetooth')$('bluetoothStatus').textContent=error.message||'Could not load Bluetooth support.';
     }
   });
-  $('bluetoothConnect').addEventListener('click', () => {
-    const mac = $('bluetoothMac').value.trim();
-    if (mac && !macPattern.test(mac)) {
-      $('bluetoothStatus').textContent = 'Enter a MAC address as AA:BB:CC:DD:EE:FF, or leave it blank for automatic detection.'; return;
-    }
-    void controller.connect();
-  });
+  $('bluetoothConnect').addEventListener('click', () => void controller.connect());
   $('bluetoothDisconnect').addEventListener('click', () => void controller.disconnect());
   $('bluetoothCalibrate').addEventListener('click', () => controller.recalibrate());
   $('solverTurnTarget').addEventListener('click', () => {

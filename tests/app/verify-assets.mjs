@@ -88,7 +88,7 @@ checkHtml(join(release, 'explorer', 'index.html'));
 checkHtml(join(release,'performance','index.html'));
 for (const name of ['boot.js', 'app.js', 'shell/navigation.js', 'shell/screens.js', 'shell/back.js',
   'performance/probe.js','performance/benchmark.js','performance/metrics.js','performance/runtime.js',
-  'ui/performance.js','platform/quality.js','platform/documents.js','platform/smartcube.js','platform/gan.js',
+  'ui/performance.js','platform/quality.js','platform/documents.js','platform/smartcube.js','platform/native-smartcube.js','input/cube-reports.js',
   'ui/game-hud.js', 'platform/launch.js', 'platform/lifecycle.js', 'workers/rpc.js', 'workers/geometry-worker.js',
   'platform/session-store.js', 'free-placement/session.js', 'free-placement/checkpoint.js',
   'platform/storage.js', 'platform/profile.js', 'platform/backup.js', 'ui/backup.js', 'game/checkpoint.js',

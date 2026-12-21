@@ -1,4 +1,4 @@
 [[permission]]
 identifier = "devices"
-description = "Stage bounded exports, use system pickers and known links, and connect to a selected GAN cube."
+description = "Stage bounded exports, use system pickers and known links, and connect to a selected smartcube."
 commands.allow = ["device_features", "begin_file", "append_file", "finish_file", "cancel_file", "open_backup", "open_link", "share_text", "cube_scan", "cube_connect", "cube_write", "cube_close"]

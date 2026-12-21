@@ -15,7 +15,24 @@ Use this matrix for [M8](../../docs/STANDALONE_APP_PLAN.md#m8-broader-bluetooth-
 | Additional turn-only protocol | Pending | Pending | Gyro unavailable by design | Pending |
 | Additional motion-capable protocol | Pending | Pending | Pending | Pending |
 
-Check that a turn-only cube can finish calibration and play without a motion sample. For an unknown device, verify a clear message, no puzzle changes and immediate access to Manual. Record the app build and protocol when known. Leave Bluetooth addresses and personal device names out of reports.
+**20 December 2026, automated M8 checks.** The local packaged frontend replayed the [protocol inventory](../../docs/SMARTCUBE_PROTOCOLS.md) through simulated native calls. The 14 recordings with turns matched 385 moves and 2,515 motion reports, including the original 8 and 271. The controls test passed with a recorded turn-only stream through the picker, address retry, U/F/R, a packing turn, disconnect and reconnect. An old channel could no longer operate the board. These results leave the hardware rows above open.
+
+**21 December 2026, 0.1.11.** The table includes all 17 recordings. Of the 489 turns, 391 have a reference sequence. The remaining 98 have a reference count and a check for valid face notation. The table counts only motion with recorded reference values. One additional startup recording produced 208 motion reports without reference values. The sixth adapter passed synthetic tests of both directions on all six faces, with and without a motion stream, and disconnect during verification. It still needs a real recording.
+
+| Adapter | Recorded sessions | Moves | Matched motion reports |
+| --- | ---: | ---: | ---: |
+| GAN Gen2 and Gen4 | 5 | 128 | 802 |
+| Giiker | 1 | 30 | 0 |
+| GoCube UART | 2 | 70 | 210 |
+| MoYu32 | 7 | 201 | 2,649 |
+| QiYi | 2 | 60 | 214 |
+| MoYu MHC | 0 | Pending | Pending |
+
+**Packaged controls, 0.1.11.** The test harness switched from a turn-only recording to the synthetic stream with motion and back to a stream without motion. It verified the prompts, U/F/R steps, optional grip adjustment, visibility of the motion controls and exactly one packing turn after setup. The separate browser checks could not reach the app. Chrome, Brave and Edge stopped at GPU startup with exit code `-1073741790`.
+
+**Hardware procedure.** For each OS, record the build, protocol, firmware and permission result. Repeat with the original phone cube and a second protocol. Exercise every supported face clockwise and counterclockwise, doubles, slices and supported wide turns. Compare the game, Explorer and each Solver destination. Switch screens and targets during a pending turn. Check Hold and retained positions, manual Free Placement, backgrounding, loss and reconnect. Verify one command per intended turn and no setup turns on any board.
+
+If prompted to check the connection, turn a face and undo it before closing Settings. Confirm that the pair leaves the board untouched. Repeat while disconnecting after the first turn. Check that a turn-only cube can finish calibration and play without a motion sample. For an unknown device, verify a clear message, no puzzle changes and immediate access to Manual. Record the app build and protocol when known. Leave Bluetooth addresses and personal device names out of reports.
 
 ## Explorer and setting IDs in 0.1.10
 
@@ -292,4 +309,4 @@ The [portable game test](#windows-portable-game) confirmed basic use of each mod
 
 For 0.1.7 use the [native checks](#files-and-cube-input-in-017). For browser regression runs, record whether the browser exposes Web Bluetooth. A replay trace tests the input pipeline only.
 
-On a supported test device, pair the cube with the user's consent, calibrate with `U U' F F' R R'` and confirm a neutral pose. Compare a physical turn, gyro update and disconnect with replay. Check reconnect after suspend, then disconnect. Record the model and observed event timing without device addresses. Native transport and background recovery require separate acceptance tests.
+On a supported test device, pair the cube with the user's consent, calibrate with `U U' F F' R R'` and confirm a neutral pose if supported. Compare a physical turn, any available gyro update and disconnect with replay. Check reconnect after suspend, then disconnect. Record the model and observed event timing without device addresses. Native transport and background recovery require separate acceptance tests.

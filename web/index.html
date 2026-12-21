@@ -78,8 +78,8 @@
         <section id="cubeCalibration" hidden aria-label="Smartcube calibration">
           <h2>Align your smartcube</h2>
           <p id="calibrationSteps">U / U&#8242;, F / F&#8242;, R / R&#8242;, then neutral angle.</p>
-          <p>Follow the steps below. Calibration turns never affect the game. During the neutral-angle step, drag either cube to match your natural grip. Shift-drag or enable Roll to adjust roll.</p>
-          <label><input id="calibrationRoll" type="checkbox"> Drag to adjust roll (also available with Shift)</label>
+          <p>Follow the steps below. Calibration turns never affect the game. <span data-cube-motion hidden>During the neutral-angle step, drag either cube to match your natural grip. Shift-drag or enable Roll to adjust roll.</span></p>
+          <label data-cube-motion hidden><input id="calibrationRoll" type="checkbox"> Drag to adjust roll (also available with Shift)</label>
           <p id="cubeCalibrationStatus" role="status" aria-live="polite"></p>
           <button id="calibrationConfirm" type="button" disabled>Confirm alignment</button>
           <button id="calibrationCancel" type="button">Cancel and use manual controls</button>
@@ -132,7 +132,7 @@
                   aria-label="Separate active cube and stack"
                 >
                   Split Stack</button
-                ><button id="toggleFacemaps" type="button" aria-pressed="false" aria-controls="stageFaceMapPanel">Facemaps</button><button id="bluetoothUfrReset" type="button" disabled>UFR Reset</button><button id="bluetoothGyroReset" type="button" disabled>Gyro Reset</button><button id="stageUndo" disabled>↶ Undo</button>
+                ><button id="toggleFacemaps" type="button" aria-pressed="false" aria-controls="stageFaceMapPanel">Facemaps</button><button id="bluetoothUfrReset" type="button" disabled>UFR Reset</button><button data-cube-motion hidden id="bluetoothGyroReset" type="button" disabled>Gyro Reset</button><button id="stageUndo" disabled>↶ Undo</button>
               </div>
 
               <div class="viewport control-viewport" id="controlViewport">
@@ -322,7 +322,7 @@
       >
         <div id="packingBluetoothControls" hidden>
           <button id="packingUfrReset" type="button" disabled>UFR Reset</button>
-          <button id="packingGyroReset" type="button" disabled>Gyro Reset</button>
+          <button data-cube-motion hidden id="packingGyroReset" type="button" disabled>Gyro Reset</button>
           <button id="solverTurnTarget" type="button" aria-pressed="false">Turns: Start Cube</button>
         </div>
         <section id="catalogRecovery" hidden aria-labelledby="catalogTitle">
@@ -799,23 +799,26 @@
 <fieldset id="cubeInputSettings">
 <legend>Input</legend>
 <div class="bluetooth-page">
-<label for="gameInputSource">Cube input</label>
+<label for="gameInputSource">Smartcube input</label>
 <select id="gameInputSource"><option value="manual">Manual</option><option value="bluetooth">Bluetooth</option></select>
 <div id="bluetoothActions" hidden>
 <button id="bluetoothConnect" type="button" disabled>Connect</button>
 <button id="bluetoothDisconnect" type="button" disabled>Disconnect</button>
 <button id="bluetoothCalibrate" type="button" disabled>Calibrate cube</button>
 </div>
-<button id="bluetoothMonitorOpen" type="button" aria-controls="bluetoothMonitor">Open gyro &amp; gesture monitor</button>
+<button data-cube-motion hidden id="bluetoothMonitorOpen" type="button" aria-controls="bluetoothMonitor">Open gyro &amp; gesture monitor</button>
 <p id="bluetoothStatus" role="status" aria-live="polite">Manual controls active.</p>
 <div id="bluetoothOptions" hidden>
 <label><input id="bluetoothShowAll" type="checkbox"> Show all Bluetooth devices (if your cube is missing)</label>
-<label for="bluetoothMac">Cube MAC address (optional)</label>
+<div id="bluetoothAddress" hidden>
+<label for="bluetoothMac">Cube MAC address</label>
 <div id="bluetoothMacField">
 <input id="bluetoothMac" type="text" aria-controls="bluetoothMacHistory" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false" aria-describedby="bluetoothHelp">
 <div id="bluetoothMacHistory" role="group" aria-label="Previously used MAC addresses" hidden></div>
 </div>
-<p id="bluetoothHelp" class="muted">Disconnect your smartcube from other apps, wake it, then select Connect. If your cube is missing, try Show all Bluetooth devices and select your cube. The optional MAC address helps decode data after selection; it does not find a missing device. U/D/F/B/R/L turns play the matching regular game moves; inverse turns stay inverse. Rotation controls both game views. Close this page to calibrate your grip and face mapping. Manual buttons remain available for hold, choices and undo.</p>
+</div>
+<p id="bluetoothHelp" class="muted">Wake your smartcube, disconnect it from other apps and select Connect. If it is missing, try Show all Bluetooth devices. Close this panel to map the top, front and right faces. You can drag the view with a mouse or touch. Hold, choices and undo remain available on screen.</p>
+<div data-cube-motion hidden>
 <label for="bluetoothWideWindow">Wide turn pairing window <output id="bluetoothWideWindowValue" for="bluetoothWideWindow">150 ms</output></label>
 <input id="bluetoothWideWindow" type="range" min="0" max="500" step="10" value="150" aria-describedby="bluetoothWideHelp">
 <button id="bluetoothWideReset" type="button">Reset wide timing</button>
@@ -823,10 +826,12 @@
 <label for="bluetoothWideSensitivity">Wide turn motion sensitivity <output id="bluetoothWideSensitivityValue" for="bluetoothWideSensitivity">3</output></label>
 <input id="bluetoothWideSensitivity" type="range" min="1" max="5" step="1" value="3" aria-describedby="bluetoothWideSensitivityHelp">
 <p id="bluetoothWideSensitivityHelp" class="muted">Raise sensitivity if quick two-layer twists register as ordinary turns. Lower it if ordinary turns register as wide.</p>
+</div>
 <label for="bluetoothSliceWindow">Slice pairing window <output id="bluetoothSliceWindowValue" for="bluetoothSliceWindow">40 ms</output></label>
 <input id="bluetoothSliceWindow" type="range" min="0" max="150" step="5" value="40" aria-describedby="bluetoothSliceHelp">
 <button id="bluetoothSliceReset" type="button">Reset slice timing</button>
-<p id="bluetoothSliceHelp" class="muted">Opposite-face turns in opposite directions become one slice turn when both face reports arrive within this window. Set to 0 to disable. Larger windows add input delay and may combine intentional outer turns. Slice recognition also adjusts the face frame and gyro orientation.</p>
+<p id="bluetoothSliceHelp" class="muted">Opposite-face turns in opposite directions become one slice turn when both face reports arrive within this window. Set to 0 to disable. Larger windows add input delay and may combine intentional outer turns. Slice recognition also adjusts the face mapping.</p>
+<div data-cube-motion hidden>
 <label for="bluetoothGestureTolerance">Slice return angle tolerance <output id="bluetoothGestureToleranceValue" for="bluetoothGestureTolerance">20 degrees</output></label>
 <input id="bluetoothGestureTolerance" type="range" min="1" max="45" step="1" value="20" aria-describedby="bluetoothGestureToleranceHelp">
 <p id="bluetoothGestureToleranceHelp" class="muted">Guides the camera return after a slice. Two timely opposing turns still register a slice at any angle.</p>
@@ -857,6 +862,7 @@
 <label for="bluetoothNeutralSpeed">Neutral correction speed <output id="bluetoothNeutralSpeedValue" for="bluetoothNeutralSpeed">2.5x</output></label>
 <input id="bluetoothNeutralSpeed" type="range" min="0.25" max="20" step="0.25" value="2.5" aria-describedby="bluetoothNeutralSpeedHelp">
 <p id="bluetoothNeutralSpeedHelp" class="muted">How quickly the view settles into its neutral angle once correction starts. Higher values settle faster.</p>
+</div>
 </div>
 </div>
 

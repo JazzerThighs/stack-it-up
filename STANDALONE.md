@@ -15,8 +15,9 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 
 | File | Use |
 | --- | --- |
-| `StackItUp-0.1.10.exe` | Current portable game with independent Explorer appearances and setting IDs. Use the folder containing your existing `StackItUpData`. |
-| `StackItUp-Setup-0.1.10.exe` | Current-user installer. Use a [backup](#backup-and-restore) to transfer portable saves. Setup may download WebView2 if it is missing. |
+| `StackItUp-0.1.11.exe` | Current portable game with automatic smartcube selection, turn-only controls and mirror filtering. Use the folder containing your existing `StackItUpData`. |
+| `StackItUp-Setup-0.1.11.exe` | Current-user installer. Use a [backup](#backup-and-restore) to transfer portable saves. Setup may download WebView2 if it is missing. |
+| `StackItUp-0.1.10.exe` and `StackItUp-Setup-0.1.10.exe` | Previous previews with independent Explorer appearances and setting IDs. |
 | `StackItUp-0.1.9.exe` and `StackItUp-Setup-0.1.9.exe` | Previous portable game and installer with responsive layouts. |
 | `StackItUp-0.1.8.exe` and `StackItUp-Setup-0.1.8.exe` | Earlier portable game and installer with pre-update recovery. |
 | `StackItUp-0.1.7.exe` | Earlier portable game with Save As, a backup picker and experimental smartcube input. Keep it beside your existing `StackItUpData` folder. |
@@ -30,7 +31,7 @@ These unsigned x64 builds require Microsoft Edge WebView2. The portable build is
 | `diagnostics/DeviceChecks.exe` | Run the 0.1.0 device checks in a separate folder, then choose **Open the game**. This debug build uses its own portable profile. |
 | `StackItUp-Setup.exe` | Original 0.1.0 current-user NSIS installer with normal application storage. The installer may need a connection to obtain WebView2 on a machine that lacks it. |
 
-Close earlier copies before launching 0.1.10. The portable, installed and browser profiles are separate. Keep the portable data folder if you move the executable. The cube logo opens the QR dialog with the app version, build ID, local credits and links. See [updating safely](docs/RELEASE.md#updating-a-device).
+Close earlier copies before launching 0.1.11. The portable, installed and browser profiles are separate. Keep the portable data folder if you move the executable. The cube logo opens the QR dialog with the app version, build ID, local credits and links. See [updating safely](docs/RELEASE.md#updating-a-device).
 
 ## Device performance
 
@@ -53,7 +54,7 @@ Version 0.1.7 adds Windows Save As and Android's system document picker. Open **
 
 Save a performance report or backup as JSON through the same picker. On Android, use **Share…** for a game state or a packing reference. Copyable text stays available. The two QR links and optional mechanism schematic open the system browser. These links need connectivity. All model generation, assembly instructions and game logic work offline.
 
-**Cube input** starts in Manual. On the [Bluetooth panel](docs/BLUETOOTH.md), select **Connect** to start discovery. The Windows and Android previews currently support one protocol. A player [connected a physical cube on Android](tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility). Physical calibration, permission handling and reconnect still need [device checks](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017). A Mac build and Core Bluetooth support are pending. iPhone support is scheduled later.
+**Smartcube input** starts in Manual. On the [Bluetooth panel](docs/BLUETOOTH.md), select **Connect** to start discovery. The [0.1.11 smartcube update](docs/SMARTCUBE_PROTOCOLS.md) adds turn-only play and automatic adapter selection to Windows and Android. Earlier preview packages use one service. A player [connected a physical cube on Android](tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility). Physical calibration, permission handling and reconnect still need [device checks](tests/app/DEVICE_CHECKS.md#files-and-cube-input-in-017). A Mac build and Core Bluetooth support are pending. iPhone support is scheduled later.
 
 ## Backup and restore
 
@@ -130,7 +131,7 @@ The [desktop builder](tools/desktop-preview.py) can request an app bundle on the
 
 ### Update the phone preview
 
-For the [0.1.10 upgrade](tests/app/DEVICE_CHECKS.md#explorer-and-setting-ids-in-0110), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The sibling folders `android-0.1.0/` through `android-0.1.9/` preserve previous builds. They contain no player saves.
+For the [0.1.11 upgrade](tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The sibling folders `android-0.1.0/` through `android-0.1.10/` preserve previous builds. They contain no player saves.
 
 ### Build the two previews
 
@@ -160,7 +161,26 @@ With Actions enabled, select **Android arm64 preview**, then **Run workflow** an
 
 The [APK check](tests/app/check-apk.py) verifies the ZIP contents, Android manifest, bytecode and arm64 native host. The job also verifies each debug signature, rejects identical output files and records SHA-256 hashes. A successful run retains the `stack-it-up-android-arm64-debug` artifact for seven days with `StackItUp-arm64-debug.apk`, `DeviceChecks-arm64-debug.apk`, `SHA256SUMS`, `native-notices.txt` and `release.json`. Both variants use the same job's debug key. A later job may use a different key. Keep preview installs separate from any data you need to preserve.
 
-The local `win-android-app` branch tracks `origin/win-android-app`. The 0.1.10 builds below were produced locally. An Actions run would use the selected branch on the remote.
+The local `win-android-app` branch tracks `origin/win-android-app`. The previews below were produced locally. An Actions run would use the selected branch on the remote.
+
+## Build record for 21 December 2026
+
+### Smartcube input in 0.1.11
+
+Choose **Connect** in [Bluetooth settings](docs/BLUETOOTH.md). The picker uses device names and the connection checks available services. If prompted, turn a face and undo it before starting U/F/R calibration. Cameras on turn-only cubes stay under touch and mouse control. The [adapter inventory](docs/SMARTCUBE_PROTOCOLS.md) records coverage and remaining hardware checks. This preview also includes the [mirror filters](docs/EXPLORER.md).
+
+The unsigned Windows x64 portable game and installer passed the embedded asset, icon and payload checks. All 100 post-build commands in the main suite and the separate Explode check passed, including 4,488 engine snapshots. The app and input suites, 14 native tests and nine packaging tests passed. Chrome, Brave and Edge exited during GPU initialization before the separate browser suite could load the app. The [replay results](tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility) cover all 17 recordings and a separate synthetic multi-channel stream. Physical Bluetooth checks, upgrades and hardware rendering remain open.
+
+All four packages embed frontend `ca2dee9a85394151`. The Android arm64 debug APKs use version code 1011 and the same signing certificate as 0.1.10. The builder verified both launch pages, the seven-service endpoint list, catalog, alignment and signature. The previous pair and manifest are preserved in `src-tauri/target/preview/android-0.1.10/`.
+
+The restricted build environment could not enumerate a parent directory or connect to local build workers. A temporary esbuild resolver read the pinned dependencies from this checkout. Temporary Gradle settings compiled the generated Java constants in-process and checked the Tauri CLI's freshly built Android library directly before packaging. The repository's normal package verification ran on both platforms. These local settings are absent from the checkout's build scripts.
+
+```text
+8834e02c2cdeb69b9f5dd7141181d37428c6e973da12c216d5d06ff0c1463257  StackItUp-0.1.11.exe
+51f4895f13867974e9380364d4abc264031d6d19fa773c69a081dc7730980004  StackItUp-Setup-0.1.11.exe
+4fb934746e8951823d6a66d8e155ecd7b055aedde05cc55af2935962fcc25485  DeviceChecks-arm64-debug.apk
+e65b129de0b99a46be737202408966b71fa9308f695ca7d7b3a1e8a692de9adf  StackItUp-arm64-debug.apk
+```
 
 ## Build record for 18 December 2026
 

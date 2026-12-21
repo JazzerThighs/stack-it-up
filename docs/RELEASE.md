@@ -1,6 +1,6 @@
 # Stack It Up preview builds and recovery
 
-Use this guide with [standalone setup](../STANDALONE.md) and the [device checklist](../tests/app/DEVICE_CHECKS.md#upgrade-and-recovery-in-018). The local 0.1.10 packages are test builds. No app store or public release is configured.
+Use this guide with [standalone setup](../STANDALONE.md) and the [device checklist](../tests/app/DEVICE_CHECKS.md#upgrade-and-recovery-in-018). The local packages are test builds. No app store or public release is configured.
 
 ## Updating a device
 
@@ -8,13 +8,13 @@ Use this guide with [standalone setup](../STANDALONE.md) and the [device checkli
 
 | Target | Update | Current limits |
 | --- | --- | --- |
-| Windows x64 portable | Keep `StackItUp-0.1.10.exe` beside the same writable `StackItUpData` folder. Copy that whole folder elsewhere while the app is closed. | Unsigned. Requires an installed WebView2 runtime. |
-| Windows x64 installed | Run `StackItUp-Setup-0.1.10.exe` under the same Windows account as the previous installation. | Unsigned, current user only. The normal setup can download WebView2 when it is missing. An installed profile is separate from portable storage. Transfer it using the JSON file. |
-| Android arm64 | Install `android/StackItUp-arm64-debug.apk` over the local preview. With an authorized test device, the equivalent is `adb install -r src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. | Debug signed. The local 0.1.7 through 0.1.10 certificates match. If Android refuses the update, keep the app and data intact. Check the installed version and signer. A CI build can have a different key. |
+| Windows x64 portable | Keep `StackItUp-0.1.11.exe` beside the same writable `StackItUpData` folder. Copy that whole folder elsewhere while the app is closed. | Unsigned. Requires an installed WebView2 runtime. |
+| Windows x64 installed | Run `StackItUp-Setup-0.1.11.exe` under the same Windows account as the previous installation. | Unsigned, current user only. The normal setup can download WebView2 when it is missing. An installed profile is separate from portable storage. Transfer it using the JSON file. |
+| Android arm64 | Install `android/StackItUp-arm64-debug.apk` over the local preview. With an authorized test device, the equivalent is `adb install -r src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. | Debug signed. The local 0.1.7 through 0.1.11 certificates match. If Android refuses the update, keep the app and data intact. Check the installed version and signer. A CI build can have a different key. |
 | macOS | A build on a Mac produces a ZIP for the host CPU. Use the same account and bundle identifier for an update. | First build and device check pending. No distribution signature, notarization or declared OS support yet. |
 | iOS | Planned later. | No test build. |
 
-Use **Stack It Up** for ordinary play. The Device Checks APK shares its Android app identity, so installing one replaces the other. On the first offline launch, tap the cube beside the title to see the app version and frontend build. Check the last screen, Hold and queue in both games, Family Explorer and both Solver endpoints. See the [record for this build](../STANDALONE.md#explorer-and-setting-ids-in-0110).
+Use **Stack It Up** for ordinary play. The Device Checks APK shares its Android app identity, so installing one replaces the other. On the first offline launch, tap the cube beside the title to see the app version and frontend build. Check the last screen, Hold and queue in both games, Family Explorer and both Solver endpoints. See the [record for this build](../STANDALONE.md#smartcube-input-in-0111).
 
 ## Recovering a position
 
@@ -48,7 +48,7 @@ For each build the manifest records the target, application ID, version, fronten
 
 ```powershell
 python tests/app/test_packages.py
-python tools/preview.py src-tauri/target/preview/StackItUp-0.1.10-windows-x64.json
+python tools/preview.py src-tauri/target/preview/StackItUp-0.1.11-windows-x64.json
 python tools/preview.py src-tauri/target/preview/android/release.json
 ```
 
