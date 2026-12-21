@@ -498,7 +498,9 @@ fn load(source: &std::path::Path, mode: &str) -> Result<(Database, String, Strin
             continue;
         }
         let f: Vec<_> = line.split_whitespace().collect();
-        if f.len() != 14 {
+        // The annotated catalog appends a mirror reference. Both rows remain
+        // independent rivals, just as in the original 14-field source.
+        if f.len() != 14 && !(f.len() == 15 && f[14].starts_with("mirror=")) {
             return Err(format!("Unexpected packing row: {}", f[0]).into());
         }
         let id = f[0][5..].parse()?;

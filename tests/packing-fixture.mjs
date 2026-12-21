@@ -12,7 +12,7 @@ export const official=(await store.lookup(store.officialFamily,OFFICIAL_MASKS))[
 export const officialReference={...official,masks:OFFICIAL_MASKS,extras:0x803000,identities:[...'JZLSOT']};
 store.filter({surfaceOnly:true,allSurfaceIdentities:true,spatial:'none'});
 const groups=new Map();
-for(const id of store.selected){const family=store.index.getUint16((id-1)*20,true);if(!groups.has(family))groups.set(family,[]);if(groups.get(family).length<12)groups.get(family).push(id);}
+for(const id of store.selected){const family=store.index.getUint16((id-1)*manifest.indexStride,true);if(!groups.has(family))groups.set(family,[]);if(groups.get(family).length<12)groups.get(family).push(id);}
 export const packings=[];
 for(const ids of groups.values())for(const id of ids)packings.push(await store.record(id));
 if(!packings.some(p=>p.lineNumber===official.lineNumber))packings.push(official);

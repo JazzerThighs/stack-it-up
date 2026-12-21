@@ -511,6 +511,9 @@ export function createStartupDefaults() {
       "datasetSelect": "spatial", // SID 10047: explorer.datasetSelect
       // Use "" for all piece mixes, or an exact bag string offered by the catalog (e.g. "JLOSTZ").
       "familyBag": "", // SID 10048: explorer.familyBag
+      // "" includes both sides of every mirror pair and the self-symmetric rows.
+      // "self" = Self-symmetric. "nonself" = Non-self-symmetric.
+      "symmetry": "", // SID 10126: explorer.symmetry
       // Available values:
       // "" = Any.
       // "none" = Planar only.

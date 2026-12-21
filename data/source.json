@@ -2,7 +2,7 @@
   "version": 1,
   "dataset": "tetracubes-v2",
   "archive": "results.7z",
-  "sha256": "899b0f965c60c06279d2b92ecefc6cf2410f9211a4ba3e8b143d3f35ed0de6e4",
+  "sha256": "c664e5607f886533a2e589f72160bafc9cba079c2a5cd09cfe8d21399e7d25e5",
   "files": [
     "families.csv",
     "membership.csv",
@@ -11,5 +11,7 @@
     "schema.json"
   ],
   "packingCount": 1871891,
-  "familyCount": 2605
+  "familyCount": 2605,
+  "originalArchiveSha256": "899b0f965c60c06279d2b92ecefc6cf2410f9211a4ba3e8b143d3f35ed0de6e4",
+  "selfSymmetricCount": 397
 }

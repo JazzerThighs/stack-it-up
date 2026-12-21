@@ -12,7 +12,7 @@ async function init() {
     const index=name==='index.bin.gz';
     return loadPackingAsset(new URL(name,base),asset,event=>report({
       ...event,asset:index?'index':'family',name,
-      ...(index&&event.phase==='decode'?{packings:Math.floor(event.loaded/20),packingTotal:manifest.count}:{})
+      ...(index&&event.phase==='decode'?{packings:Math.floor(event.loaded/manifest.indexStride),packingTotal:manifest.count}:{})
     }));
   };
   const index=await load('index.bin.gz');

@@ -105,7 +105,8 @@ assert.equal(manifest.dataset, source.dataset);
 assert.equal(manifest.sourceSha256, source.sha256);
 assert.equal(manifest.count, source.packingCount);
 assert.equal(manifest.families.length, source.familyCount);
-assert.equal(manifest.indexStride, 20);
+assert.equal(manifest.format, 2);
+assert.equal(manifest.indexStride, 24);
 assert.equal(manifest.recordStride, 16);
 const expected = new Map([['index.bin.gz', source.packingCount * manifest.indexStride]]);
 for (const family of manifest.families) {

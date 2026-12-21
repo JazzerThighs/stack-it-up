@@ -18,6 +18,7 @@ export function validateFilters(info){
     return f&&flags.every(id=>typeof f[id]==='boolean')&&typeof f.inspect==='boolean'&&
       ['extraEdges','extraCorners','extraCenters'].every(id=>['any','yes','no'].includes(f[id]))&&
       (f.family===0||families.has(f.family))&&(f.bag===''||info.bags.includes(f.bag))&&
+      (f.symmetry===undefined||['','self','nonself'].includes(f.symmetry))&&
       ['spatial','classic'].includes(f.collection)&&(f.collection!=='classic'||f.spatial==='none')&&
       ['','none','mixed','only'].includes(f.spatial)&&['','none','any','surface','core'].includes(f.planar)&&
       ['','O','T','JL','SZ','B','D','F'].includes(f.coreType)&&

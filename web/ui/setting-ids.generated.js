@@ -303,6 +303,7 @@ export const settingIds=Object.freeze({
   "explorer.countMaxInventory1core3centersBranchT": 10123,
   "explorer.countMinInventory1core3centersBranchB": 10124,
   "explorer.countMaxInventory1core3centersBranchB": 10125,
+  "explorer.symmetry": 10126,
   "freePlacement.gravity": 11001,
   "freePlacement.timing": 11002,
   "freePlacement.randomizer": 11003,

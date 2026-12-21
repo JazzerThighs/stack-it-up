@@ -239,6 +239,7 @@
     "countMaxCorePieces": "1",
     "datasetSelect": "spatial",
     "familyBag": "",
+    "symmetry": "",
     "spatialComposition": "",
     "planarSpanning": "",
     "corePieceType": "",

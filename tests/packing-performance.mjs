@@ -9,11 +9,12 @@ let loads=0;
 const store=new PackingStore(manifest,gunzipSync(readFileSync(new URL('index.bin.gz',base))),async n=>{loads++;return gunzipSync(readFileSync(new URL(n,base)));});
 const counts=['O','T','JL','SZ','B','D','F'].map(type=>({type,min:0,max:6}));
 const report={};
-for(const [name,filters]of Object.entries({default:{counts},branch:{counts:[{type:'B',min:1,max:3}]},core:{coreType:'F'}})) {
+for(const [name,filters]of Object.entries({default:{counts},branch:{counts:[{type:'B',min:1,max:3}]},core:{coreType:'F'},self:{symmetry:'self'},nonself:{symmetry:'nonself'}})) {
   const start=performance.now();store.filter(filters);report[name]={ms:performance.now()-start,count:store.selected.length};
   assert.equal(store.selected.buffer,store.selectionBuffer.buffer,'filtering reuses a single typed selection buffer');
 }
 assert.equal(report.default.count,1871891);assert.equal(report.branch.count,757338);assert.equal(report.core.count,479643);
+assert.equal(report.self.count,397);assert.equal(report.nonself.count,1871494);
 assert.equal(loads,0,'filters never load full packing records');
 // Check combined optimized predicates against a separate row-based oracle.
 for(const filters of [
@@ -23,7 +24,7 @@ for(const filters of [
 ]) {
   store.filter(filters);const selected=new Uint8Array(manifest.count);for(const id of store.selected)selected[id-1]=1;
   for(let i=0;i<manifest.count;i+=97) {
-    const at=i*20,ids=Array.from({length:6},(_,j)=>String.fromCharCode(store.index.getUint8(at+10+j)).toUpperCase());
+    const at=i*manifest.indexStride,ids=Array.from({length:6},(_,j)=>String.fromCharCode(store.index.getUint8(at+10+j)).toUpperCase());
     const core=store.index.getUint8(at+6),extra=store.index.getUint8(at+8);
     const matches=(id,type)=>type.includes(id);
     let expected=filters.counts.every(({type,min,max})=>{const n=ids.filter(id=>matches(id,type)).length;return n>=min&&n<=max;});

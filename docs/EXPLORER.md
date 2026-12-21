@@ -31,6 +31,10 @@ The app checks the saved lines against the local catalog and can use the previou
 
 **Choose packing** opens the family selector, source-line jump, step controls, presets and filters. Use Previous, Random and Next to load results. **Stay in this family** narrows browsing to the selected family. A direct source-line jump validates the record and clears ordinary filters. A family lock still restricts destinations.
 
+Under **Find a packing**, **Mirror symmetry** defaults to **All packings**. **Self-symmetric** selects the 397 packings that match their reflection after rotating the cube and allowing the six pieces to exchange names. The three extras must still line up. **Non-self-symmetric** selects all 1,871,494 lines with a distinct mirror. Both sides remain available to the J, L, S and Z filters. Each screen remembers its own selection.
+
+Below **Source line**, the picker identifies the selected line as self-symmetric or shows its partner's line and family. For example, line 50152 mirrors line 1469619 in family 562. Some mirrors belong to a different family, so the Solver may only be able to compare them. With **Inspect current cube when filters change** enabled, use **Random**, **Previous** or **Next** to load a matching line after changing filters.
+
 Use the original source line when returning to a record. The current position in a filtered list changes as you edit filters. On the standalone catalog Target, expand **Packing details → Packing code**. **Copy packing code** records dataset, version, line and code. It describes the catalog record. It does not serialize your intervening turns or appearance settings.
 
 | Filter | What is counted |

@@ -12,7 +12,8 @@ const maskKey=masks=>masks.slice().sort((a,b)=>a-b).join(',');
 export class PackingStore {
   constructor(manifest,index,loadAsset,report=()=>{}) {
     this.report=report;
-    if(manifest.format!==1||index.byteLength!==manifest.count*20)throw Error('Invalid packing index');
+    if(manifest.format!==2||manifest.indexStride!==24||manifest.recordStride!==16||
+       index.byteLength!==manifest.count*manifest.indexStride)throw Error('Invalid packing index');
     this.manifest=manifest;this.index=new DataView(index.buffer,index.byteOffset,index.byteLength);
     this.loadAsset=loadAsset;this.cache=new Map();this.cacheBytes=0;this.selectionBuffer=new Uint32Array(manifest.count);this.selected=this.selectionBuffer.subarray(0,0);
     this.familyMap=new Map(manifest.families.map(f=>[f.id,f]));
@@ -34,11 +35,14 @@ export class PackingStore {
     this.report({phase:"cache",loaded:count,total:count,family:+id,cacheBytes:this.cacheBytes});return entry;
   }
   decode(id,view,offset) {
-    const at=(id-1)*20,m=this.manifest,indices=Array.from({length:6},(_,i)=>view.getUint16(offset+4+i*2,true));
+    const m=this.manifest,at=(id-1)*m.indexStride,indices=Array.from({length:6},(_,i)=>view.getUint16(offset+4+i*2,true));
     if(indices.some(i=>!m.catalog[i]))throw Error('Invalid catalog entry');
     const ps=indices.map(i=>m.catalog[i]),masks=ps.map(p=>p.mask),extras=FULL^masks.reduce((a,b)=>a|b,0),flags=this.index.getUint8(at+4);
     const identities=ps.map(p=>p.identity),scores=ps.map(p=>p.score).join('');
+    const mirrorTwinLine=this.index.getUint32(at+20,true)||null;
     return {dataset:m.dataset,version:m.version,lineNumber:id,masks,extras,identities,flags,
+      selfSymmetric:mirrorTwinLine===null,mirrorTwinLine,
+      mirrorFamilyId:mirrorTwinLine===null?null:this.index.getUint16((mirrorTwinLine-1)*m.indexStride,true),
       familyId:this.index.getUint16(at,true),bag:m.bags[this.index.getUint16(at+2,true)],
       surfaceOnly:!!(flags&1),allSurfaceIdentities:!!(flags&2),oneOfEach:!!(flags&4),
       spatialBits:this.index.getUint8(at+5),coreBits:this.index.getUint8(at+6),nonfaceboundPlanarBits:this.index.getUint8(at+7),
@@ -47,7 +51,7 @@ export class PackingStore {
   }
   async record(id) {
     if(!Number.isSafeInteger(+id)||id<1||id>this.manifest.count)throw Error('Source line not found');
-    const at=(id-1)*20,family=this.index.getUint16(at,true),offset=this.index.getUint32(at+16,true)*16;
+    const at=(id-1)*this.manifest.indexStride,family=this.index.getUint16(at,true),offset=this.index.getUint32(at+16,true)*16;
     const {view}=await this.family(family);
     if(view.getUint32(offset,true)!==+id)throw Error('Index/family disagreement');
     return this.decode(+id,view,offset);
@@ -55,7 +59,9 @@ export class PackingStore {
   filter(filters={}) {
     const key=JSON.stringify(filters);if(key===this.queryKey)return;
     const output=this.selectionBuffer,counts=new Uint32Array(this.manifest.families.length+1);
-    const v=this.index;let n=0;
+    const v=this.index,stride=this.manifest.indexStride;let n=0;
+    const symmetry=filters.symmetry||'';
+    if(!['','self','nonself'].includes(symmetry))throw Error('Invalid mirror symmetry filter');
     const bag=filters.bag?this.manifest.bags.indexOf(filters.bag):-1;
     // Compile composition predicates once per identity bag, never per packing.
     const constrained=(filters.counts||[]).filter(c=>c.min>0||c.max<(countLimits[c.type]??6));
@@ -80,7 +86,9 @@ export class PackingStore {
     }
     for(let i=0;i<this.manifest.count;i++) {
       if(i%32768===0)this.report({phase:"filter",loaded:i,total:this.manifest.count});
-      const a=i*20,f=v.getUint16(a,true),flags=v.getUint8(a+4),sp=v.getUint8(a+5),core=v.getUint8(a+6),span=v.getUint8(a+7);
+      const a=i*stride;
+      if(symmetry&&(v.getUint32(a+20,true)===0)!==(symmetry==='self'))continue;
+      const f=v.getUint16(a,true),flags=v.getUint8(a+4),sp=v.getUint8(a+5),core=v.getUint8(a+6),span=v.getUint8(a+7);
       if(allowedFamilies&&!allowedFamilies[f])continue;
       if(filters.surfaceOnly&&!(flags&1)||filters.nonSurfaceOnly&&(flags&1)||filters.allSurfaceIdentities&&!(flags&2)||filters.oneOfEach&&!(flags&4))continue;
       if(filters.officialOnly&&f!==this.officialFamily)continue;
@@ -125,7 +133,7 @@ export class PackingStore {
     const family=eligible[Math.floor(Math.random()*eligible.length)],count=this.familyCounts[family];
     const a=Math.floor(Math.random()*count),b=(a+1+Math.floor(Math.random()*(count-1)))%count;
     let position=0,first,second;
-    for(const id of this.selected)if(this.index.getUint16((id-1)*20,true)===family) {
+    for(const id of this.selected)if(this.index.getUint16((id-1)*this.manifest.indexStride,true)===family) {
       if(position===a)first=id;if(position===b)second=id;
       if(first&&second)break;position++;
     }

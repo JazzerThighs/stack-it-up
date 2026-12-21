@@ -21,6 +21,8 @@ The absolute paths in `run.source` and `results_file` describe the machine that 
 
 Use [the development setup](../../docs/DEVELOPMENT.md) for the current archive and 7-Zip. A build normally populates `.packing-cache/`. If no extraction exists, run `node tools/build-packing-data.mjs`. The analyzer selects the directory by the [archive checksum](../../data/source.json) prefix and checks the configured row count. For a different universe, pass `--source PATH` to a directory containing `piece_catalog.csv` and `refined_families.txt`. The loader checks masks, overlaps, extras, source-ID uniqueness and rotation closure. It works offline once Cargo dependencies and the data are present.
 
+The analyzer accepts both the original rows and rows with a trailing `mirror=` field. Both sides of a mirror pair remain independent candidates. To resume a job started before the annotation, pass its original extraction directory to `--source`. The annotated archive has a different cache path and input fingerprint.
+
 Use a fresh output path for an experiment. These examples keep large files outside the checkout so they stay out of portable archives. For a long job use a durable location with sufficient free space.
 
 ```powershell

@@ -32,14 +32,19 @@ if(!await exists(path.join(built,'manifest.json'))) {
     return lines.map(line=>Object.fromEntries(line.split(',').map((v,i)=>[header[i],v])));
   };
   const schema=JSON.parse(await readFile(path.join(raw,'schema.json'),'utf8'));
-  if(schema.version!==2)throw Error('Unsupported metadata schema');
+  if(schema.version!==2||!schema.mirror_line)throw Error('Unsupported metadata schema');
+  const reference=JSON.parse(await readFile(path.join(root,'data/self-symmetric-packings.json'),'utf8'));
+  const selfLines=new Set(reference.packings.map(p=>p.lineNumber));
+  if(reference.dataset!==source.dataset||reference.originalArchiveSha256!==source.originalArchiveSha256||
+     selfLines.size!==source.selfSymmetricCount||selfLines.size!==reference.count)throw Error('Wrong self-symmetry reference');
   const catalog=(await csv('piece_catalog.csv')).map(p=>({...p,mask:parseInt(p.mask,16)}));
   const byMask=new Map(catalog.map((p,i)=>[p.mask,i]));
   if(catalog.length!==580)throw Error('Incomplete piece catalog');
   const families=(await csv('families.csv')).map(f=>({...f,id:+f.family_id,count:+f.members}));
   const familyMap=new Map(families.map(f=>[f.id,f]));
   if(families.length!==source.familyCount)throw Error('Wrong family count');
-  const index=Buffer.alloc(source.packingCount*20),records=new Uint16Array(source.packingCount*6);
+  const indexStride=24;
+  const index=Buffer.alloc(source.packingCount*indexStride),records=new Uint16Array(source.packingCount*6);
   const seen=new Uint8Array(source.packingCount),memberSeen=new Uint8Array(source.packingCount);
   const members=new Map(families.map(f=>[f.id,[]])),bags=[],bagIds=new Map();
   const bagID=bag=>{if(!bagIds.has(bag)){bagIds.set(bag,bags.length);bags.push(bag);}return bagIds.get(bag);};
@@ -51,7 +56,10 @@ if(!await exists(path.join(built,'manifest.json'))) {
     }
     if(!line.trimStart().startsWith('line='))continue;
     const f=line.trim().split(/\s+/),id=+f[0].slice(5),i=id-1;
-    if(!family||i<0||i>=seen.length||seen[i]++||f.length!==14)throw Error(`Bad member ${id}`);
+    if(!family||!Number.isInteger(i)||i<0||i>=seen.length||seen[i]++||f.length!==15)throw Error(`Bad member ${id}`);
+    const mirror=f[14]==='mirror=self'?0:Number(f[14].slice(7));
+    if(!Number.isInteger(mirror)||mirror<0||mirror>source.packingCount||mirror===id||
+       f[14]!==`mirror=${mirror||'self'}`||(mirror===0)!==selfLines.has(id))throw Error(`Bad mirror at ${id}`);
     const masks=f.slice(3,9).map(x=>parseInt(x,16));let occupied=0;
     const pieces=masks.map((m,j)=>{
       if((m&occupied)||!byMask.has(m))throw Error(`Invalid masks at ${id}`);
@@ -63,7 +71,7 @@ if(!await exists(path.join(built,'manifest.json'))) {
     const flags=Number(!!(extras&(1<<13)))|(+facebound<<1)|(+([...identities].sort().join('')==='JLOSTZ')<<2);
     if(extras!==(((1<<27)-1)^occupied))throw Error(`Bad extras at ${id}`);
     if(f[1]!==`identities=${identities}`||f[2]!==`scores=${scores}`||f[10]!==flags.toString(16)||f[11]!==identities||f[12]!==scores||f[13]!==score)throw Error(`Metadata mismatch at ${id}`);
-    const at=i*20;index.writeUInt16LE(family,at);index.writeUInt16LE(bagID([...identities].sort().join('')),at+2);index[at+4]=flags;
+    const at=i*indexStride;index.writeUInt16LE(family,at);index.writeUInt16LE(bagID([...identities].sort().join('')),at+2);index[at+4]=flags;
     for(let j=0;j<6;j++) {
       if(pieces[j].spatial==='1')index[at+5]|=1<<j;
       if(pieces[j].core==='1')index[at+6]|=1<<j;
@@ -73,15 +81,19 @@ if(!await exists(path.join(built,'manifest.json'))) {
     const cells=Array.from({length:27},(_,j)=>j).filter(j=>extras&(1<<j)).map(j=>[Math.floor(j/9),Math.floor(j/3)%3,j%3]);
     for(const p of cells)index[at+8]|=1<<p.filter(v=>v!==1).length;
     index[at+9]=extraShapeFlags(extras);
-    index.writeUInt32LE(members.get(family).length,at+16);members.get(family).push(id);total++;
+    index.writeUInt32LE(members.get(family).length,at+16);
+    index.writeUInt32LE(mirror,at+20);
+    members.get(family).push(id);total++;
   }
   if(total!==source.packingCount||seen.some(n=>n!==1))throw Error('Missing packing rows');
   let header;
   for await(const line of createInterface({input:createReadStream(path.join(raw,'membership.csv')),crlfDelay:Infinity})) {
     const f=line.split(',');if(!header){header=Object.fromEntries(f.map((v,i)=>[v,i]));continue;}
-    const id=+f[header.source_line],i=id-1,at=i*20;
-    if(i<0||i>=seen.length||memberSeen[i]++)throw Error('Invalid membership ID');
-    const expected={family_id:index.readUInt16LE(at),flags:index[at+4],identities:index.toString('ascii',at+10,at+16),spatial_piece_bits:index[at+5],core_piece_bits:index[at+6],nonfacebound_planar_piece_bits:index[at+7]};
+    const id=+f[header.source_line],i=id-1,at=i*indexStride;
+    if(!Number.isInteger(i)||i<0||i>=seen.length||memberSeen[i]++)throw Error('Invalid membership ID');
+    const mirror=index.readUInt32LE(at+20);
+    if(mirror&&index.readUInt32LE((mirror-1)*indexStride+20)!==id)throw Error(`Nonreciprocal mirror at ${id}`);
+    const expected={family_id:index.readUInt16LE(at),flags:index[at+4],identities:index.toString('ascii',at+10,at+16),spatial_piece_bits:index[at+5],core_piece_bits:index[at+6],nonfacebound_planar_piece_bits:index[at+7],mirror_line:mirror||'self'};
     for(const [k,v]of Object.entries(expected))if(String(v)!==f[header[k]])throw Error(`Membership disagreement: ${id} ${k}`);
   }
   if(memberSeen.some(n=>n!==1))throw Error('Missing membership rows');
@@ -97,7 +109,7 @@ if(!await exists(path.join(built,'manifest.json'))) {
     ids.forEach((id,j)=>{bytes.writeUInt32LE(id,j*16);for(let k=0;k<6;k++)bytes.writeUInt16LE(records[(id-1)*6+k],j*16+4+k*2);});
     await save(`family-${f.id}.bin.gz`,bytes);
   }
-  const manifest={format:1,extraShapeFlags:1,dataset:'tetracubes-v2',version,sourceSha256:source.sha256,count:total,indexStride:20,recordStride:16,catalog,bags,families,schema,assets};
+  const manifest={format:2,extraShapeFlags:1,dataset:source.dataset,version,sourceSha256:source.sha256,count:total,indexStride,recordStride:16,catalog,bags,families,schema,assets};
   await writeFile(path.join(built,'manifest.json'),JSON.stringify(manifest));
   console.log(`Converted ${total} packings in ${families.length} families`);
 }

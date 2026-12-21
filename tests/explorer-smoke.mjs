@@ -454,9 +454,29 @@ assert.equal($('spatialComposition').disabled,false);
 assert.match($('status').textContent,/1,871,891 matching/);
 console.log('PASS: collection switching uses the same database, with planar-only filtering and no ungrouped option.');
 
+$('symmetry').value='self';
+await $('symmetry').listeners.change();
+assert.match($('status').textContent,/^397 matching/);
+await $('random').onclick();
+assert.equal(spatial.current.selfSymmetric,true);
+assert.equal($('packingMirror').textContent,`Line ${spatial.current.lineNumber} is self-symmetric.`);
+$('symmetry').value='nonself';
+await $('symmetry').listeners.change();
+assert.match($('status').textContent,/^1,871,494 matching/);
+await $('next').onclick();
+assert.equal(spatial.current.selfSymmetric,false);
+assert($('packingMirror').textContent.includes('mirrors line '+spatial.current.mirrorTwinLine));
+await $('resetPackingFilters').onclick();
+assert.equal($('symmetry').value,'');
+assert.match($('status').textContent,/^1,871,891 matching/);
+console.log('PASS: mirror symmetry picker, matching navigation, line readout and reset.');
+
 // Shared navigation controls target the visible family cube or selected practice side.
 $('familySelect').value='';$('familyExploreMode').checked=true;await $('familyExploreMode').onchange();
+$('symmetry').value='self';
 $('sourceLine').value='50152';await $('sourceJump').onsubmit({preventDefault(){}});
+assert.equal($('symmetry').value,'');
+assert.equal($('packingMirror').textContent,'Line 50152 mirrors line 1469619 in family 562.');
 await settle(()=>$('familyExploreProgress').textContent.includes('Packing found'));
 assert.match($('familyExploreTitle').textContent,/Family 562.*Line 50152/);
 assert.equal(observed.get($('familyExploreCube')).view.cells.filter(c=>c?.piece>=0).length,24);

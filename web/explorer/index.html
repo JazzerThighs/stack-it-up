@@ -36,6 +36,13 @@
                 <button id="exploreFamily" type="button">
                   Stay in this family
                 </button>
+                <label class="mirror-filter">Mirror symmetry
+                  <select id="symmetry">
+                    <option value="">All packings</option>
+                    <option value="self">Self-symmetric</option>
+                    <option value="nonself">Non-self-symmetric</option>
+                  </select>
+                </label>
                 <p class="settings-help">
                   Skip forward or back within your current filters.
                 </p>
@@ -57,6 +64,7 @@
                   /><button type="submit">Go</button
                   ><span id="jumpStatus" role="status"></span>
                 </form>
+                <p id="packingMirror" class="settings-help"></p>
               <div class="picker-family-status"><p id="filterFamilyStatus" role="status">All families</p><button id="clearFilterFamily" class="reset-families" type="button" title="Remove only the family restriction">Reset families</button></div></div><div id="practiceNavigation" hidden>
                 <label id="navigationTargetLabel" hidden
                   >Change cube<select id="navigationTarget">

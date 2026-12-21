@@ -312,7 +312,7 @@ button.primary { background:var(--accent);color:#142724; }
 .picker-results .status-row { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:0; padding:0; border:0; background:none; font-size:13px; color:#d4e8e2; }
 .picker-results #familySummary { color:#92b3b1; margin:5px 0 0; font-size:12px; }
 .packing-picker .picker-browse { padding:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:end; }
-.picker-browse h2,.picker-browse > .settings-help,.picker-browse .nav-steps,.picker-browse .source-jump,.picker-family-status { grid-column:1/-1; }
+.picker-browse h2,.picker-browse > .settings-help,.picker-browse .mirror-filter,.picker-browse .nav-steps,.picker-browse .source-jump,.picker-family-status { grid-column:1/-1; }
 .picker-browse h2,.picker-section-heading h2 { font-size:18px; margin:0; }
 .packing-picker-content label { display:flex; flex-direction:column; gap:7px; padding:0; margin:0; background:none; border:0; color:#bfd0d2; font-size:13px; min-width:0; }
 .packing-picker-content input,.packing-picker-content select { box-sizing:border-box; width:100%; min-height:42px; padding:9px 11px; border:1px solid #3b555c; border-radius:9px; background:#0e1d23; color:#eef8f5; font:inherit; }

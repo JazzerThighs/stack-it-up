@@ -65,6 +65,7 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
     Object.assign(f, {
       family: lockedFamily ?? (+$('familySelect').value || 0),
       bag: $('familyBag').value || '',
+      symmetry: $('symmetry').value,
       spatial:
         $('datasetSelect').value === 'classic'
           ? 'none'
@@ -101,6 +102,7 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
     }
     $('familySelect').value=f.family?String(f.family):'';
     $('familyBag').value=f.bag;
+    $('symmetry').value=f.symmetry??'';
     $('spatialComposition').value=f.spatial;
     $('planarSpanning').value=f.planar;
     $('corePieceType').value=f.coreType;
@@ -200,6 +202,9 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
     if (!current) return;
     const [display, palette] = displayPacking(current);
     $('sourceLine').value = current.lineNumber;
+    $('packingMirror').textContent = current.selfSymmetric
+      ? `Line ${current.lineNumber} is self-symmetric.`
+      : `Line ${current.lineNumber} mirrors line ${current.mirrorTwinLine} in family ${current.mirrorFamilyId}.`;
     $('packingIndex').textContent =
       `${position + 1} of ${total.toLocaleString()} matching · tetracubes-v2 line ${current.lineNumber}`;
     $('packingFamily').textContent =
@@ -246,6 +251,7 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
     for (const id of [
       'familySelect',
       'familyBag',
+      'symmetry',
       'spatialComposition',
       'planarSpanning',
       'corePieceType',
@@ -351,6 +357,7 @@ async function connectExplorer(root, dependencies, $, client, initialLine) {
     ...flags,
     'familySelect',
     'familyBag',
+    'symmetry',
     'extraEdges',
     'extraCorners',
     'extraCenters',
