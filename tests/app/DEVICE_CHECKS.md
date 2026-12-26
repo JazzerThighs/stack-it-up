@@ -2,6 +2,20 @@
 
 Run this against packaged assets. A development server can hide broken URL handling and missing files. Record Windows, macOS and Android results independently using the [device record](#device-record). Add iOS results when device testing starts. Leave a row pending until it has been observed on that device.
 
+## Android save recovery in 0.1.12
+
+**21 December 2026.** The player reported a warning and lost positions and settings after closing the Android app, including on a fresh install. The 0.1.11 arm64 host returned an error on every profile lock attempt. The replacement uses Android's nonblocking `flock`. The APK check rejects builds without this function.
+
+The Windows native test opens another process, saves all four mode records and the launch screen, and lets the process exit while holding the lock. The parent reopens the same files and writes again. The frontend test uses a simulated host to restore both games, camera preferences and screen selection. The Bluetooth test simulates a connected radio with no usable state, advances the verification timeout and completes a manual retry using recorded data.
+
+**Phone verification pending.** Use the [update instructions](../../STANDALONE.md#update-the-phone-preview). Keep an external JSON backup before testing.
+
+1. Open the game and confirm the cube logo shows 0.1.12. Check for a save warning. Change an orbit setting and use Hold in both games. Note each held piece and queue.
+2. Turn a Family Explorer cube. Choose two Solver endpoints, turn each and leave Target selected. Record the lines and poses.
+3. Close the app completely and reopen it offline. Check the last screen, Solver endpoints, Explorer position, both Holds and the orbit setting. Make another move and repeat. Record a normal close and a forced stop separately.
+4. If testing Device Checks, **Save storage** must pass. On the next launch it should report reading the previous test save. This uses a separate directory. Recheck player progress after returning to the game.
+5. For a cube requiring an address, check that successful automatic verification keeps the MAC field hidden. If prompted, enter the address, reconnect and confirm calibration starts. Keep the address private.
+
 ## Mobile feedback and smartcube compatibility
 
 **18 December 2026 · user report.** The user connected their own smartcube to the mobile app and reported that the layout works well. The exact build, phone, cube model and firmware were unspecified. This confirms one connection. Keep the detailed layout checks and individual input checks open until exercised.
@@ -256,7 +270,7 @@ Install the **game** APK over 0.1.1, keeping app data. Check the new cube in the
 Use a 64-bit ARM phone with an up-to-date Android System WebView. The APKs target API 37 with a minimum of API 24. Record the Android version, WebView version and observed results.
 
 1. Open `src-tauri\target\preview\android` on the PC and copy both APKs to the phone by USB. Install `DeviceChecks-arm64-debug.apk` from Files in a disposable test profile. With USB debugging already enabled and authorized, you can instead run the first install command below.
-2. Turn on airplane mode and verify Wi-Fi is off before launching **Stack It Up**. Expect three passes for WebGL 2, Wasm and the worker. Record the build ID, timings, WebView and catalog result for family 562, line 50152. Choose **Open the game**.
+2. Turn on airplane mode and verify Wi-Fi is off before launching **Stack It Up**. Expect passes for WebGL 2, Wasm and the worker, plus **Save storage** from 0.1.12 onward. Record the build ID, timings, WebView and catalog result for family 562, line 50152. Choose **Open the game**.
 3. Install `StackItUp-arm64-debug.apk` as an update. Both packages use `io.github.jazzerthighs.stackitup`. If Android reports a signing conflict, preserve existing data and use a separate device or profile for testing. Avoid uninstalling an existing copy that holds a save.
 4. Stay offline and run the [four-mode circuit](#four-mode-circuit). Try portrait and landscape. Check that the top bar clears the camera cutout, the bottom controls clear the navigation bar and Settings search stays usable while the keyboard is open.
 5. In Stack It Up, hold a piece and note its shape. Background and resume, then fully close and reopen. Record the screen, held shape and whether one touch triggers one action. Test system Back separately.

@@ -132,8 +132,11 @@ export function bindBluetoothControls({root = document, provider = createCubePro
     availability:provider.availability,
     cancelConnect:provider.cancel,
     connect: async onStatus => {
-      const input=$('bluetoothMac').value.trim();
-      const manualMac=!$('bluetoothAddress').hidden&&macPattern.test(input)?input:'';
+      const manualMac=$('bluetoothAddress').hidden?'':$('bluetoothMac').value.trim();
+      if(manualMac&&!macPattern.test(manualMac)){
+        $('bluetoothMac').focus();
+        throw Error('Enter all 12 digits of the cube MAC address or clear the field to retry automatically.');
+      }
       $('bluetoothAddress').hidden=true;
       const onMacRequired=()=>{$('bluetoothAddress').hidden=false;};
       const connection=await provider.connect({onStatus,manualMac,onMacRequired,all:$('bluetoothShowAll').checked,root});

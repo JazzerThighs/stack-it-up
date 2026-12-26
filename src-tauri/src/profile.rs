@@ -155,6 +155,28 @@ fn current(dir: &Path) -> Result<(usize, Record, bool)> {
     }
 }
 
+// Rust 1.91's File::try_lock returns Unsupported on Android. Bionic provides
+// flock directly. Keep the lock on the same open file until the guard drops.
+#[cfg(target_os = "android")]
+fn try_profile_lock(file: &File) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    loop {
+        // SAFETY: the borrowed File owns a valid descriptor throughout this call.
+        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+            return Ok(());
+        }
+        let error = std::io::Error::last_os_error();
+        if error.kind() != ErrorKind::Interrupted {
+            return Err(error);
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn try_profile_lock(file: &File) -> std::io::Result<()> {
+    file.try_lock().map_err(Into::into)
+}
+
 fn lock(dir: &Path) -> Result<File> {
     fs::create_dir_all(dir).map_err(|_| "unavailable")?;
     let file = OpenOptions::new()
@@ -165,7 +187,10 @@ fn lock(dir: &Path) -> Result<File> {
         .open(dir.join("profile.lock"))
         .map_err(|_| "unavailable")?;
     // OS lock releases on close or process death, even across app instances.
-    file.try_lock().map_err(|_| "busy")?;
+    try_profile_lock(&file).map_err(|error| match error.kind() {
+        ErrorKind::WouldBlock => "busy",
+        _ => "unavailable",
+    })?;
     Ok(file)
 }
 
@@ -297,6 +322,35 @@ fn profile_dir(app: &tauri::AppHandle) -> Result<PathBuf> {
         .map_err(|_| "unavailable")
 }
 
+// Device Checks shares the game's app ID. Exercise the real filesystem and
+// lock, but never open, migrate or replace the player's profile.
+fn check_storage(profile: &Path) -> Result<bool> {
+    let dir = profile.with_file_name("profile-check");
+    let prior = load(&dir)?;
+    let key = "stack-it-up.last-screen.v1";
+    let next = match prior.values.get(key).map(String::as_str) {
+        None if prior.token.is_empty() => "game",
+        Some("game") => "free",
+        Some("free") => "game",
+        _ => return Err("verification"),
+    };
+    let values = Values::from([(key.into(), next.into())]);
+    let token = save(&dir, &prior.token, values.clone())?;
+    let reopened = load(&dir)?;
+    if reopened.token != token || reopened.values != values {
+        return Err("verification");
+    }
+    Ok(!prior.token.is_empty())
+}
+
+#[tauri::command]
+pub(crate) async fn check_profile_storage(app: tauri::AppHandle) -> Result<bool> {
+    let dir = profile_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || check_storage(&dir))
+        .await
+        .map_err(|_| "verification")?
+}
+
 #[tauri::command]
 pub(crate) async fn load_profile(app: tauri::AppHandle) -> Result<Loaded> {
     let dir = profile_dir(&app)?;
@@ -363,6 +417,50 @@ mod tests {
     fn values(value: &str) -> Values {
         Values::from([("stack-it-up.session.game.0".into(), value.into())])
     }
+    #[test]
+    fn diagnostic_reopens_separate_files() {
+        let temp = Temp::new();
+        let dir = temp.0.join("profile");
+        assert_eq!(check_storage(&dir), Ok(false));
+        assert!(!dir.exists());
+        let token = save(&dir, "", values("player")).unwrap();
+        let guard = lock(&dir).unwrap();
+        assert_eq!(check_storage(&dir), Ok(true));
+        drop(guard);
+        assert_eq!(load(&dir).unwrap().token, token);
+    }
+
+    #[test]
+    fn process_exit_releases_lock_and_preserves_all_modes() {
+        const CHILD: &str = "STACK_IT_UP_PROFILE_TEST_CHILD";
+        let mut expected = Values::from([("stack-it-up.last-screen.v1".into(), "solver".into())]);
+        for mode in ["game", "free", "family", "solver"] {
+            expected.insert(format!("stack-it-up.session.{mode}.0"), mode.into());
+        }
+        if std::env::var_os(CHILD).is_some() {
+            let dir = std::env::current_dir().unwrap();
+            save(&dir, "", expected).unwrap();
+            // Exit with the next transaction still holding the lock. The OS
+            // must release it even without a destructor or a pagehide event.
+            std::mem::forget(lock(&dir).unwrap());
+            return;
+        }
+        let temp = Temp::new();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .current_dir(&temp.0)
+            .env(CHILD, "1")
+            .args([
+                "--exact",
+                "profile::tests::process_exit_releases_lock_and_preserves_all_modes",
+            ])
+            .output()
+            .unwrap();
+        assert!(child.status.success(), "{child:?}");
+        let saved = load(&temp.0).unwrap();
+        assert_eq!(saved.values, expected);
+        assert!(save(&temp.0, &saved.token, values("next")).is_ok());
+    }
+
     #[test]
     fn alternates_and_recovers_after_interruption() {
         let dir = Temp::new();

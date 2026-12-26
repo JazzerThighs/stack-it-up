@@ -131,7 +131,11 @@ The [desktop builder](tools/desktop-preview.py) can request an app bundle on the
 
 ### Update the phone preview
 
-For the [0.1.11 upgrade](tests/app/DEVICE_CHECKS.md#mobile-feedback-and-smartcube-compatibility), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview to keep existing saves. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The sibling folders `android-0.1.0/` through `android-0.1.10/` preserve previous builds. They contain no player saves.
+**If the old app is still open with progress you want to keep, export it first.** Choose **Settings → Backup & restore → Create backup → Save JSON**. The old Android build could keep all four positions and preferences in memory after a profile warning. An update can recover a saved file or an exported backup. It cannot retrieve a position that only existed in a closed process.
+
+For the [0.1.12 update](tests/app/DEVICE_CHECKS.md#android-save-recovery-in-0112), copy just `src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. Install it over the earlier local preview. Leave the installation and its data intact if Android reports a signing conflict. Keep `SHA256SUMS` on the computer for optional verification. The sibling folders `android-0.1.0/` through `android-0.1.11/` preserve previous builds. They contain no player saves.
+
+Tap the cube logo to check the version. If you exported a newer position, use **Backup & restore → Open file → Preview restore** and review it before you choose **Restore and restart**. Change a camera setting, hold a piece and close the app completely. Verify both after restarting.
 
 ### Build the two previews
 
@@ -164,6 +168,19 @@ The [APK check](tests/app/check-apk.py) verifies the ZIP contents, Android manif
 The local `win-android-app` branch tracks `origin/win-android-app`. The previews below were produced locally. An Actions run would use the selected branch on the remote.
 
 ## Build record for 21 December 2026
+
+### Android saves in 0.1.12
+
+The Android app used a file lock that always failed with the pinned Rust toolchain. Both loading and saving went through that lock, so a fresh install showed the same warning. The host now uses Android's `flock` on the existing lock file. The save location, alternating files, revision checks and backup format are unchanged. **Device Checks** can write and reopen its own test save without touching the player's files.
+
+The local Android update uses version code 1012 and frontend `27c63ac15c657165`. The builder checked both APKs, including the lock function, launch pages, catalog, alignment and signing certificate. The 0.1.11 pair and manifest are preserved in `src-tauri/target/preview/android-0.1.11/`. Both versions use the same certificate. The local build used the same temporary dependency resolver and in-process Gradle settings described below. The Windows preview remains at 0.1.11.
+
+The app suite, 16 Windows native tests and nine packaging tests passed. They cover reopening files after process exit, settings and mode recovery, and a recorded Bluetooth retry after a connection timed out. [Phone checks](tests/app/DEVICE_CHECKS.md#android-save-recovery-in-0112) remain pending.
+
+```text
+27512b5692d8d1fb11c92896b0e09fc97b1c726848af717e132dbc93fd155f9b  DeviceChecks-arm64-debug.apk
+e7f620215f868ddb55fe6cd88ab2f97cd40b35f81cf219acaeb930696e7af8c6  StackItUp-arm64-debug.apk
+```
 
 ### Smartcube input in 0.1.11
 

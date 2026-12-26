@@ -51,6 +51,14 @@ async function request(path) {
   return response;
 }
 
+if (globalThis.__TAURI__?.core?.invoke) {
+  await check('Save storage', async () => {
+    const previous = await globalThis.__TAURI__.core.invoke('check_profile_storage');
+    return previous
+      ? 'Read the previous test save and verified a new one'
+      : 'Wrote and reopened a test save. Close and reopen to check persistence.';
+  });
+}
 await check('WebGL 2', () => {
   const gl = document.createElement('canvas').getContext('webgl2');
   if (!gl) throw Error('Context unavailable');

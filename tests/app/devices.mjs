@@ -368,7 +368,7 @@ console.log('PASS: delayed capture timing, recovered moves and uncoalesced veloc
   const sequence=events.filter(e=>e.event.type==='MOVE').map(e=>e.event.move);
   const initial=[...Buffer.from(read.data,'hex')];
   const channels=[],played=[];
-  let result={...profiles[0],clock:0};
+  let result={...profiles[0],clock:0},respond=false;
   const uiProvider=createCubeProvider({native:true,features:async()=>({smartcube:true}),library:async()=>library,
     transport:async()=>({connectNativeCube:options=>connectNativeCube({...options,
       channel:()=>{channels.push({});return channels.at(-1);},
@@ -378,6 +378,14 @@ console.log('PASS: delayed capture timing, recovered moves and uncoalesced veloc
           return {status:'ready'};
         }
         if(command==='cube_connect')return result;
+        if(command==='cube_write'){
+          if(respond){
+            respond=false;
+            for(const row of packets.slice(0,2))
+              channels.at(-1).onmessage({kind:'packet',at:0,bytes:[...Buffer.from(row.data,'hex')]});
+          }
+          return;
+        }
         assert.equal(command,'cube_close');
       }})})});
   const board={performTurn:async m=>{played.push(m);return true;}};
@@ -398,6 +406,37 @@ console.log('PASS: delayed capture timing, recovered moves and uncoalesced veloc
   await pair();
   assert(!$('bluetoothAddress').hidden);
   assert(!$('bluetoothConnect').disabled);
+  // The radio is connected and reports a plausible address, but the cube
+  // never returns a valid state. Advance just the verification deadline.
+  result={...profiles[0],clock:0,name:device.name,mac:'00:00:00:00:00:00'};
+  const schedule=globalThis.setTimeout;
+  let expire;
+  try{
+    globalThis.setTimeout=(fn,ms,...args)=>{
+      if(ms===8000){expire=fn;return;}
+      return schedule(fn,ms,...args);
+    };
+    await pair();
+    assert($('bluetoothAddress').hidden&&$('bluetoothConnect').disabled);
+    assert.equal(typeof expire,'function');
+    expire();await tick();
+  }finally{globalThis.setTimeout=schedule;}
+  assert.match($('bluetoothStatus').textContent,/Verification timed out.*MAC address/);
+  assert(!$('bluetoothAddress').hidden&&!$('bluetoothConnect').disabled);
+  const attempts=channels.length;
+  $('bluetoothMac').value='12:34';
+  $('bluetoothConnect').listeners.click();await tick();
+  assert.equal(channels.length,attempts);
+  assert(!$('bluetoothAddress').hidden);
+  assert.match($('bluetoothStatus').textContent,/12 digits/);
+  $('bluetoothMac').value=device.mac;
+  respond=true;
+  await pair();
+  assert(!$('cubeCalibration').hidden,$('bluetoothStatus').textContent);
+  assert($('bluetoothAddress').hidden&&!$('bluetoothMac').value);
+  assert.deepEqual(played,[]);
+  await controls.disconnect();
+  console.log('PASS: a silent link reveals the MAC field, rejects partial input and verifies a manual retry with recorded data.');
   result={...profiles.find(p=>!p.command&&!p.verifyByTurn),clock:0,initial};
   await pair();
   assert($('bluetoothAddress').hidden&&motion.every(node=>node.hidden));

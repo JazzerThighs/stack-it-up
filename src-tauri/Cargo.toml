@@ -1,6 +1,6 @@
 [package]
 name = "stack-it-up-app"
-version = "0.1.11"
+version = "0.1.12"
 edition = "2021"
 rust-version = "1.91"
 publish = false
@@ -28,3 +28,4 @@ windows = { version = "0.62.2", features = ["Devices_Bluetooth", "Devices_Blueto
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21.1"
+libc = "0.2"

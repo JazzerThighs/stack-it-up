@@ -10,6 +10,9 @@ import {createFreeSession} from '../../web/free-placement/session.js';
 import {createFreeRules} from '../../web/free-placement/settings.js';
 import {exportBackup,previewBackup,restoredValues} from '../../web/platform/backup.js';
 import {setViewAppearance,getViewAppearance} from '../../web/ui/view-appearance.js';
+import {createSettingsStore} from '../../web/ui/settings-store.js';
+import {orbitSchema} from '../../web/ui/orbit-schema.js';
+import {createLaunchPreference} from '../../web/platform/launch.js';
 
 const wasm=new WebAssembly.Module(readFileSync(new URL('../../dist/cube_stack.wasm',import.meta.url)));
 function makeEngine(){
@@ -122,8 +125,28 @@ const free=createFreeSession(makeEngine(),createFreeRules(null),{
   store:createSessionStore('free',{storage:()=>profile.storage}),seed:()=>34567,
 });
 free.start();assert(free.hold());
-await profile.flush();
+const orbitStore=createSettingsStore(orbitSchema,profile.storage);
+assert(orbitStore.set('orbitSnap',!createSettingsStore(orbitSchema).values.orbitSnap));
+const launch=storage=>createLaunchPreference({installed:true,location:{},storage:()=>storage});
+launch(profile.storage).remember('free');
+assert(await profile.flush());
+// Discard the live stores and engine. An installed cold launch must use
+// the native snapshot even with stale pre-migration WebView data present.
+const reopened=await openProfile(native);
+assert.equal(reopened.status,'ready');
+assert.equal(launch(reopened.storage).initial(),'free');
+assert.deepEqual(createSettingsStore(orbitSchema,reopened.storage).values,orbitStore.values);
+const nextEngine=makeEngine();
+const nextGame=createLocalGame({engine:()=>nextEngine,started:()=>true,chooseNext:()=>true,storage:()=>reopened.storage});
+assert(nextGame.restore().restored);
+assert.deepEqual(captureGame(nextEngine,true),latest);
+const nextFree=createFreeSession(nextEngine,createFreeRules(null),{
+  store:createSessionStore('free',{storage:()=>reopened.storage}),
+});
+assert.equal(nextFree.game.held,free.game.held);
+assert.deepEqual(nextFree.game.queue,free.game.queue);
 assert.deepEqual(legacy,original);
+console.log('PASS: cold launch restores both games, changed camera settings and selected screen from the same profile.');
 console.log('PASS: legacy Hold migration, no launch Undo, manual import Undo and presentation round trip.');
 
 const options={makeEngine,openClient:()=>{throw Error('Games must not load the catalog');}};
@@ -141,7 +164,10 @@ assert.equal(JSON.parse(preview.values[orbit]).values.orbitSettling,false);
 assert.equal(JSON.parse(preview.values['stack-it-up.view-appearance']).views.active.opacity,0);
 assert.equal(JSON.parse(preview.values['stack-it-up.view-appearance']).views.reconstructed.inheritActive,true);
 await assert.rejects(previewBackup(text.replace('StackItUp-backup','StackItUp-state'),options));
-await assert.rejects(previewBackup(text.replace('"game"','"solver"'),options),/damaged/);
+const changedBackup=JSON.parse(text);
+assert.equal(changedBackup.values[screen],'free');
+changedBackup.values[screen]='solver';
+await assert.rejects(previewBackup(JSON.stringify(changedBackup),options),/damaged/);
 await assert.rejects(previewBackup('x'.repeat(2097153),options));
 await assert.rejects(exportBackup({...data,[address]:'[]'},options));
 await assert.rejects(exportBackup({...data,[orbit]:'{"version":1,"values":{"orbitSettling":"false"}}'},options));

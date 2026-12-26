@@ -50,6 +50,7 @@ pub fn run() {
             cube::cube_write,
             cube::cube_close,
             performance::device_sample,
+            profile::check_profile_storage,
             profile::load_profile,
             profile::previous_profile,
             profile::save_profile

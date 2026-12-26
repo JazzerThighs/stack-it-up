@@ -4,7 +4,9 @@ Stack It Up is an offline puzzle app. One codebase, `stack-it-up-app`, serves **
 
 The installed version opens Family Explorer on first launch and remembers the last screen that opened successfully. Each of the four screens restores its own position when local storage is available. If the packing catalog cannot load, choose **Retry loading packings** or open either game.
 
-**New in 0.1.11** — Select **Connect** and choose your smartcube. [Bluetooth controls](docs/BLUETOOTH.md) adapt to the available sensors. Turn-only cubes can play after U/F/R calibration. The [compatibility record](docs/SMARTCUBE_PROTOCOLS.md) distinguishes recorded data, synthetic tests and physical checks.
+**Android 0.1.12** fixes the profile lock that prevented the app from saving positions and preferences. If the old app is still open with progress you want to keep, [save a JSON backup](STANDALONE.md#backup-and-restore) before [updating in place](STANDALONE.md#update-the-phone-preview).
+
+**0.1.11** - Select **Connect** and choose your smartcube. [Bluetooth controls](docs/BLUETOOTH.md) adapt to the available sensors. Turn-only cubes can play after U/F/R calibration. The [compatibility record](docs/SMARTCUBE_PROTOCOLS.md) distinguishes recorded data, synthetic tests and physical checks.
 
 **0.1.10** — The center and the six outer cubes have [independent appearance settings](docs/SETTINGS_DEFAULTS.md). Find grid and control visibility under **Cube Appearances → Family Explorer outer cubes**. Hover, focus or tap **(?)** beside a setting to see its [ID and default field](docs/SETTING_IDS.md).
 

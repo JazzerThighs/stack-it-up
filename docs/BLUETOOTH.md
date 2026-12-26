@@ -5,7 +5,7 @@ The [installed previews](../STANDALONE.md#files-and-sharing) start in **Manual**
 ### Native preview
 
 - Select **Connect** to start scanning. Allow Nearby devices on Android 12 or later. Android 7–11 requests location permission for BLE scanning. A denial leaves Manual available. Wake the cube, then select its advertised name. Try **Show all Bluetooth devices** for an unnamed cube. This setting expands the list of visible devices. A listed device still needs a compatible protocol.
-- Address detection is automatic. If a cube needs an address and verification fails, the MAC field appears. Enter the address and retry Connect. Only manually supplied addresses enter the installed preview's history. Keep addresses out of bug reports.
+- Android gets the address from the selected Bluetooth device when its protocol needs one. The MAC field stays hidden for successful connections and protocols that work without an address. Only manually supplied addresses from successful connections enter the local history. Keep addresses out of bug reports.
 - Most cubes report their state automatically. If the status asks for a connection check, turn any face a quarter turn and undo it within 20 seconds. Wait for the connected message before closing Settings. These two turns verify the signal and leave the puzzle untouched. Calibration starts separately.
 - Choose **Cancel** in the scanner or **Disconnect** during setup to stop. After backgrounding, reconnect and recalibrate. If a device is unsupported, use Manual.
 - A physical test still needs to establish model and firmware compatibility on each OS. The Apple transport remains pending. Apple peer UUIDs cannot fill the MAC field.
@@ -81,7 +81,7 @@ Select **Open gyro & gesture monitor**. The settings panel closes so the board c
 - **No browser device picker.** Check site permissions, the operating system's Bluetooth switch and browser support. Open the app directly on localhost or HTTPS. Compare Chrome or Edge with your usual browser. Keep the reported connection stage when describing a failure.
 - **Picker opens but the cube is missing.** Wake it, disconnect other apps, enable **Show all Bluetooth devices** and try Connect again. Choose your cube from the broader list.
 - **Unsupported or ambiguous device.** A device can appear in the list without supplying usable cube reports. Choose a different device or switch to Manual. Your position stays in place.
-- **Address detection fails.** Enter the device MAC in `AA:BB:CC:DD:EE:FF` form and retry. The address is used after selection. The input offers a local history with individual delete buttons.
+- **The phone connects but the cube does not verify.** For an address-dependent cube the app shows **Cube MAC address** below **Show all Bluetooth devices** if the address is unavailable or the cube sends no valid state within eight seconds of verification starting. Enter all 12 hexadecimal digits, select **Connect** again and choose the same cube. The app inserts the colons. Clear the field to retry detection. The input offers a local history with individual delete buttons. A timeout alone does not prove the address was wrong.
 
 ## Implementation and evidence
 

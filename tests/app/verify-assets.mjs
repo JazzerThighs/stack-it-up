@@ -30,7 +30,7 @@ assert.equal(config.app.withGlobalTauri,true);
 assert.deepEqual(grants.permissions, ['profile','performance','devices']);
 assert.match(read(join(native,'permissions/devices.toml')), /commands\.allow = \["device_features", "begin_file", "append_file", "finish_file", "cancel_file", "open_backup", "open_link", "share_text", "cube_scan", "cube_connect", "cube_write", "cube_close"\]/);
 assert.match(read(join(native,'permissions/performance.toml')), /commands\.allow = \["device_sample"\]/);
-assert.match(read(join(native,'permissions/profile.toml')), /commands\.allow = \["load_profile", "save_profile", "previous_profile"\]/);
+assert.match(read(join(native,'permissions/profile.toml')), /commands\.allow = \["load_profile", "save_profile", "previous_profile", "check_profile_storage"\]/);
 assert.equal(csp['script-src'], "'self' 'wasm-unsafe-eval'");
 assert.equal(csp['worker-src'], "'self'");
 assert.equal(csp['connect-src'], "'self' ipc: https://ipc.localhost");

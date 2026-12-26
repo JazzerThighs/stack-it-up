@@ -10,11 +10,11 @@ Use this guide with [standalone setup](../STANDALONE.md) and the [device checkli
 | --- | --- | --- |
 | Windows x64 portable | Keep `StackItUp-0.1.11.exe` beside the same writable `StackItUpData` folder. Copy that whole folder elsewhere while the app is closed. | Unsigned. Requires an installed WebView2 runtime. |
 | Windows x64 installed | Run `StackItUp-Setup-0.1.11.exe` under the same Windows account as the previous installation. | Unsigned, current user only. The normal setup can download WebView2 when it is missing. An installed profile is separate from portable storage. Transfer it using the JSON file. |
-| Android arm64 | Install `android/StackItUp-arm64-debug.apk` over the local preview. With an authorized test device, the equivalent is `adb install -r src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. | Debug signed. The local 0.1.7 through 0.1.11 certificates match. If Android refuses the update, keep the app and data intact. Check the installed version and signer. A CI build can have a different key. |
+| Android arm64 | Install `android/StackItUp-arm64-debug.apk` over the local preview. With an authorized test device, the equivalent is `adb install -r src-tauri/target/preview/android/StackItUp-arm64-debug.apk`. | Debug signed. The local 0.1.7 through 0.1.12 certificates match. If Android refuses the update, keep the app and data intact. Check the installed version and signer. A CI build can have a different key. |
 | macOS | A build on a Mac produces a ZIP for the host CPU. Use the same account and bundle identifier for an update. | First build and device check pending. No distribution signature, notarization or declared OS support yet. |
 | iOS | Planned later. | No test build. |
 
-Use **Stack It Up** for ordinary play. The Device Checks APK shares its Android app identity, so installing one replaces the other. On the first offline launch, tap the cube beside the title to see the app version and frontend build. Check the last screen, Hold and queue in both games, Family Explorer and both Solver endpoints. See the [record for this build](../STANDALONE.md#smartcube-input-in-0111).
+Use **Stack It Up** for ordinary play. The Device Checks APK shares its Android app identity, so installing one replaces the other. On the first offline launch, tap the cube beside the title to see the app version and frontend build. Check the last screen, preferences, Hold and queue in both games, Family Explorer and both Solver endpoints. See the [Android save fix](../STANDALONE.md#android-saves-in-0112) and [Windows build record](../STANDALONE.md#smartcube-input-in-0111).
 
 ## Recovering a position
 

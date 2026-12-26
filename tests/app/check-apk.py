@@ -24,6 +24,10 @@ def check_variant(package, host, variant):
     # Tauri embeds the files inside the .so. Match the keys to the release
     # verified by npm, without relying on the order of entries in the binary.
     binary = package.read(host)
+    # Rust 1.91's Android File::try_lock stub linked successfully in 0.1.11
+    # but rejected every profile read and write, even on a clean install.
+    if b"\0flock\0" not in binary:
+        raise ValueError("Missing Android profile lock (flock)")
     if b"performanceSample" not in binary or b"hostResidentBytes" not in binary:
         raise ValueError("Native process sampler missing")
     profiles = Path(__file__).resolve().parents[2] / "src-tauri/cube-profiles/smartcubes.json"
